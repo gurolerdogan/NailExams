@@ -44,3 +44,9 @@ yarn-error.*
 
 # env
 .env
+
+# Expo Simulators session credentials (written by eas simulator:start) — never commit
+.env.eas-simulator
+
+# Agent org company memory (strategy, metrics, memos) — local only, repo is public
+org/

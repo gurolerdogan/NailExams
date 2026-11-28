@@ -5,6 +5,15 @@
 
 ---
 
+## The org
+
+NailExams is run as a lean agent org: founder + `cto`, `product`, `growth` agents
+(`.claude/agents/`) and a `release` skill (`.claude/skills/release/`). Company memory lives in `org/`:
+read `org/README.md` (roles, decision rights, cadence) and `org/DECISIONS.md` before making product or
+architecture calls. North star: Weekly Active Revisers (`org/NORTH_STAR.md`).
+
+---
+
 ## What this app is
 
 A React Native (Expo) mobile app that helps GCSE/A-Level students track topic confidence and plan
