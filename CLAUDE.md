@@ -1,7 +1,7 @@
 # NailExams — Project Context for Claude
 
 > Read this at the start of every session. Always read current file contents before editing.
-> Repo: `github.com/gurolerdogan/NailExams` (public) · active branch: `develop` · **current version: 1.7.0**
+> Repo: `github.com/gurolerdogan/NailExams` (public) · active branch: `develop` · **current version: 2.0.0** (on `release/2.0`)
 
 ---
 
@@ -34,6 +34,8 @@ weekly revision. Fully local storage — no backend, no sync, no server.
 - `react-native-view-shot` — branded image card export in AnalyticsScreen
 - `expo-store-review` — in-app review prompt
 - `expo-notifications` — local push notifications (DAILY + DATE triggers)
+- `expo-image-picker` + `expo-image-manipulator` (2.0) — blurt photos: capture/pick, resize, re-encode (strips EXIF)
+- `expo-file-system` (2.0, `expo-file-system/legacy` API) — blurt photo files
 
 ---
 
@@ -231,7 +233,7 @@ NE_PROFILE_V1       NE_SUBJECTS_V1      NE_TOPICS_V1
 NE_ONBOARDING_DONE  NE_STORAGE_VERSION  NE_LOGS_V1
 NE_ATTEMPTS_V1      NE_PLAN_V1          NE_PLAN_SETTINGS_V1
 NE_NOTIF_SETTINGS_V1   NE_REVIEW_PROMPTED   NE_WEEKLY_GOAL_V1 (deprecated — no longer written)
-NE_BADGES_SEEN_V1   NE_PROGRESS_SHARED
+NE_BADGES_SEEN_V1   NE_PROGRESS_SHARED   NE_BLURTS_V1 (2.0)
 ```
 
 `NE_PLAN_SETTINGS_V1` stores `PlanConfig` including `studyDays`. Weekly goal is derived at runtime as `topicsPerDay × studyDays.length` — not stored separately.
@@ -281,6 +283,39 @@ because Fabric only flushes JS-originated commits when a native event (touch, Ap
 The single long-running native animation is the only mechanism that bypasses this entirely.
 
 ---
+
+### "Prove it" check-in (2.0) — `SessionScreen.tsx`
+- Phases after the timer: `checkin` (rate 1–5) → `blurt` (type and/or photo, **no countdown**) →
+  `mark` (self-mark `most | some | not_much` against own notes) → `reveal` ("you felt X, you knew Y")
+  → save. One-tap save ("Just save my rating") stays on `checkin` and `blurt`.
+- Suggested confidence: `utils/selfMark.ts` `suggestConfidence(felt, mark)` clamps felt into a band
+  (most 4–5, some 2–3, not much 1–2). Student can override on the reveal. Topic + attempt get the saved value.
+- AppState: `pickerOpenRef` makes the timer's AppState handler ignore the camera/photo sheet;
+  leaving `running` clears `bgTimeRef`. Nothing else in the timer changed.
+- Kill switch: PostHog flag `blurt_enabled` (`services/analytics/featureFlags.ts`), **fail-open**:
+  ON unless PostHog explicitly returns false (SDK persists last flags). Off → the pre-2.0 check-in
+  (rate + note + save). Flags load after `identify(uid)` only, `setDefaultPersonProperties: false`,
+  `sendFeatureFlagEvent: false`.
+- Analytics: `practice_checkin_saved` payload comes from `services/blurt/checkinEvent.ts`
+  `buildCheckinPayload()` (allow-list: subjectId, topicId, confidence, noteLen, `checkin_method`
+  tap|typed|photo, `selfMark`). **Never** pass blurt text, photo names or URIs to `logEvent`.
+
+### Blurt storage (2.0)
+- Metadata: `NE_BLURTS_V1` (`services/storage/blurtStorage.ts`, type `types/blurt.ts`), capped at 2000.
+  Never stored on `PracticeAttempt`.
+- Photos: `documentDirectory/blurts/<uid>/<blurtId>.jpg` (`services/blurt/blurtFiles.ts`). Store the
+  **file name only**; resolve with `photoUri()` (container path changes across updates/restores).
+- Processing: `services/blurt/blurtPhoto.ts` — longest edge ≤ 1600, JPEG 0.7, picker's raw cache copy deleted.
+- `wipeAll()` and `wipeAllForUser(uid)` delete the user's blurts folder.
+- Viewer: `screens/BlurtsScreen.tsx` (Practice stack route `Blurts`: all / `subjectId` pack / `topicId` history).
+
+### Auto-rolling plan (2.0) — `services/plan/rollingPlan.ts`
+- `ensureRolledPlan()` regenerates **tomorrow → plan end** once a day (PlanScreen focus) and after
+  every check-in (`force`). Past days and today are kept; today's topics aren't repeated tomorrow.
+- Due weak (conf ≤ 3) and blurt-gap topics (`computeResurfaceIds`) open each study day via
+  `generatePlan({ resurfaceIds })` (every other study day at 1 topic/day).
+- **Never touches manual plans**: `WeeklyPlan.mode === 'manual'` (or legacy `topicsPerDay === 0`).
+  The save re-checks the stored plan's id and mode first.
 
 ## Plus features gated (`PlusContext.usePlus()`)
 
