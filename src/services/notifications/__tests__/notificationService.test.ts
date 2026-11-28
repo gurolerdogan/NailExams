@@ -1,4 +1,7 @@
-/* Wiring test: storage → reminderSchedule → expo-notifications (mocked). */
+/* Wiring test: storage → reminderSchedule → expo-notifications (mocked).
+ * jest.mock calls are hoisted above these imports by babel-jest. */
+import { scheduleStudyReminder, scheduleWeeklySummary } from '../notificationService';
+import { resolveTapTarget, tapType } from '../notificationTap';
 
 const scheduled: { identifier: string }[] = [];
 const mockSchedule = jest.fn(async (req: { identifier: string }) => {
@@ -33,9 +36,6 @@ jest.mock('../../storage/nailexamsStorage', () => ({
 }));
 let mockUid: string | null = 'u1';
 jest.mock('../../storage/userScope', () => ({ getActiveUserId: () => mockUid }));
-
-import { scheduleStudyReminder, scheduleWeeklySummary } from '../notificationService';
-import { resolveTapTarget, tapType } from '../notificationTap';
 
 type Req = { identifier: string; trigger: { type: string }; content: { data: { type: string } } };
 const reqs = () => mockSchedule.mock.calls.map((c) => c[0] as unknown as Req);
