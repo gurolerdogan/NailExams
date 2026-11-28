@@ -8,7 +8,7 @@ export default (): ExpoConfig => {
     name: 'NailExams',
     slug: 'nailexams',
     scheme: 'nailexams',
-    version: '1.7.0',
+    version: '1.8.0',
     // App Store support & privacy URLs (GitHub Pages)
     // Enable: Repo Settings → Pages → Deploy from branch → main / docs
     // URL: https://gurolerdogan.github.io/NailExams/
