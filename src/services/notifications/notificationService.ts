@@ -5,7 +5,7 @@ import { loadTopics } from '../storage/nailexamsStorage';
 import { loadAttempts } from '../storage/practiceStorage';
 import { loadNotifSettings } from '../storage/notificationStorage';
 import { computeStreak } from '../../utils/streak';
-import { PLAN_REMINDERS, GENERIC_REMINDERS, STREAK_NUDGES, WEEKLY_SUMMARY } from '../../notifications/messages';
+import { PLAN_REMINDERS, GENERIC_REMINDERS, WEEKLY_SUMMARY } from '../../notifications/messages';
 import type { NotificationMessage } from '../../notifications/messages';
 
 // ── Notification identifiers ───────────────────────────────────────────────────
@@ -16,7 +16,6 @@ const WEEKLY_ID       = 'ne-weekly-summary';
 
 const MANDATORY_HOUR:   number = 18;
 const MANDATORY_MINUTE: number = 0;
-const STREAK_HOUR:      number = 21;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -37,15 +36,6 @@ function applyTemplate(msg: NotificationMessage, count: number) {
     title: msg.title,
     body: msg.body.replace('{count}', String(count)).replace('{s}', s),
   };
-}
-
-/** Next occurrence of hour:minute — today if not yet passed, otherwise tomorrow. */
-function nextOccurrence(hour: number, minute: number): Date {
-  const now = new Date();
-  const candidate = new Date(now);
-  candidate.setHours(hour, minute, 0, 0);
-  if (candidate <= now) candidate.setDate(candidate.getDate() + 1);
-  return candidate;
 }
 
 async function cancelById(id: string): Promise<void> {
@@ -87,14 +77,14 @@ export async function requestNotificationPermissions(): Promise<boolean> {
  * Mandatory 6pm and user extra use DAILY repeating triggers — they fire every
  * day at the set time without requiring the app to reopen and reschedule.
  *
- * Streak nudge and weekly summary remain one-shot (content depends on live data).
+ * Weekly summary remains one-shot (content depends on live data). The 9pm streak nudge was removed.
  */
 export async function scheduleStudyReminder(): Promise<void> {
   try {
     const { status } = await Notifications.getPermissionsAsync();
     if (status !== 'granted') return;
 
-    const [settings, plan] = await Promise.all([loadNotifSettings(), loadPlan()]);
+    const settings = await loadNotifSettings();
     const content = await buildReminderContent();
 
     // ── Mandatory 6pm — daily repeating ──────────────────────────────────────
@@ -127,30 +117,15 @@ export async function scheduleStudyReminder(): Promise<void> {
       }
     }
 
-    // ── Streak nudge at 9pm — one-shot (only when streak active) ─────────────
+    // ── 9pm streak nudge: REMOVED (founder decision 2026-11-29) ─────────────
+    // Loss-aversion copy ("Don't break your streak!") is not OK for minors under the
+    // UK Children's Code. Still cancel it so nudges scheduled by older builds stop firing.
     await cancelById(STREAK_NUDGE_ID);
-    const streak = plan ? computeStreak(plan.sessions) : 0;
-    if (streak > 0) {
-      const clashsMandatory = MANDATORY_HOUR === STREAK_HOUR;
-      const clashsExtra = settings.extraEnabled &&
-        settings.extraHour === STREAK_HOUR && settings.extraMinute === 0;
-      if (!clashsMandatory && !clashsExtra) {
-        const nudge = applyTemplate(pickRandom(STREAK_NUDGES), streak);
-        await Notifications.scheduleNotificationAsync({
-          identifier: STREAK_NUDGE_ID,
-          content: { title: nudge.title, body: nudge.body, sound: false },
-          trigger: {
-            type: SchedulableTriggerInputTypes.DATE,
-            date: nextOccurrence(STREAK_HOUR, 0),
-          },
-        });
-      }
-    }
 
     if (__DEV__) {
       // eslint-disable-next-line no-console
       console.log(
-        `[NailExams] Scheduled: mandatory=daily@18:00 | extra=${settings.extraEnabled ? `daily@${settings.extraHour}:${String(settings.extraMinute).padStart(2,'0')}` : 'off'} | streak=${streak}`,
+        `[NailExams] Scheduled: mandatory=daily@18:00 | extra=${settings.extraEnabled ? `daily@${settings.extraHour}:${String(settings.extraMinute).padStart(2,'0')}` : 'off'}`,
       );
     }
   } catch (e) {
