@@ -17,7 +17,8 @@ Android is on hold (see `org/DECISIONS.md`). Do not build or submit Android.
 
 ## 1. Preflight (on `develop`)
 
-Run all of these. Every one must pass.
+Run all of these. Every one must pass. The only exception is a founder waiver for this exact version recorded in `org/DECISIONS.md`
+(e.g. 1.7.1 skips `format:check`); say in your report which check was waived.
 
 ```bash
 git status                 # working tree clean, on develop

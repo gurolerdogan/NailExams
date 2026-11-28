@@ -33,7 +33,6 @@ const FEATURES = [
   { icon: '✏️', label: 'Manual planning mode', sub: 'Pick topics day-by-day' },
   { icon: '🎨', label: 'All themes', sub: 'Unlock every colour theme' },
   { icon: '📊', label: 'Analytics & progress', sub: 'Track trends and most improved' },
-  { icon: '📝', label: 'Topic notes', sub: 'Attach notes to any topic' },
 ];
 
 function createStyles(theme: Theme) {

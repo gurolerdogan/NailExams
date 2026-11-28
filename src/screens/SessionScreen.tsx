@@ -22,7 +22,6 @@ import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { usePlus } from '../context/PlusContext';
 import type { Topic } from '../types/models';
 import { loadTopics, saveTopics } from '../services/storage/nailexamsStorage';
 import { appendAttempt, loadAttempts } from '../services/storage/practiceStorage';
@@ -224,7 +223,6 @@ function createStyles(theme: Theme) {
 export default function SessionScreen() {
   const { subjects } = useAuth();
   const { theme } = useTheme();
-  const { isPlus } = usePlus();
   const navigation = useNavigation<SessionNav>();
   const route = useRoute<SessionRoute>();
 
@@ -900,7 +898,7 @@ export default function SessionScreen() {
             )}
             <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.2)', marginTop: 4 }}>tap to dismiss</Text>
 
-            {isPlus && shareCardData && (
+            {shareCardData && (
               <Pressable
                 onPress={() => {
                   const ref = shareCardData.type === 'topic_nailed' ? topicNailedCardRef : subjectClearedCardRef;
@@ -1017,14 +1015,12 @@ export default function SessionScreen() {
               </Text>
               <Text style={{ fontSize: 14, fontWeight: '700', color: theme.colors.textPrimary }}>{def.name}</Text>
               <Text style={{ fontSize: 11, color: theme.colors.textMuted, marginTop: 1 }}>{def.description}</Text>
-              {isPlus && (
-                <Pressable
-                  onPress={() => void shareCardImage(badgeCardRef, `I just unlocked the "${def.name}" badge on NailExams! ${def.emoji}`, 'share_badge', { badgeId: badgeToast })}
-                  style={{ marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 4 }}
-                >
-                  <Text style={{ fontSize: 11, color: '#7F77DD', fontWeight: '600' }}>📤 Share badge</Text>
-                </Pressable>
-              )}
+              <Pressable
+                onPress={() => void shareCardImage(badgeCardRef, `I just unlocked the "${def.name}" badge on NailExams! ${def.emoji}`, 'share_badge', { badgeId: badgeToast })}
+                style={{ marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 4 }}
+              >
+                <Text style={{ fontSize: 11, color: '#7F77DD', fontWeight: '600' }}>📤 Share badge</Text>
+              </Pressable>
             </View>
             <Pressable onPress={() => setBadgeToast(null)}>
               <Text style={{ color: theme.colors.textMuted, fontSize: 18 }}>×</Text>

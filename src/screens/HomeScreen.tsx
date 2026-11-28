@@ -282,12 +282,10 @@ function createStyles(theme: Theme) {
 }
 
 const PLUS_PROMOS = [
-  { icon: '📚', text: 'Add as many subjects as you want with NailExams Plus.' },
   { icon: '🎨', text: 'Unlock all app themes — Soft Focus, Neon and Dark Terminal — with Plus.' },
   { icon: '📅', text: 'Upgrade to Plus to create 60 and 90-day study plans.' },
   { icon: '✏️', text: 'Plan your revision manually, day by day, with Plus.' },
   { icon: '📊', text: 'See your confidence trend over time with Plus Analytics.' },
-  { icon: '📤', text: 'Share your progress as a branded card with NailExams Plus.' },
 ];
 
 type HomeMode = 'subjects' | 'plan';

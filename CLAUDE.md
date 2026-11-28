@@ -78,7 +78,7 @@ src/
   context/
     AuthContext.tsx
     ThemeContext.tsx
-    PlusContext.tsx   # isPlus, FREE_SUBJECT_LIMIT_GCSE=3, FREE_SUBJECT_LIMIT_ALEVEL=1,
+    PlusContext.tsx   # isPlus, FREE_SUBJECT_LIMIT_GCSE=15, FREE_SUBJECT_LIMIT_ALEVEL=5 (= caps, free),
                       # MAX_SUBJECTS_GCSE=15, MAX_SUBJECTS_ALEVEL=5, WARN_SUBJECTS_GCSE=12
                       # PLUS_GATE_BYPASS = true in Expo Go (Constants.appOwnership === 'expo')
   data/
@@ -198,8 +198,9 @@ RootNavigator
   - Navigation back to `returnTo` tab fires AFTER celebration animation completes (via onComplete callback)
 
 ### Subject limits by plan
-- GCSE free: 3 subjects · Plus: up to 15 (warning at 12)
-- A-Level free: 1 subject · Plus: up to 5
+- Subjects are NOT a Plus feature (founder decision 2026-11-28)
+- GCSE: up to 15 for everyone (warning at 12)
+- A-Level: up to 5 for everyone
 - Hard cap enforced in both `OnboardingSubjectsScreen` and `EditSubjectsScreen`
 
 ### Onboarding subject picker
@@ -285,13 +286,15 @@ The single long-running native animation is the only mechanism that bypasses thi
 
 | Feature | Free | Plus |
 |---|---|---|
-| GCSE subjects | 3 | up to 15 |
-| A-Level subjects | 1 | up to 5 |
+| GCSE / A-Level subjects | up to 15 / 5 | up to 15 / 5 |
+| Topic notes | ✓ | ✓ |
+| Share cards (topic nailed, subject cleared, badge) | ✓ | ✓ |
 | Plan duration | 30 days | 30 / 60 / 90 days |
 | Manual planning | ✗ | ✓ |
 | Themes | Default only | All 4 |
-| Analytics screen | ✗ | ✓ |
-| Progress image share | ✗ | ✓ |
+| Analytics screen (incl. progress image share) | ✗ | ✓ |
+
+Upgrade copy (Home promos, Paywall, Settings banner) must only claim the Plus-only rows above.
 
 `PLUS_GATE_BYPASS = Constants.appOwnership === 'expo'` — Expo Go always gets Plus for testing.
 `isRevenueCatConfigured()` returns false in Expo Go (no RC native module).

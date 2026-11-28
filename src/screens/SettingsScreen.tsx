@@ -386,7 +386,7 @@ export default function SettingsScreen({ navigation }: Props) {
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 14, fontWeight: '700', color: '#FFFFFF' }}>Upgrade to Plus</Text>
             <Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', marginTop: 2 }}>
-              Unlimited subjects · all themes · longer plans
+              Longer plans · all themes · analytics
             </Text>
           </View>
           <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 18 }}>›</Text>
