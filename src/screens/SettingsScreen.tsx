@@ -11,11 +11,13 @@ import { loadPlan } from '../services/storage/planStorage';
 import { deleteAccount } from '../services/auth/authService';
 import { logEvent } from '../services/logging/logEvent';
 import {
+  DEFAULT_NOTIF_SETTINGS,
   loadNotifSettings,
   saveNotifSettings,
   type NotifSettings,
 } from '../services/storage/notificationStorage';
 import { scheduleStudyReminder } from '../services/notifications/notificationService';
+import { learnUsualMinutes } from '../services/notifications/reminderSchedule';
 import { usePlus } from '../context/PlusContext';
 import { computeCheckinStreak } from '../utils/streak';
 import { loadEarnedBadgeIds } from '../services/badges/badgeService';
@@ -187,9 +189,8 @@ export default function SettingsScreen({ navigation }: Props) {
   const [checkedInTopics, setCheckedInTopics] = useState(0);
   const [streak, setStreak]                   = useState(0);
   const [earnedCount, setEarnedCount]         = useState(0);
-  const [notifSettings, setNotifSettings] = useState<NotifSettings>({
-    extraEnabled: false, extraHour: 20, extraMinute: 0,
-  });
+  const [notifSettings, setNotifSettings] = useState<NotifSettings>(DEFAULT_NOTIF_SETTINGS);
+  const [usualMinutes, setUsualMinutes] = useState(18 * 60);
   const [timePickerVisible, setTimePickerVisible] = useState(false);
   const [draftHour, setDraftHour]     = useState(20);
   const [draftMinute, setDraftMinute] = useState(0);
@@ -203,6 +204,7 @@ export default function SettingsScreen({ navigation }: Props) {
     setStreak(computeCheckinStreak(attempts));
     setEarnedCount(badgeIds.filter((id) => BADGE_BY_ID.get(id)?.tier !== 'Hidden').length);
     setNotifSettings(ns);
+    setUsualMinutes(learnUsualMinutes(attempts, new Date()));
   }, []);
 
   useEffect(() => { void loadStats(); }, [loadStats]);
@@ -212,6 +214,13 @@ export default function SettingsScreen({ navigation }: Props) {
     const period = h >= 12 ? 'pm' : 'am';
     const displayH = h % 12 === 0 ? 12 : h % 12;
     return `${displayH}:${String(m).padStart(2, '0')} ${period}`;
+  };
+
+  const toggleMain = async () => {
+    const updated: NotifSettings = { ...notifSettings, mainEnabled: !notifSettings.mainEnabled };
+    await saveNotifSettings(updated);
+    setNotifSettings(updated);
+    void scheduleStudyReminder();
   };
 
   const toggleExtra = async () => {
@@ -412,14 +421,32 @@ export default function SettingsScreen({ navigation }: Props) {
           styles={styles}
         />
         <View style={styles.menuDivider} />
-        {/* Mandatory 6pm reminder — informational, always on */}
-        <View style={[styles.menuRow, { opacity: 0.6 }]} pointerEvents="none">
+        {/* Main reminder — names tonight's topic, at the student's usual check-in time */}
+        <Pressable
+          style={({ pressed }) => [styles.menuRow, pressed && styles.menuRowPressed]}
+          onPress={toggleMain}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: notifSettings.mainEnabled }}
+        >
           <View style={[styles.menuIcon, { backgroundColor: '#FEF9C3' }]}>
             <Text style={styles.menuIconText}>🔔</Text>
           </View>
-          <Text style={styles.menuLabel}>Daily reminder · 6:00 pm</Text>
-          <Text style={{ fontSize: 11, color: theme.colors.textMuted }}>Always on</Text>
-        </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.menuLabel, { flex: 0 }]}>
+              {notifSettings.mainEnabled
+                ? `Daily reminder · ${formatTime(Math.floor(usualMinutes / 60), usualMinutes % 60)}`
+                : 'Daily reminder · Off'}
+            </Text>
+            <Text style={{ fontSize: 11, color: theme.colors.textMuted, marginTop: 2 }}>
+              {notifSettings.mainEnabled
+                ? 'Names your planned topic. Moves to when you usually check in.'
+                : 'Tap to turn back on.'}
+            </Text>
+          </View>
+          <Text style={{ fontSize: 12, fontWeight: '600', color: notifSettings.mainEnabled ? '#1D9E75' : theme.colors.textMuted }}>
+            {notifSettings.mainEnabled ? 'On' : 'Off'}
+          </Text>
+        </Pressable>
         <View style={styles.menuDivider} />
         {/* Extra reminder — user-controlled */}
         <MenuRow
@@ -589,7 +616,7 @@ export default function SettingsScreen({ navigation }: Props) {
             Extra reminder time
           </Text>
           <Text style={{ fontSize: 12, color: theme.colors.textMuted, marginBottom: 4 }}>
-            Added on top of the mandatory 6:00 pm reminder.
+            Added on top of your daily reminder.
           </Text>
 
           {/* Native time picker — drum roll on iOS, clock dialog on Android */}
