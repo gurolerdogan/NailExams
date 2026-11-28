@@ -1,6 +1,11 @@
 import 'dotenv/config';
 import type { ExpoConfig } from 'expo/config';
 
+const CAMERA_USAGE =
+  'NailExams uses the camera so you can photograph your blurt page. Photos stay on your phone.';
+const PHOTOS_USAGE =
+  'NailExams lets you pick a photo of your blurt page. Photos stay on your phone.';
+
 export default (): ExpoConfig => {
   const appEnv = process.env.APP_ENV ?? 'development';
 
@@ -21,6 +26,12 @@ export default (): ExpoConfig => {
       '@react-native-community/datetimepicker',
       ['@react-native-google-signin/google-signin', {
         iosUrlScheme: 'com.googleusercontent.apps.948483076530-npmq65i0lqnk6cah7trig8aainjgknmt',
+      }],
+      // Blurt photos ("Prove it", 2.0). Photos never leave the device. No microphone: stills only.
+      ['expo-image-picker', {
+        cameraPermission: CAMERA_USAGE,
+        photosPermission: PHOTOS_USAGE,
+        microphonePermission: false,
       }],
       ['expo-notifications', {
         icon: './assets/icon.png',
@@ -51,7 +62,8 @@ export default (): ExpoConfig => {
       usesAppleSignIn: true,
       googleServicesFile: './GoogleService-Info.plist',
       infoPlist: {
-        NSCameraUsageDescription: 'NailExams does not use the camera.',
+        NSCameraUsageDescription: CAMERA_USAGE,
+        NSPhotoLibraryUsageDescription: PHOTOS_USAGE,
         CFBundleDisplayName: 'NailExams',
         // Only standard HTTPS/OS-provided crypto is used → exempt from export compliance
         ITSAppUsesNonExemptEncryption: false,

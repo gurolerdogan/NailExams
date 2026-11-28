@@ -13,6 +13,7 @@ export const STORAGE_KEYS = {
   weeklyGoalV1: 'NE_WEEKLY_GOAL_V1',
   badgesSeenV1: 'NE_BADGES_SEEN_V1',
   progressShared: 'NE_PROGRESS_SHARED',
+  blurtsV1: 'NE_BLURTS_V1',
 } as const;
 
 export const CURRENT_STORAGE_VERSION = 1;
