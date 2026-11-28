@@ -66,9 +66,23 @@ export function generatePlan(params: {
   config: PlanConfig;
   attempts?: PracticeAttempt[];
   examDates?: Array<{ subjectId: string; date: string }>;
+  /** Rolling regeneration (2.0): first day to fill (default today) and how many days. */
+  start?: Date;
+  days?: number;
+  /** Topics never to place (e.g. already planned for today). */
+  excludeTopicIds?: Set<string>;
+  /**
+   * Review topics, most urgent first. Each study day opens with one of them (every other
+   * study day when topicsPerDay is 1), so weak and blurt-gap topics come back.
+   */
+  resurfaceIds?: string[];
 }): WeeklyPlan {
-  const { subjects, topics, config, attempts = [], examDates = [] } = params;
+  const { subjects, config, attempts = [], examDates = [] } = params;
   const { durationDays, subjectIds, topicsPerDay, topicOrder } = config;
+  const exclude = params.excludeTopicIds ?? new Set<string>();
+  const resurfaceSet = new Set(params.resurfaceIds ?? []);
+  const topics = params.topics.filter((t) => !exclude.has(t.id) && !resurfaceSet.has(t.id));
+  const daysToFill = params.days ?? durationDays;
   const studyDaySet = new Set(config.studyDays ?? [0, 1, 2, 3, 4]);
 
   // Pre-compute fast-lane topics for 3× priority boost
@@ -89,7 +103,7 @@ export function generatePlan(params: {
   }
 
   const ts = now();
-  const today = new Date();
+  const today = params.start ? new Date(params.start) : new Date();
   today.setHours(0, 0, 0, 0);
   const planStart = toISODate(today);
 
@@ -99,6 +113,25 @@ export function generatePlan(params: {
     .filter((s): s is Subject => !!s);
 
   const sessions: PlanSession[] = [];
+
+  // Review queue (rolling plan only): selected subjects, not excluded, in urgency order.
+  const topicById = new Map(params.topics.map((t) => [t.id, t]));
+  const selectedIds = new Set(selectedSubjects.map((s) => s.id));
+  const reviewQueue: Topic[] = (params.resurfaceIds ?? [])
+    .map((id) => topicById.get(id))
+    .filter((t): t is Topic => !!t && selectedIds.has(t.subjectId) && !exclude.has(t.id));
+  let studyDayIdx = 0;
+
+  /** Places one review at the start of a study day if one is due. Returns slots used (0|1). */
+  function placeReview(dateISO: string, dayTopics: Topic[]): number {
+    const idx = studyDayIdx++;
+    if (reviewQueue.length === 0) return 0;
+    if (topicsPerDay < 2 && idx % 2 !== 0) return 0;
+    const r = reviewQueue.shift()!;
+    sessions.push(makeSession(dateISO, subjectById.get(r.subjectId)!, r, ts));
+    dayTopics.push(r);
+    return 1;
+  }
 
   // Helper: can this topic be added to today's day given one-heavy-per-day rule?
   function canAddToDay(dayTopics: Topic[], candidate: Topic): boolean {
@@ -128,14 +161,15 @@ export function generatePlan(params: {
     }
 
     let idx = 0;
-    outer: for (let day = 0; day < durationDays; day++) {
+    outer: for (let day = 0; day < daysToFill; day++) {
       const date = new Date(today);
       date.setDate(today.getDate() + day);
       if (!studyDaySet.has(dayOfWeekMon(date))) continue;
       const dateISO = toISODate(date);
       const dayTopics: Topic[] = [];
+      const firstSlot = placeReview(dateISO, dayTopics);
 
-      for (let slot = 0; slot < topicsPerDay; slot++) {
+      for (let slot = firstSlot; slot < topicsPerDay; slot++) {
         // Find next topic that passes the heavy-per-day rule
         let placed = false;
         for (let skip = idx; skip < orderedTopics.length; skip++) {
@@ -149,7 +183,10 @@ export function generatePlan(params: {
             break;
           }
         }
-        if (!placed && idx >= orderedTopics.length) break outer;
+        if (!placed && idx >= orderedTopics.length) {
+          if (reviewQueue.length === 0) break outer;
+          break;
+        }
       }
     }
   } else {
@@ -163,14 +200,15 @@ export function generatePlan(params: {
     const numSubjects = selectedSubjects.length;
     let globalSlot = 0;
 
-    outer: for (let day = 0; day < durationDays; day++) {
+    outer: for (let day = 0; day < daysToFill; day++) {
       const date = new Date(today);
       date.setDate(today.getDate() + day);
       if (!studyDaySet.has(dayOfWeekMon(date))) continue;
       const dateISO = toISODate(date);
       const dayTopics: Topic[] = [];
+      const firstSlot = placeReview(dateISO, dayTopics);
 
-      for (let slot = 0; slot < topicsPerDay; slot++) {
+      for (let slot = firstSlot; slot < topicsPerDay; slot++) {
         let picked = false;
         // Try each subject queue, respecting the heavy-per-day rule
         for (let attempt = 0; attempt < numSubjects * 2; attempt++) {
@@ -204,7 +242,8 @@ export function generatePlan(params: {
             }
           }
         }
-        if (!picked) break outer;
+        if (!picked && reviewQueue.length === 0) break outer;
+        if (!picked) break;
       }
     }
   }
@@ -219,6 +258,7 @@ export function generatePlan(params: {
     topicOrder,
     sessionsPerDay: topicsPerDay,
     sessions,
+    mode: 'auto',
     createdAt: ts,
     updatedAt: ts,
   };

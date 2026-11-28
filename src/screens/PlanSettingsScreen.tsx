@@ -485,6 +485,7 @@ export default function PlanSettingsScreen() {
         topicOrder: 'subjects-first',
         sessionsPerDay: 0,
         sessions: manualSessions,
+        mode: 'manual',
         createdAt: ts,
         updatedAt: ts,
       };

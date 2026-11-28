@@ -16,6 +16,7 @@ import { useTheme } from '../context/ThemeContext';
 import type { Topic } from '../types/models';
 import type { WeeklyPlan } from '../types/plan';
 import { loadPlan } from '../services/storage/planStorage';
+import { ensureRolledPlan } from '../services/plan/rollingPlan';
 import { loadTopics } from '../services/storage/nailexamsStorage';
 import { loadAttempts } from '../services/storage/practiceStorage';
 import { computeCheckinStreak } from '../utils/streak';
@@ -260,6 +261,8 @@ export default function PlanScreen() {
 
   // ── Load ─────────────────────────────────────────────────────────────────────
   const load = useCallback(async () => {
+    // Auto plans roll forward once a day so weak / blurt-gap topics come back (manual: no-op).
+    await ensureRolledPlan().catch(() => null);
     const [p, t, attempts] = await Promise.all([loadPlan(), loadTopics(), loadAttempts()]);
     setPlan(p);
     setTopics(t);
