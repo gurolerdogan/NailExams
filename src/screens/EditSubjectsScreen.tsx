@@ -25,20 +25,15 @@ import { uuid } from '../utils/id';
 import { now } from '../utils/time';
 import { logEvent } from '../services/logging/logEvent';
 import { preloadGcseTopicsForSubjects } from '../services/seed/preloadGcseTopics';
-import { GCSE_SUBJECT_PRESETS } from '../data/gcseTopicCatalog';
+import { GCSE_SUBJECT_PRESETS, ALEVEL_SUBJECT_PRESETS } from '../data/gcseTopicCatalog';
 import type { SettingsStackParamList } from '../navigation/SettingsNavigator';
 import { TILE_PALETTE } from '../constants/palette';
 import type { Theme } from '../themes';
 
 type Props = NativeStackScreenProps<SettingsStackParamList, 'EditSubjects'>;
 
-const ALEVEL_PRESETS = [
-  'Math', 'Further Math', 'Physics', 'Chemistry',
-  'Biology', 'Computer Science', 'Economics',
-];
-
 function presetsFor(level: ExamLevel) {
-  return level === 'GCSE' ? GCSE_SUBJECT_PRESETS : ALEVEL_PRESETS;
+  return level === 'GCSE' ? GCSE_SUBJECT_PRESETS : ALEVEL_SUBJECT_PRESETS;
 }
 
 function createStyles(theme: Theme) {
@@ -180,10 +175,11 @@ export default function EditSubjectsScreen({ navigation }: Props) {
   const [customExtras, setCustomExtras] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
+  // Existing subjects first, so ones no longer in the catalogue (legacy or withdrawn) can still be deselected
   const allOptions = useMemo(() => {
-    const set = new Set<string>([...presets, ...customExtras]);
+    const set = new Set<string>([...subjects.map((s) => s.name), ...presets, ...customExtras]);
     return Array.from(set);
-  }, [presets, customExtras]);
+  }, [subjects, presets, customExtras]);
 
   if (!level) {
     return (
@@ -268,15 +264,21 @@ export default function EditSubjectsScreen({ navigation }: Props) {
     try {
       setBusy(true);
       const ts = now();
-      const nextSubjects: Subject[] = Array.from(selected).map((name) => ({
-        id: uuid(),
-        name,
-        examLevel: level,
-        createdAt: ts,
-        updatedAt: ts,
-      }));
+      // Keep existing subjects (and their ids) so their topics and check-ins stay attached
+      const existingByName = new Map(subjects.map((s) => [s.name, s]));
+      const nextSubjects: Subject[] = Array.from(selected).map(
+        (name) =>
+          existingByName.get(name) ?? {
+            id: uuid(),
+            name,
+            examLevel: level,
+            createdAt: ts,
+            updatedAt: ts,
+          },
+      );
+      const addedSubjects = nextSubjects.filter((s) => !existingByName.has(s.name));
       await saveSubjects(nextSubjects);
-      await preloadGcseTopicsForSubjects({ examLevel: level, subjects: nextSubjects });
+      await preloadGcseTopicsForSubjects({ examLevel: level, subjects: addedSubjects });
       await refreshUserData();
       await logEvent('subjects_updated', { count: nextSubjects.length });
       navigation.goBack();

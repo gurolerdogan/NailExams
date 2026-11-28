@@ -29,10 +29,11 @@ export function getPostHog(): PostHog | null {
   return _client;
 }
 
-export function identifyUser(uid: string, email?: string): void {
+// uid only — users are minors (14–18); never send email or other PII to analytics.
+export function identifyUser(uid: string): void {
   const ph = getPostHog();
   if (!ph) return;
-  ph.identify(uid, email ? { email } : undefined);
+  ph.identify(uid);
 }
 
 export function resetAnalyticsUser(): void {

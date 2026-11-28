@@ -82,10 +82,12 @@ src/
                       # MAX_SUBJECTS_GCSE=15, MAX_SUBJECTS_ALEVEL=5, WARN_SUBJECTS_GCSE=12
                       # PLUS_GATE_BYPASS = true in Expo Go (Constants.appOwnership === 'expo')
   data/
-    gcseTopicCatalog.ts   # 61 GCSE subjects (AQA/Edexcel/OCR), 1200+ topics
-                          # 74 A-Level subjects (AQA/Edexcel/OCR), 1600+ topics
-                          # exports: GCSE_SUBJECT_GROUPS, ALEVEL_SUBJECT_GROUPS
-    pastPaperLinks.ts     # subject name → official past paper URL (AQA/Edexcel/OCR)
+    gcseTopicCatalog.ts   # 57 GCSE subjects (AQA/Edexcel/OCR), ~1500 topics
+                          # 63 A-Level subjects (AQA/Edexcel/OCR) + 7 legacy unbranded keys, ~1700 topics
+                          # Reviewed vs board specs 2026-11-28; optional-route subjects list ONE common route
+                          # Seeds topics only when a subject is added — editing it never changes existing users' topics
+                          # exports: GCSE_SUBJECT_GROUPS, ALEVEL_SUBJECT_GROUPS, *_SUBJECT_PRESETS
+    pastPaperLinks.ts     # getPastPaperLink(examLevel, subjectName) — GCSE and A-Level share subject names
   components/
     PrimaryButton.tsx
     AuthInput.tsx

@@ -30,7 +30,7 @@ import type { PracticeAttempt } from '../types/practice';
 import { uuid } from '../utils/id';
 import { now } from '../utils/time';
 import { logEvent } from '../services/logging/logEvent';
-import { PAST_PAPER_LINKS } from '../data/pastPaperLinks';
+import { getPastPaperLink } from '../data/pastPaperLinks';
 import { maybePromptOnNailedIt } from '../utils/reviewPrompt';
 import { getActiveFastLaneIds } from '../utils/fastLane';
 import { computeCheckinStreak } from '../utils/streak';
@@ -566,7 +566,7 @@ export default function SessionScreen() {
       const allNowHigh = allSubjectTopics.every((t) =>
         t.id === topic.id ? confidence >= 4 : (t.confidence ?? 0) >= 4,
       );
-      const pastPaperLink = PAST_PAPER_LINKS[subject.name];
+      const pastPaperLink = getPastPaperLink(subject.examLevel, subject.name);
 
       void checkForNewBadges().then((newBadges) => {
         if (newBadges.length > 0) {
@@ -771,9 +771,9 @@ export default function SessionScreen() {
 
               <Text style={styles.bgHint}>Timer keeps running in the background</Text>
 
-              {subject && PAST_PAPER_LINKS[subject.name] && (
+              {subject && getPastPaperLink(subject.examLevel, subject.name) && (
                 <Pressable
-                  onPress={() => void Linking.openURL(PAST_PAPER_LINKS[subject!.name])}
+                  onPress={() => void Linking.openURL(getPastPaperLink(subject.examLevel, subject.name)!)}
                   style={styles.pastPaperLink}
                 >
                   <Text style={styles.pastPaperLinkText}>Find past questions →</Text>

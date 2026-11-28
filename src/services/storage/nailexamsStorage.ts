@@ -71,6 +71,13 @@ export async function wipeAll(): Promise<void> {
   );
 }
 
+// Wipe a specific user's data by uid, independent of the currently active user scope.
+// Used on account deletion, where the auth listener may clear the active scope mid-flow.
+export async function wipeAllForUser(uid: string): Promise<void> {
+  const keys = Object.values(STORAGE_KEYS);
+  await AsyncStorage.multiRemove([...keys.map((key) => `${key}_${uid}`), ...keys]);
+}
+
 // One-time migration: move un-scoped keys → UID-scoped keys for existing users.
 // Safe to call on every login — exits immediately if already migrated or no data.
 export async function migrateToUserScope(uid: string): Promise<void> {

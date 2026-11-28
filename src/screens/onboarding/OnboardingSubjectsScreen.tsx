@@ -112,10 +112,10 @@ export default function OnboardingSubjectsScreen({ navigation, route }: Props) {
     });
   };
 
-  // ── Render: grouped GCSE ──────────────────────────────────────────────────────
+  // ── Render: grouped by provider (GCSE or A-Level, via activeGroups) ─────────
   const renderGCSE = () => (
     <>
-      {GCSE_SUBJECT_GROUPS.map((group) => {
+      {activeGroups.map((group) => {
         const expanded = expandedProviders.has(group.provider);
         const providerColor = PROVIDER_COLORS[group.provider] ?? DEFAULT_PROVIDER_COLOR;
         const selectedInGroup = group.subjects.filter((s) => selected.has(s)).length;

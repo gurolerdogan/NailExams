@@ -71,7 +71,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (u) {
           setActiveUserId(u.uid);
           await migrateToUserScope(u.uid);
-          identifyUser(u.uid, u.email ?? undefined);
+          identifyUser(u.uid);
           await ensureStorageVersion();
           await Promise.all([refreshOnboarding(), refreshUserData()]);
         } else {

@@ -9,8 +9,9 @@ import {
   signOut,
   User,
 } from 'firebase/auth';
-import { wipeAll } from '../storage/nailexamsStorage';
+import { wipeAllForUser } from '../storage/nailexamsStorage';
 import { Platform } from 'react-native';
+import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { getFirebaseAuth } from '../../firebase/config';
@@ -65,8 +66,10 @@ export async function deleteAccount(): Promise<void> {
   const auth = getFirebaseAuth();
   const user = auth.currentUser;
   if (!user) throw new Error('No authenticated user found.');
+  const uid = user.uid;     // capture first: deleteUser triggers sign-out, which clears the active storage scope
   await deleteUser(user);   // permanent — throws auth/requires-recent-login if stale session
-  await wipeAll();          // clear all local AsyncStorage data
+  await wipeAllForUser(uid); // clear this user's local data (scoped + legacy unscoped keys)
+  await Notifications.cancelAllScheduledNotificationsAsync().catch(() => {}); // stop reminders for a deleted account
 }
 
 export async function requestPasswordReset(email: string): Promise<void> {
