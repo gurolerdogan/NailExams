@@ -5,6 +5,7 @@ import type { NavigatorScreenParams } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 
 import HomeNavigator from './HomeNavigator';
+import type { HomeStackParamList } from './HomeNavigator';
 import PracticeNavigator from './PracticeNavigator';
 import type { PracticeStackParamList } from './PracticeNavigator';
 import PlanScreen from '../screens/PlanScreen';
@@ -13,7 +14,7 @@ import type { SettingsStackParamList } from './SettingsNavigator';
 import { useTheme } from '../context/ThemeContext';
 
 export type AppTabParamList = {
-  Home: undefined;
+  Home: NavigatorScreenParams<HomeStackParamList> | undefined;
   Practice: NavigatorScreenParams<PracticeStackParamList> | undefined;
   Plan: undefined;
   Settings: NavigatorScreenParams<SettingsStackParamList> | undefined;

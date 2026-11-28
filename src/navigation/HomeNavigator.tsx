@@ -4,7 +4,8 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import HomeScreen from '../screens/HomeScreen';
 
 export type HomeStackParamList = {
-  HomeMain: undefined;
+  /** weeklyCard: a nonce (Date.now()) that opens the weekly card, e.g. from the Sunday notification. */
+  HomeMain: { weeklyCard?: number } | undefined;
 };
 
 const Stack = createNativeStackNavigator<HomeStackParamList>();
