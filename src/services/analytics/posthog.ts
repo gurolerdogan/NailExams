@@ -22,8 +22,12 @@ export function getPostHog(): PostHog | null {
       host: POSTHOG_HOST,
       flushAt: __DEV__ ? 1 : 20,
       flushInterval: __DEV__ ? 100 : 30_000,
-      // Feature flags not used — disable to avoid a 401 on every init
+      // Flags (2.0: `blurt_enabled` kill switch) load only after identify(uid), never for the
+      // anonymous id, and with NO person properties: evaluated by uid only (users are minors).
       preloadFeatureFlags: false,
+      setDefaultPersonProperties: false,
+      // Don't emit a $feature_flag_called event for every flag read.
+      sendFeatureFlagEvent: false,
     });
   }
   return _client;
@@ -33,7 +37,12 @@ export function getPostHog(): PostHog | null {
 export function identifyUser(uid: string): void {
   const ph = getPostHog();
   if (!ph) return;
-  ph.identify(uid);
+  if (ph.getDistinctId() === uid) {
+    // Same user as last launch: identify() won't refetch flags, so refresh them once here.
+    ph.reloadFeatureFlags();
+  } else {
+    ph.identify(uid); // reloads flags for the new distinct id
+  }
 }
 
 export function resetAnalyticsUser(): void {
