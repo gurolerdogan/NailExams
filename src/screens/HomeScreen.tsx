@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
+  Modal,
   Pressable,
   ScrollView,
   Share,
@@ -8,7 +9,8 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
+import type { RouteProp } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 
 import { useAuth } from '../context/AuthContext';
@@ -23,15 +25,26 @@ import { maybePromptOnStreak } from '../utils/reviewPrompt';
 import { loadEarnedBadgeIds } from '../services/badges/badgeService';
 import { BADGE_CATALOG, BADGE_BY_ID } from '../types/badges';
 
-const TOTAL_VISIBLE_BADGES = BADGE_CATALOG.filter((b) => b.tier !== 'Hidden').length;
 import { computeBalanceWarning } from '../utils/balance';
 import type { WeeklyPlan } from '../types/plan';
 import type { Topic } from '../types/models';
 import type { AppTabParamList } from '../navigation/TabNavigator';
+import type { HomeStackParamList } from '../navigation/HomeNavigator';
+import type { PracticeAttempt } from '../types/practice';
+import WeeklyCard, { type WeeklyCardTopic } from '../components/share/WeeklyCard';
+import { shareCardImage } from '../components/share/shareCard';
+import {
+  computeWeeklyStats,
+  isWeeklyCardDay,
+  weeklyCardRangeLabel,
+  weeklyCardWindow,
+} from '../utils/weeklyCard';
+import { shortTopicName } from '../services/notifications/reminderSchedule';
 import EmptyState from '../components/EmptyState';
 import { TILE_PALETTE } from '../constants/palette';
 import type { Theme, ProgressChartType, CheckedInType } from '../themes';
 
+const TOTAL_VISIBLE_BADGES = BADGE_CATALOG.filter((b) => b.tier !== 'Hidden').length;
 const CONF_BAR_COLORS = ['#E24B4A', '#EF9F27', '#FAC775', '#97C459', '#1D9E75'];
 
 function toISODate(d: Date): string {
@@ -292,6 +305,7 @@ type HomeMode = 'subjects' | 'plan';
 
 export default function HomeScreen() {
   const tabNav = useNavigation<BottomTabNavigationProp<AppTabParamList>>();
+  const route = useRoute<RouteProp<HomeStackParamList, 'HomeMain'>>();
   const { user, profile, subjects, refreshUserData } = useAuth();
   const { theme } = useTheme();
   const { isPlus } = usePlus();
@@ -315,6 +329,10 @@ export default function HomeScreen() {
   const [warnDismissed, setWarnDismissed] = useState(false);
   const [earnedCount, setEarnedCount] = useState(0);
   const [streak, setStreak] = useState(0);
+  const [attempts, setAttempts] = useState<PracticeAttempt[]>([]);
+  const [attemptsLoaded, setAttemptsLoaded] = useState(false);
+  const [weeklyCardOpen, setWeeklyCardOpen] = useState(false);
+  const weeklyCardRef = useRef<any>(null);
 
   const load = useCallback(async () => {
     await refreshUserData();
@@ -323,6 +341,8 @@ export default function HomeScreen() {
     ]);
     setPlan(p);
     setAllTopics(t);
+    setAttempts(attempts);
+    setAttemptsLoaded(true);
     // Derived weekly goal: topics/day × selected study days
     const derived = config.topicsPerDay * (config.studyDays?.length ?? 5);
     setWeeklyGoal(derived > 0 ? derived : null);
@@ -472,6 +492,45 @@ export default function HomeScreen() {
     return done;
   }, [plan, topicConfidenceMap]);
 
+  // ── Weekly "show someone" card ─────────────────────────────────────────────
+  // Derived from local attempts each time Home loads; nothing is stored.
+  const weekly = useMemo(() => {
+    const now = new Date();
+    const window = weeklyCardWindow(now);
+    const stats = computeWeeklyStats(attempts, window);
+    const topicById = new Map(allTopics.map((t) => [t.id, t]));
+    const subjectName = new Map(subjects.map((s) => [s.id, s.name]));
+    const greenTopics: WeeklyCardTopic[] = stats.turnedGreen.flatMap((id) => {
+      const t = topicById.get(id);
+      return t ? [{ id, name: shortTopicName(t.name), subjectName: subjectName.get(t.subjectId) ?? '' }] : [];
+    });
+    return {
+      ...stats,
+      greenTopics,
+      rangeLabel: weeklyCardRangeLabel(window),
+      isLastWeek: now.getDay() === 1,
+      showEntry: isWeeklyCardDay(now) && stats.checkins > 0,
+    };
+  }, [attempts, allTopics, subjects]);
+
+  // Opened from the Sunday summary notification (the param is a nonce).
+  const weeklyCardParam = route.params?.weeklyCard;
+  const handledWeeklyParam = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (!weeklyCardParam || !attemptsLoaded || handledWeeklyParam.current === weeklyCardParam) return;
+    handledWeeklyParam.current = weeklyCardParam;
+    if (weekly.checkins > 0) setWeeklyCardOpen(true);
+  }, [weeklyCardParam, attemptsLoaded, weekly.checkins]);
+
+  const shareWeeklyCard = useCallback(async () => {
+    const green = weekly.greenTopics.length;
+    const fallback = green > 0
+      ? `${green} topic${green === 1 ? '' : 's'} turned green this week on NailExams!`
+      : `${weekly.checkins} check-in${weekly.checkins === 1 ? '' : 's'} this week on NailExams.`;
+    await shareCardImage(weeklyCardRef, fallback, 'share_card', { type: 'weekly' });
+    setWeeklyCardOpen(false);
+  }, [weekly]);
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <Text style={styles.appTitle}>NailExams</Text>
@@ -569,6 +628,37 @@ export default function HomeScreen() {
             }} />
           </View>
         </View>
+      )}
+
+      {/* ── Weekly card entry (Sunday + Monday) ── */}
+      {weekly.showEntry && (
+        <Pressable
+          onPress={() => setWeeklyCardOpen(true)}
+          style={{
+            flexDirection: 'row', alignItems: 'center', gap: 12,
+            backgroundColor: theme.colors.cardBg, borderRadius: 14, padding: 14, marginBottom: 14,
+            borderWidth: 1, borderColor: theme.colors.cardBorder,
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="See your week and share it"
+        >
+          <View style={{ flexDirection: 'row', gap: 2 }}>
+            {CONF_BAR_COLORS.map((c) => (
+              <View key={c} style={{ width: 5, height: 18, borderRadius: 2, backgroundColor: c }} />
+            ))}
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 13, fontWeight: '700', color: theme.colors.textPrimary }}>
+              {weekly.isLastWeek ? 'Last week' : 'Your week'}
+              {weekly.greenTopics.length > 0
+                ? ` · ${weekly.greenTopics.length} topic${weekly.greenTopics.length === 1 ? '' : 's'} turned green`
+                : ` · ${weekly.checkins} check-in${weekly.checkins === 1 ? '' : 's'}`}
+            </Text>
+            <Text style={{ fontSize: 11, color: theme.colors.textMuted, marginTop: 2 }}>
+              Show someone how it went →
+            </Text>
+          </View>
+        </Pressable>
       )}
 
       <View style={styles.pillSwitcher}>
@@ -897,6 +987,54 @@ export default function HomeScreen() {
           </View>
         </Pressable>
       )}
+
+      {/* ── Weekly card preview + share (student-initiated; nothing is posted) ── */}
+      <Modal
+        visible={weeklyCardOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setWeeklyCardOpen(false)}
+      >
+        <Pressable
+          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' }}
+          onPress={() => setWeeklyCardOpen(false)}
+        >
+          <Pressable
+            onPress={() => {}}
+            style={{
+              backgroundColor: theme.colors.cardBg,
+              borderTopLeftRadius: 24, borderTopRightRadius: 24,
+              paddingTop: 20, paddingHorizontal: 20, paddingBottom: 40, alignItems: 'center',
+            }}
+          >
+            <WeeklyCard
+              cardRef={weeklyCardRef}
+              rangeLabel={weekly.rangeLabel}
+              greenTopics={weekly.greenTopics}
+              checkins={weekly.checkins}
+              topicsRevised={weekly.topicsRevised}
+            />
+            <Text style={{ fontSize: 11, color: theme.colors.textMuted, marginTop: 12, textAlign: 'center' }}>
+              Only shared if you send it. Nothing is posted anywhere.
+            </Text>
+            <Pressable
+              onPress={() => void shareWeeklyCard()}
+              style={{
+                alignSelf: 'stretch', marginTop: 14, paddingVertical: 15, alignItems: 'center',
+                backgroundColor: theme.colors.buttonPrimaryBg, borderRadius: theme.radii.button,
+              }}
+              accessibilityRole="button"
+            >
+              <Text style={{ color: theme.colors.buttonPrimaryText, fontSize: 15, fontWeight: '600' }}>
+                Share my week
+              </Text>
+            </Pressable>
+            <Pressable onPress={() => setWeeklyCardOpen(false)} style={{ marginTop: 12, padding: 6 }}>
+              <Text style={{ color: theme.colors.textMuted, fontSize: 13 }}>Not now</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </ScrollView>
   );
 }
