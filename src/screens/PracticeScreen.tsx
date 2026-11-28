@@ -19,6 +19,7 @@ import { loadAttempts } from '../services/storage/practiceStorage';
 import { getActiveFastLaneIds } from '../utils/fastLane';
 import type { AppTabParamList } from '../navigation/TabNavigator';
 import type { PracticeStackParamList } from '../navigation/PracticeNavigator';
+import { loadBlurts } from '../services/storage/blurtStorage';
 import EmptyState from '../components/EmptyState';
 import { TILE_PALETTE } from '../constants/palette';
 import type { Theme, ProgressChartType, CheckedInType } from '../themes';
@@ -150,6 +151,8 @@ function createStyles(theme: Theme) {
     },
     backBtn: { width: 60 },
     backText: { fontSize: 14, fontWeight: '500', color: '#185FA5' },
+    pagesLink: { alignSelf: 'flex-start', marginTop: -8, marginBottom: 14, paddingVertical: 4 },
+    pagesLinkText: { fontSize: 13, fontWeight: '600', color: theme.colors.accent },
     topicHeaderTitle: {
       flex: 1,
       textAlign: 'center',
@@ -226,11 +229,15 @@ export default function PracticeScreen() {
   const [collapsedDomains, setCollapsedDomains] = useState<Set<string>>(new Set());
   const [lastNoteByTopic, setLastNoteByTopic]   = useState<Map<string, string>>(new Map());
   const [fastLaneIds, setFastLaneIds]           = useState<Set<string>>(new Set());
+  const [pagesBySubject, setPagesBySubject]     = useState<Map<string, number>>(new Map());
 
   // ── Load topics + attempts ────────────────────────────────────────────────────
   const refreshTopics = useCallback(async () => {
-    const [data, attempts] = await Promise.all([loadTopics(), loadAttempts()]);
+    const [data, attempts, blurts] = await Promise.all([loadTopics(), loadAttempts(), loadBlurts()]);
     setAllTopics(data);
+    const pages = new Map<string, number>();
+    for (const b of blurts) pages.set(b.subjectId, (pages.get(b.subjectId) ?? 0) + 1);
+    setPagesBySubject(pages);
     setFastLaneIds(getActiveFastLaneIds(data, attempts));
     const noteMap = new Map<string, string>();
     for (const a of attempts) {
@@ -315,6 +322,11 @@ export default function PracticeScreen() {
       keyboardShouldPersistTaps="handled"
     >
       <Text style={styles.screenTitle}>What are you{'\n'}studying today?</Text>
+      {pagesBySubject.size > 0 && (
+        <Pressable onPress={() => navigation.navigate('Blurts')} style={styles.pagesLink}>
+          <Text style={styles.pagesLinkText}>Your blurt pages ›</Text>
+        </Pressable>
+      )}
 
       {subjects.length === 0 ? (
         <EmptyState
@@ -391,7 +403,16 @@ export default function PracticeScreen() {
           <Text style={styles.topicHeaderTitle} numberOfLines={1}>
             {selectedSubject?.name}
           </Text>
-          <View style={styles.backBtn} />
+          {selectedSubject && (pagesBySubject.get(selectedSubject.id) ?? 0) > 0 ? (
+            <Pressable
+              onPress={() => navigation.navigate('Blurts', { subjectId: selectedSubject.id })}
+              style={styles.backBtn}
+            >
+              <Text style={[styles.backText, { textAlign: 'right' }]}>Pages</Text>
+            </Pressable>
+          ) : (
+            <View style={styles.backBtn} />
+          )}
         </View>
 
         {total === 0 ? (

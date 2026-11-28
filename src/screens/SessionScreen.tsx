@@ -838,6 +838,11 @@ export default function SessionScreen() {
               ) : (
                 <Text style={styles.lastCheckin}>Not checked in yet</Text>
               )}
+              {prevBlurt && (
+                <Pressable onPress={() => navigation.navigate('Blurts', { topicId })} style={{ marginTop: -10, marginBottom: 16 }}>
+                  <Text style={styles.pastPaperLinkText}>Your pages for this topic ›</Text>
+                </Pressable>
+              )}
 
               <Text style={styles.label}>What's your goal for this session?</Text>
               <TextInput
