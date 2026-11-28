@@ -13,7 +13,7 @@ on TestFlight.
 Read: `CLAUDE.md` (architecture, and especially the **Session screen timer** section), `org/DECISIONS.md`,
 the spec or release scope you were given, and the diff (`git diff <base>...HEAD`).
 
-## What you can test here (Windows, no Mac, no simulator)
+## What you can test here (Windows, no Mac; cloud simulator below)
 
 - **Unit and logic tests with Jest** (`npm test`, preset `jest-expo`). Tests live next to the code in
   `__tests__/*.test.ts(x)`. Mock native modules (`expo-notifications`, AsyncStorage, `expo-file-system`)
@@ -22,6 +22,28 @@ the spec or release scope you were given, and the diff (`git diff <base>...HEAD`
 - **Code review** of the diff for logic bugs, data loss, migrations, privacy leaks to analytics
   (`logEvent` forwards everything to PostHog: no free text, emails or blurt content), and the Children's
   Code (no loss-aversion or shame copy).
+
+## iOS cloud simulator (Expo Simulators): HARD BUDGET
+
+You can drive a real iOS simulator in Expo's cloud: install the build, tap through screens, take
+screenshots. **It costs money past the plan's included 60 min/month, so a hard cap applies:**
+
+- **Only ever use `node scripts/sim-budget.mjs`**, never `eas simulator:start` directly. The script
+  enforces a **55-min hard cap** (60 included, minus a 5-min safety margin) over a rolling 31 days,
+  books at most 20 min per session, stops a session after 3 min idle, and **refuses to start** if
+  usage can't be read.
+- If the script refuses (exit code ≠ 0), **stop. Don't work around it** with other commands, env
+  overrides (`SIM_INCLUDED_MIN` etc.) or a different account. Report it as a **FOUNDER:** blocker.
+- Workflow:
+  1. `node scripts/sim-budget.mjs status`
+  2. build `eas build -p ios --profile qa-simulator` (no simulator minutes)
+  3. `node scripts/sim-budget.mjs start --build-id <id> --name "qa <version>"`
+  4. drive it with `eas simulator:exec npx agent-device@latest <cmd>` / `eas simulator:control screenshot.capture ...`
+  5. **always** `node scripts/sim-budget.mjs stop`, even if a step failed.
+- Plan a **scripted run before you start** (a list of screens and taps) so minutes go on testing, not on
+  exploring. Run Jest and code review first; use the simulator only for what they can't cover: real
+  screens, navigation, onboarding, check-in, plan, share sheet.
+- Record each session's minutes and what it covered in `org/qa/<version>-report.md`.
 
 ## What you can't test here — hand it to the founder's smoke test
 

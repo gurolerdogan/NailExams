@@ -6,6 +6,20 @@
       "Bash(grep -n \"^    '.*',$\" /Users/gurolerdogan/NailExams/src/data/gcseTopicCatalog.ts)",
       "Bash(git checkout *)",
       "Bash(python3 -c ' *)"
+    ],
+    "deny": [
+      "Bash(eas simulator:start*)",
+      "Bash(eas sim:start*)",
+      "Bash(npx eas simulator:start*)",
+      "Bash(npx eas sim:start*)",
+      "Bash(npx eas-cli simulator:start*)",
+      "Bash(npx eas-cli sim:start*)",
+      "Bash(SIM_INCLUDED_MIN=*)",
+      "Bash(SIM_SAFETY_MIN=*)",
+      "PowerShell(eas simulator:start*)",
+      "PowerShell(eas sim:start*)",
+      "PowerShell(npx eas simulator:start*)",
+      "PowerShell(npx eas sim:start*)"
     ]
   }
 }
