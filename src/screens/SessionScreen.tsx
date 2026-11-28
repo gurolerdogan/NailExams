@@ -4,6 +4,7 @@ import {
   Animated,
   AppState,
   Easing,
+  Image,
   KeyboardAvoidingView,
   Linking,
   Platform,
@@ -46,6 +47,17 @@ import { shareCardImage } from '../components/share/shareCard';
 import type { AppTabParamList } from '../navigation/TabNavigator';
 import type { PracticeStackParamList } from '../navigation/PracticeNavigator';
 import type { Theme } from '../themes';
+import type { Blurt, CheckinMethod, Confidence, SelfMark } from '../types/blurt';
+import { useBlurtEnabled } from '../services/analytics/featureFlags';
+import { buildCheckinPayload } from '../services/blurt/checkinEvent';
+import { recordBlurt, checkinMethodFor } from '../services/blurt/blurtService';
+import { pickBlurtPhoto, discardTempPhoto, type PickSource } from '../services/blurt/blurtPhoto';
+import { photoUri } from '../services/blurt/blurtFiles';
+import { loadBlurts, latestBlurtByTopic } from '../services/storage/blurtStorage';
+import { ensureRolledPlan } from '../services/plan/rollingPlan';
+import {
+  computeReveal, revealCopy, compareToLastTime, lastTimeCopy, SELF_MARK_LABEL, type Reveal,
+} from '../utils/selfMark';
 
 const CONF_BAR_COLORS = ['#E24B4A', '#EF9F27', '#FAC775', '#97C459', '#1D9E75'];
 
@@ -217,6 +229,52 @@ function createStyles(theme: Theme) {
       borderColor: theme.colors.cardBorder,
     },
     exitBtnText: { fontSize: 14, fontWeight: '500' as const, color: theme.colors.textSecondary },
+
+    // ── Prove it (blurt) ──
+    proveHint: { textAlign: 'center', fontSize: 11, color: theme.colors.textMuted, marginTop: 6, marginBottom: 2 },
+    tapPathBtn: { alignItems: 'center', paddingVertical: 12, marginTop: 6 },
+    tapPathBtnText: { fontSize: 13, color: theme.colors.textSecondary, fontWeight: '600', textDecorationLine: 'underline' },
+    stepTitle: { fontSize: 17, fontWeight: '800', color: theme.colors.textPrimary, marginBottom: 6 },
+    stepSub: { fontSize: 12, color: theme.colors.textSecondary, lineHeight: 18, marginBottom: 14 },
+    blurtInput: {
+      borderWidth: 0.5,
+      borderColor: theme.colors.inputBorder,
+      borderRadius: theme.radii.input,
+      padding: 12,
+      fontSize: 14,
+      color: theme.colors.inputText,
+      backgroundColor: theme.colors.inputBg,
+      marginBottom: 12,
+      minHeight: 170,
+      textAlignVertical: 'top',
+    },
+    photoRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
+    photoBtn: {
+      flex: 1, borderRadius: 12, paddingVertical: 12, alignItems: 'center',
+      borderWidth: 1, borderColor: theme.colors.cardBorder, backgroundColor: theme.colors.cardBg,
+    },
+    photoBtnText: { fontSize: 13, fontWeight: '600', color: theme.colors.textPrimary },
+    photoPreview: { width: '100%', height: 220, borderRadius: 12, marginBottom: 8, backgroundColor: '#00000010' },
+    photoActions: { flexDirection: 'row', justifyContent: 'center', gap: 24, marginBottom: 14 },
+    photoActionText: { fontSize: 12, color: theme.colors.accent, fontWeight: '600' },
+    lastTimeNote: { fontSize: 11, color: theme.colors.textMuted, fontStyle: 'italic', marginBottom: 12 },
+    markBtn: {
+      borderRadius: 14, paddingVertical: 16, alignItems: 'center', marginBottom: 10,
+      borderWidth: 1.5, borderColor: theme.colors.cardBorder, backgroundColor: theme.colors.cardBg,
+    },
+    markBtnText: { fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary },
+    revealCard: { backgroundColor: '#085041', borderRadius: 18, padding: 20, marginBottom: 18, gap: 6 },
+    revealTitle: { fontSize: 20, fontWeight: '800', color: '#FFFFFF', lineHeight: 26 },
+    revealSub: { fontSize: 13, color: 'rgba(255,255,255,0.75)', lineHeight: 19 },
+    revealLastTime: { fontSize: 12, color: '#FAC775', fontWeight: '600', marginTop: 4 },
+    compareRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
+    compareCol: {
+      flex: 1, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.cardBorder,
+      padding: 8, backgroundColor: theme.colors.cardBg,
+    },
+    compareLabel: { fontSize: 10, fontWeight: '700', color: theme.colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 6 },
+    compareImg: { width: '100%', height: 110, borderRadius: 8, backgroundColor: '#00000010' },
+    compareText: { fontSize: 11, color: theme.colors.textSecondary, lineHeight: 15 },
   });
 }
 
@@ -240,7 +298,28 @@ export default function SessionScreen() {
   const [note, setNote] = useState('');
   const [intention, setIntention] = useState('');
   const [busy, setBusy] = useState(false);
-  const [phase, setPhase] = useState<'idle' | 'running' | 'paused' | 'checkin'>('idle');
+  // 'checkin' = rate (1–5). 'blurt' → 'mark' → 'reveal' is the "Prove it" path (2.0); the
+  // one-tap save stays available from 'checkin' and 'blurt'. No second countdown: the blurt
+  // phases never touch the timer below.
+  const [phase, setPhase] = useState<
+    'idle' | 'running' | 'paused' | 'checkin' | 'blurt' | 'mark' | 'reveal'
+  >('idle');
+
+  const blurtEnabled = useBlurtEnabled();
+  const [blurtText, setBlurtText]   = useState('');
+  const [blurtPhoto, setBlurtPhoto] = useState<string | null>(null); // processed temp URI
+  const [selfMark, setSelfMark]     = useState<SelfMark | null>(null);
+  const [reveal, setReveal]         = useState<Reveal | null>(null);
+  const [finalConfidence, setFinalConfidence] = useState<Confidence | null>(null);
+  const [prevBlurt, setPrevBlurt]   = useState<Blurt | null>(null);
+  const [picking, setPicking]       = useState(false);
+  // True while the camera / photo sheet is up: it makes the app go 'inactive' and back, which
+  // the timer's AppState background-compensation must ignore.
+  const pickerOpenRef = useRef(false);
+  // Unsaved temp photo (cache dir) to delete if the student leaves without saving.
+  const tempPhotoRef = useRef<string | null>(null);
+  useEffect(() => { tempPhotoRef.current = blurtPhoto; }, [blurtPhoto]);
+  useEffect(() => () => { void discardTempPhoto(tempPhotoRef.current); }, []);
 
   // Synchronous reset when topicId changes — avoids the one-frame flash that
   // useEffect would cause (it fires after the first render with the new topicId).
@@ -346,6 +425,12 @@ export default function SessionScreen() {
     setConfidence(null);
     setNote('');
     setIntention('');
+    setBlurtText('');
+    setBlurtPhoto(null);
+    setSelfMark(null);
+    setReveal(null);
+    setFinalConfidence(null);
+    setPrevBlurt(null);
     pausedRemaining.current  = 0;
     currentRemaining.current = 25 * 60;
   }
@@ -400,12 +485,18 @@ export default function SessionScreen() {
   }, [topicId]);
 
   // Keep phaseRef current so the AppState handler below never has a stale closure.
-  useEffect(() => { phaseRef.current = phase; }, [phase]);
+  // Leaving 'running' also drops any pending background timestamp, so a stale one can never
+  // compensate a later session (e.g. the timer hit 0 while the app was inactive).
+  useEffect(() => {
+    phaseRef.current = phase;
+    if (phase !== 'running') bgTimeRef.current = null;
+  }, [phase]);
 
   // When returning from background, stop the native animation and restart it from
   // the wall-clock-accurate remaining time so display stays in sync.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (nextState) => {
+      if (pickerOpenRef.current) return; // camera / photo sheet: not a real background trip
       if (nextState !== 'active') {
         if (phaseRef.current === 'running') bgTimeRef.current = Date.now();
       } else if (bgTimeRef.current !== null && phaseRef.current === 'running') {
@@ -427,6 +518,9 @@ export default function SessionScreen() {
   const subjectTotal    = subjectTopics.length;
   const subjectCheckedIn = useMemo(() => subjectTopics.filter((t) => (t.confidence ?? 0) > 0).length, [subjectTopics]);
 
+  const blurtReady = checkinMethodFor(blurtText, blurtPhoto) !== 'tap';
+  const vsLastTime = selfMark ? lastTimeCopy(compareToLastTime(prevBlurt?.selfMark, selfMark)) : null;
+
   useEffect(() => {
     if (phase !== 'running') {
       colonAnim.setValue(1);
@@ -445,8 +539,9 @@ export default function SessionScreen() {
   // Load topic, allTopics, attempts on mount
   useEffect(() => {
     void (async () => {
-      const [topics, attempts] = await Promise.all([loadTopics(), loadAttempts()]);
+      const [topics, attempts, blurts] = await Promise.all([loadTopics(), loadAttempts(), loadBlurts()]);
       const found = topics.find((t) => t.id === topicId) ?? null;
+      setPrevBlurt(latestBlurtByTopic(blurts).get(topicId) ?? null);
       setTopic(found);
       setAllTopics(topics);
       setFastLaneIds(getActiveFastLaneIds(topics, attempts));
@@ -511,8 +606,49 @@ export default function SessionScreen() {
     if (streakDismissRef.current) clearTimeout(streakDismissRef.current);
   }, []);
 
-  const submit = async () => {
+  const openPicker = async (source: PickSource) => {
+    if (picking) return;
+    setPicking(true);
+    pickerOpenRef.current = true;
+    try {
+      const res = await pickBlurtPhoto(source);
+      if (res.status === 'ok') {
+        void discardTempPhoto(blurtPhoto); // replaced by a retake
+        setBlurtPhoto(res.tempUri);
+      }
+      else if (res.status === 'denied') {
+        Alert.alert(
+          'Camera is off for NailExams',
+          'Turn it on in Settings, or type your blurt instead.',
+          [
+            { text: 'Not now', style: 'cancel' },
+            { text: 'Open Settings', onPress: () => void Linking.openSettings() },
+          ],
+        );
+      }
+    } catch {
+      Alert.alert('Photo failed', 'That photo could not be used. Try again or type your blurt.');
+    } finally {
+      // The sheet's 'active' event can arrive just after the picker promise resolves.
+      setTimeout(() => { pickerOpenRef.current = false; }, 800);
+      setPicking(false);
+    }
+  };
+
+  const chooseSelfMark = (mark: SelfMark) => {
+    if (confidence === null) return;
+    const r = computeReveal(confidence, mark);
+    setSelfMark(mark);
+    setReveal(r);
+    setFinalConfidence(r.suggested);
+    setPhase('reveal');
+  };
+
+  /** method 'tap' = one-tap save of the felt rating; otherwise saves the blurt as well. */
+  const submit = async (method: CheckinMethod = 'tap') => {
     if (busy || !subject || !topic || confidence === null) return;
+    const isBlurt = method !== 'tap' && selfMark !== null;
+    const savedConf: Confidence = isBlurt ? (finalConfidence ?? confidence) : confidence;
 
     try {
       setBusy(true);
@@ -523,7 +659,7 @@ export default function SessionScreen() {
         subjectId: subject.id,
         topicId: topic.id,
         ts,
-        confidence,
+        confidence: savedConf,
         note: note.trim() || undefined,
       };
 
@@ -534,7 +670,7 @@ export default function SessionScreen() {
       if (idx >= 0) {
         const updated: Topic = {
           ...allTopics[idx],
-          confidence,
+          confidence: savedConf,
           lastPracticedAt: ts,
           updatedAt: ts,
         };
@@ -544,15 +680,37 @@ export default function SessionScreen() {
         await saveTopics(nextAll);
       }
 
-      await logEvent('practice_checkin_saved', {
+      if (isBlurt) {
+        try {
+          await recordBlurt({
+            topicId: topic.id,
+            subjectId: subject.id,
+            attemptId: attempt.id,
+            text: blurtText,
+            tempPhotoUri: blurtPhoto,
+            selfMark: selfMark!,
+            felt: confidence,
+            saved: savedConf,
+          });
+        } catch {
+          Alert.alert('Page not saved', 'Your check-in is saved, but your blurt page could not be stored.');
+        }
+      }
+
+      // Allow-listed payload: blurt text/photos never reach logEvent/PostHog.
+      await logEvent('practice_checkin_saved', buildCheckinPayload({
         subjectId: subject.id,
         topicId: topic.id,
-        confidence,
+        confidence: savedConf,
         noteLen: note.trim().length,
-      });
+        method: isBlurt ? method : 'tap',
+        selfMark: isBlurt ? selfMark! : undefined,
+      }));
+      // Bring weak / blurt-gap topics back in the auto plan (never touches manual plans).
+      void ensureRolledPlan({ force: true }).catch(() => {});
 
       const [allAttempts, plan] = await Promise.all([loadAttempts(), loadPlan()]);
-      void maybePromptOnNailedIt(confidence, allAttempts.length);
+      void maybePromptOnNailedIt(savedConf, allAttempts.length);
 
       // Show streak popup if this is the first check-in of today.
       const todayMidnight = new Date(); todayMidnight.setHours(0, 0, 0, 0);
@@ -562,7 +720,7 @@ export default function SessionScreen() {
 
       const allSubjectTopics = nextAll.filter((t) => t.subjectId === subject.id);
       const allNowHigh = allSubjectTopics.every((t) =>
-        t.id === topic.id ? confidence >= 4 : (t.confidence ?? 0) >= 4,
+        t.id === topic.id ? savedConf >= 4 : (t.confidence ?? 0) >= 4,
       );
       const pastPaperLink = getPastPaperLink(subject.examLevel, subject.name);
 
@@ -575,12 +733,12 @@ export default function SessionScreen() {
 
       const currentStreak = computeCheckinStreak(allAttempts);
 
-      if (allNowHigh && allSubjectTopics.length > 0 && confidence >= 4) {
+      if (allNowHigh && allSubjectTopics.length > 0 && savedConf >= 4) {
         void logEvent('subject_completed', { subjectId: subject.id });
         const domainBars = (() => {
           const map = new Map<string, number[]>();
           for (const t of allSubjectTopics) {
-            const ci = t.id === topic.id ? confidence : (t.confidence ?? 0);
+            const ci = t.id === topic.id ? savedConf : (t.confidence ?? 0);
             const prefix = t.name.includes(': ') ? t.name.split(': ')[0] : 'General';
             const arr = map.get(prefix) ?? [];
             arr.push(ci);
@@ -607,10 +765,10 @@ export default function SessionScreen() {
           4: { emoji: '⭐', titles: ["Almost nailed it!", "So close!", "Nearly there!"],         sub: "One more push and you'll have this."          },
           5: { emoji: '🎯', titles: ["Nailed it!", "Outstanding!", "Brilliant work!"],           sub: topic.name                                    },
         };
-        const lvl = LEVEL_CONTENT[confidence]!;
+        const lvl = LEVEL_CONTENT[savedConf]!;
         const title = lvl.titles[Math.floor(Math.random() * lvl.titles.length)];
-        const link = (confidence <= 2 && pastPaperLink) ? pastPaperLink : undefined;
-        if (confidence === 5) {
+        const link = (savedConf <= 2 && pastPaperLink) ? pastPaperLink : undefined;
+        if (savedConf === 5) {
           void logEvent('topic_nailed', { topicId: topic.id, subjectId: subject.id });
           const topicAttempts = allAttempts.filter((a) => a.topicId === topic.id).sort((a, b) => a.ts - b.ts);
           const startConf = topicAttempts.length > 0 ? topicAttempts[0].confidence : 1;
@@ -809,24 +967,50 @@ export default function SessionScreen() {
                 })}
               </View>
 
-              <Text style={styles.label}>Note (optional)</Text>
-              <TextInput
-                value={note}
-                onChangeText={setNote}
-                placeholder="What did you struggle with?"
-                placeholderTextColor={theme.colors.textMuted}
-                style={styles.noteInput}
-                multiline
-                editable={!busy}
-              />
+              {!blurtEnabled && (
+                <>
+                  <Text style={styles.label}>Note (optional)</Text>
+                  <TextInput
+                    value={note}
+                    onChangeText={setNote}
+                    placeholder="What did you struggle with?"
+                    placeholderTextColor={theme.colors.textMuted}
+                    style={styles.noteInput}
+                    multiline
+                    editable={!busy}
+                  />
+                </>
+              )}
 
-              <Pressable
-                style={[styles.saveBtn, (busy || confidence === null) && { opacity: 0.4 }]}
-                onPress={submit}
-                disabled={busy || confidence === null}
-              >
-                <Text style={styles.saveBtnText}>{busy ? 'Saving…' : 'Save check-in'}</Text>
-              </Pressable>
+              {blurtEnabled ? (
+                <>
+                  <Pressable
+                    style={[styles.saveBtn, (busy || confidence === null) && { opacity: 0.4 }]}
+                    onPress={() => setPhase('blurt')}
+                    disabled={busy || confidence === null}
+                  >
+                    <Text style={styles.saveBtnText}>Prove it</Text>
+                  </Pressable>
+                  <Text style={styles.proveHint}>
+                    Blurt it from memory, then check your notes. About 3 minutes.
+                  </Text>
+                  <Pressable
+                    style={[styles.tapPathBtn, (busy || confidence === null) && { opacity: 0.4 }]}
+                    onPress={() => void submit('tap')}
+                    disabled={busy || confidence === null}
+                  >
+                    <Text style={styles.tapPathBtnText}>{busy ? 'Saving…' : 'Just save my rating'}</Text>
+                  </Pressable>
+                </>
+              ) : (
+                <Pressable
+                  style={[styles.saveBtn, (busy || confidence === null) && { opacity: 0.4 }]}
+                  onPress={() => void submit('tap')}
+                  disabled={busy || confidence === null}
+                >
+                  <Text style={styles.saveBtnText}>{busy ? 'Saving…' : 'Save check-in'}</Text>
+                </Pressable>
+              )}
               {confidence === null && (
                 <Text style={styles.saveHint}>Pick a confidence level to save</Text>
               )}
@@ -836,6 +1020,149 @@ export default function SessionScreen() {
                 disabled={busy}
               >
                 <Text style={styles.exitBtnText}>Exit without check-in</Text>
+              </Pressable>
+            </>
+          )}
+
+          {/* Phase: blurt — write or photograph everything from memory (no timer) */}
+          {phase === 'blurt' && confidence !== null && (
+            <>
+              <Text style={styles.stepTitle}>Notes away. What do you remember?</Text>
+              <Text style={styles.stepSub}>
+                Write or sketch everything you know about this topic. About 3 minutes. No peeking.
+              </Text>
+              {prevBlurt && (
+                <Text style={styles.lastTimeNote}>
+                  Last time ({new Date(prevBlurt.ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}) you got {SELF_MARK_LABEL[prevBlurt.selfMark]}.
+                </Text>
+              )}
+
+              <TextInput
+                value={blurtText}
+                onChangeText={setBlurtText}
+                placeholder="Keywords, definitions, equations, steps…"
+                placeholderTextColor={theme.colors.textMuted}
+                style={styles.blurtInput}
+                multiline
+                editable={!busy}
+              />
+
+              {blurtPhoto ? (
+                <>
+                  <Image source={{ uri: blurtPhoto }} style={styles.photoPreview} resizeMode="contain" />
+                  <View style={styles.photoActions}>
+                    <Pressable onPress={() => void openPicker('camera')} disabled={picking}>
+                      <Text style={styles.photoActionText}>Retake</Text>
+                    </Pressable>
+                    <Pressable onPress={() => { void discardTempPhoto(blurtPhoto); setBlurtPhoto(null); }}>
+                      <Text style={styles.photoActionText}>Remove photo</Text>
+                    </Pressable>
+                  </View>
+                </>
+              ) : (
+                <View style={styles.photoRow}>
+                  <Pressable style={styles.photoBtn} onPress={() => void openPicker('camera')} disabled={picking}>
+                    <Text style={styles.photoBtnText}>📷 Photo of my page</Text>
+                  </Pressable>
+                  <Pressable style={styles.photoBtn} onPress={() => void openPicker('library')} disabled={picking}>
+                    <Text style={styles.photoBtnText}>Choose a photo</Text>
+                  </Pressable>
+                </View>
+              )}
+
+              <Pressable
+                style={[styles.saveBtn, (!blurtReady || picking) && { opacity: 0.4 }]}
+                onPress={() => setPhase('mark')}
+                disabled={!blurtReady || picking}
+              >
+                <Text style={styles.saveBtnText}>Check it against my notes →</Text>
+              </Pressable>
+              <Text style={styles.saveHint}>Photos stay on your phone.</Text>
+
+              <Pressable style={styles.tapPathBtn} onPress={() => void submit('tap')} disabled={busy || picking}>
+                <Text style={styles.tapPathBtnText}>{busy ? 'Saving…' : `Skip, just save my ${confidence}`}</Text>
+              </Pressable>
+              <Pressable style={styles.finishLink} onPress={() => setPhase('checkin')} disabled={busy || picking}>
+                <Text style={styles.finishLinkText}>Change my rating</Text>
+              </Pressable>
+            </>
+          )}
+
+          {/* Phase: mark — self-mark against their own notes */}
+          {phase === 'mark' && confidence !== null && (
+            <>
+              <Text style={styles.stepTitle}>Notes out. How much did you get?</Text>
+              <Text style={styles.stepSub}>
+                Compare your blurt with your notes or the spec. Be honest: only you see this.
+              </Text>
+              {(['most', 'some', 'not_much'] as const).map((m) => (
+                <Pressable key={m} style={styles.markBtn} onPress={() => chooseSelfMark(m)}>
+                  <Text style={styles.markBtnText}>
+                    {m === 'most' ? 'Most of it' : m === 'some' ? 'Some of it' : 'Not much'}
+                  </Text>
+                </Pressable>
+              ))}
+              <Pressable style={styles.finishLink} onPress={() => setPhase('blurt')}>
+                <Text style={styles.finishLinkText}>Back to my blurt</Text>
+              </Pressable>
+            </>
+          )}
+
+          {/* Phase: reveal — you felt X, you knew Y */}
+          {phase === 'reveal' && reveal && selfMark && (
+            <>
+              <View style={styles.revealCard}>
+                <Text style={styles.revealTitle}>{revealCopy(reveal, selfMark).title}</Text>
+                <Text style={styles.revealSub}>{revealCopy(reveal, selfMark).sub}</Text>
+                {vsLastTime && <Text style={styles.revealLastTime}>{vsLastTime}</Text>}
+              </View>
+
+              {prevBlurt && (
+                <View style={styles.compareRow}>
+                  {[
+                    { label: 'Last time', text: prevBlurt.text, uri: prevBlurt.photoFile ? photoUri(prevBlurt.photoFile) : null },
+                    { label: 'Today', text: blurtText.trim(), uri: blurtPhoto },
+                  ].map((c) => (
+                    <View key={c.label} style={styles.compareCol}>
+                      <Text style={styles.compareLabel}>{c.label}</Text>
+                      {c.uri ? (
+                        <Image source={{ uri: c.uri }} style={styles.compareImg} resizeMode="cover" />
+                      ) : (
+                        <Text style={styles.compareText} numberOfLines={7}>{c.text || '—'}</Text>
+                      )}
+                    </View>
+                  ))}
+                </View>
+              )}
+
+              <Text style={styles.label}>Save your confidence as</Text>
+              <View style={styles.confSelector}>
+                {([1, 2, 3, 4, 5] as const).map((v) => {
+                  const selected = finalConfidence === v;
+                  return (
+                    <Pressable
+                      key={v}
+                      style={[
+                        styles.confBtn,
+                        selected && { backgroundColor: CONF_BAR_COLORS[v - 1], borderColor: CONF_BAR_COLORS[v - 1] },
+                      ]}
+                      onPress={() => setFinalConfidence(v)}
+                    >
+                      <Text style={[styles.confBtnText, selected && { color: '#FFF' }]}>{v}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <Pressable
+                style={[styles.saveBtn, busy && { opacity: 0.4 }]}
+                onPress={() => void submit(checkinMethodFor(blurtText, blurtPhoto))}
+                disabled={busy}
+              >
+                <Text style={styles.saveBtnText}>{busy ? 'Saving…' : 'Save check-in'}</Text>
+              </Pressable>
+              <Pressable style={styles.finishLink} onPress={() => setPhase('mark')} disabled={busy}>
+                <Text style={styles.finishLinkText}>Change my mark</Text>
               </Pressable>
             </>
           )}

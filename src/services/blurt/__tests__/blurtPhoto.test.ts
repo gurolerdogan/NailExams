@@ -1,4 +1,4 @@
-import { resizeTarget, MAX_EDGE, processPhoto } from '../blurtPhoto';
+import { resizeTarget, MAX_EDGE, processPhoto, discardTempPhoto } from '../blurtPhoto';
 
 const mockResize = jest.fn();
 const mockSaveAsync = jest.fn(async () => ({ uri: 'file:///cache/out.jpg', width: 1, height: 1 }));
@@ -15,6 +15,11 @@ jest.mock('expo-image-manipulator', () => ({
   },
 }));
 jest.mock('expo-image-picker', () => ({}));
+const mockDelete = jest.fn(async () => {});
+jest.mock('expo-file-system/legacy', () => ({
+  cacheDirectory: 'file:///cache/',
+  deleteAsync: (...a: unknown[]) => mockDelete(...(a as [])),
+}));
 
 describe('blurt photo processing', () => {
   beforeEach(() => { mockResize.mockClear(); mockSaveAsync.mockClear(); });
@@ -29,5 +34,13 @@ describe('blurt photo processing', () => {
     await processPhoto('file:///tmp/in.heic', 800, 600);
     expect(mockResize).not.toHaveBeenCalled();
     expect(mockSaveAsync).toHaveBeenCalledWith(expect.objectContaining({ format: 'jpeg' }));
+  });
+
+  it('only deletes temp photos inside the app cache', async () => {
+    await discardTempPhoto('file:///docs/blurts/u/b1.jpg');
+    await discardTempPhoto(null);
+    expect(mockDelete).not.toHaveBeenCalled();
+    await discardTempPhoto('file:///cache/ImagePicker/raw.jpg');
+    expect(mockDelete).toHaveBeenCalledWith('file:///cache/ImagePicker/raw.jpg', { idempotent: true });
   });
 });

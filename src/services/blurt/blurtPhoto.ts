@@ -1,5 +1,6 @@
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import * as FileSystem from 'expo-file-system/legacy';
 
 /** Longest edge after resize. ~1600 px keeps handwriting legible at ~250–350 KB. */
 export const MAX_EDGE = 1600;
@@ -54,5 +55,14 @@ export async function pickBlurtPhoto(source: PickSource): Promise<PickResult> {
   if (res.canceled || !res.assets?.[0]) return { status: 'cancelled' };
   const a = res.assets[0];
   const tempUri = await processPhoto(a.uri, a.width, a.height);
+  // The picker's own copy (original metadata intact) sits in our cache: remove it now.
+  await discardTempPhoto(a.uri);
   return { status: 'ok', tempUri };
+}
+
+/** Deletes a temp photo, but only inside this app's cache directory. Never throws. */
+export async function discardTempPhoto(uri: string | null | undefined): Promise<void> {
+  const cache = FileSystem.cacheDirectory;
+  if (!uri || !cache || !uri.startsWith(cache)) return;
+  await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});
 }
