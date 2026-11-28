@@ -59,6 +59,20 @@
 
 ## Done ✓
 
+**1.8 — kind rhythm + weekly card (release/1.8)**
+- ✅ Rolling one-shot main reminders (10 days), named topic, learned usual time (07:00–21:30), back-off after 2 ignored, stop after last exam — `reminderSchedule.ts` (pure, tested)
+- ✅ Main reminder on/off in Settings (`mainEnabled`, default true); extra DAILY reminder kept
+- ✅ Reschedule on open / background / every check-in (`onAttemptSaved`) / sign-in; cancel on sign-out
+- ✅ Tap → Session deep link (`returnTo: 'Home'`) + `notification_opened { type }`
+- ✅ Weekly summary computed fresh; zero week = "fresh start"; tap opens weekly card
+- ✅ `WeeklyCard.tsx` ("turned green" this week), Home entry Sun/Mon, `share_card { type: 'weekly' }`
+- ✅ Jest: reminder schedule, weekly copy, turned-green derivation, tap routing, service wiring
+
+**Follow-ups (not in 1.8)**
+- Debug clock / "send test reminder now" admin row for faster device QA of timing
+- Re-base `streak_3/7/30` badges and Home 🔥 streak on a weekly rhythm (2.0 scope)
+- Topic question links (feasibility #3) — needs product content
+
 **Session screen (v1.7 develop)**
 - ✅ Fully inlined timer in `SessionScreen.tsx` — does NOT use `useSessionTimer` hook
 - ✅ Native animated countdown: single `Animated.timing` (linear, `useNativeDriver:true`) drives four digit columns via `Animated.modulo / .divide / .subtract / .add / .interpolate` — zero JS involvement after start; works on React Native 0.81 + Fabric
@@ -109,10 +123,10 @@
 - ✅ Spaced repetition in plan generator (forgetting curve: conf 1–2=3d, 3=7d, 4–5=14d)
 
 **Retention & analytics**
-- ✅ Streak system (computeStreak, HomeScreen display 🔥, 9pm nudge)
+- ✅ Streak system (computeStreak, HomeScreen display 🔥; 9pm nudge removed in 1.8)
 - ✅ PostHog analytics (US region, all logEvent calls forwarded, app_open tracked)
 - ✅ In-app review prompt (7-day streak or 10th "Nailed it", one-time, NE_REVIEW_PROMPTED)
-- ✅ Push notifications: mandatory 6pm DAILY + user extra DAILY (native spinner, 5-min intervals)
+- ✅ Push notifications: user extra DAILY (native spinner, 5-min intervals); 6pm DAILY replaced in 1.8
 - ✅ Weekly summary notification (Sunday 8pm, one-shot DATE trigger)
 - ✅ Weekly check-in goal — derived from `topicsPerDay × studyDays.length`, progress bar on HomeScreen, unique topics counted
 - ✅ Exam countdown (ExamDatesScreen, per-subject dates, HomeScreen banner + tile indicator)
