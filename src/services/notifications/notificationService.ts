@@ -78,10 +78,9 @@ export function cancelAllReminders(): Promise<void> {
 export function scheduleStudyReminder(): Promise<void> {
   return serial(async () => {
     try {
-      if (!(await canSchedule())) {
-        if (!getActiveUserId()) await cancelWhere(isOurs);
-        return;
-      }
+      // Not signed in yet (cold start before auth resolves) or no permission: leave the
+      // existing schedule alone. Sign-out clears it via cancelAllReminders().
+      if (!(await canSchedule())) return;
       const now = new Date();
       const [settings, attempts, plan, topics, subjects, profile, state] = await Promise.all([
         loadNotifSettings(), loadAttempts(), loadPlan(), loadTopics(), loadSubjects(),
