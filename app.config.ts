@@ -31,21 +31,40 @@ function productionFirebaseIds(): { apiKey?: string; senderId?: string; appId?: 
  * projectId, and staging also rejects the production apiKey / sender id / appId.
  * Fails the build/config loudly instead of shipping a mixed-up binary.
  */
-function assertFirebaseEnv(appEnv: string): void {
-  const env = {
-    apiKey: process.env.FIREBASE_API_KEY ?? '',
-    authDomain: process.env.FIREBASE_AUTH_DOMAIN ?? '',
-    projectId: process.env.FIREBASE_PROJECT_ID ?? '',
-    storageBucket: process.env.FIREBASE_STORAGE_BUCKET ?? '',
-    senderId: process.env.FIREBASE_MESSAGING_SENDER_ID ?? '',
-    appId: process.env.FIREBASE_APP_ID ?? '',
+type FirebaseEnv = {
+  apiKey: string;
+  authDomain: string;
+  projectId: string;
+  storageBucket: string;
+  senderId: string;
+  appId: string;
+};
+
+/**
+ * Staging reads its own STAGING_FIREBASE_* names. The EAS server environments (development /
+ * preview / production) hold production FIREBASE_* secrets, which would collide with staging
+ * values of the same name on the build server. No EAS environment defines STAGING_FIREBASE_*.
+ */
+function firebaseEnv(appEnv: string): FirebaseEnv {
+  const p = appEnv === 'staging' ? 'STAGING_FIREBASE_' : 'FIREBASE_';
+  const v = (k: string) => process.env[p + k] ?? '';
+  return {
+    apiKey: v('API_KEY'),
+    authDomain: v('AUTH_DOMAIN'),
+    projectId: v('PROJECT_ID'),
+    storageBucket: v('STORAGE_BUCKET'),
+    senderId: v('MESSAGING_SENDER_ID'),
+    appId: v('APP_ID'),
   };
+}
+
+function assertFirebaseEnv(appEnv: string, env: FirebaseEnv): void {
   const values = Object.values(env);
   const { projectId } = env;
   if (appEnv === 'staging') {
     if (values.some((v) => !v || v.startsWith('PASTE_'))) {
       throw new Error(
-        'APP_ENV=staging but the FIREBASE_* values in eas.json (qa-simulator) are still placeholders. ' +
+        'APP_ENV=staging but the STAGING_FIREBASE_* values in eas.json (qa-simulator) are missing or placeholders. ' +
           'See org/qa/staging-setup.md.',
       );
     }
@@ -80,7 +99,8 @@ function assertFirebaseEnv(appEnv: string): void {
 export default (): ExpoConfig => {
   const appEnv = process.env.APP_ENV ?? 'development';
   const isStaging = appEnv === 'staging';
-  assertFirebaseEnv(appEnv);
+  const fb = firebaseEnv(appEnv);
+  assertFirebaseEnv(appEnv, fb);
 
   return {
     // Staging gets its own name and bundle id so it can sit next to the App Store app and
@@ -165,12 +185,12 @@ export default (): ExpoConfig => {
         projectId: 'fba1e4ba-2205-48fe-8740-18afb390b1c3', // ← paste your ID from expo.dev
       },
       firebase: {
-        apiKey: process.env.FIREBASE_API_KEY,
-        authDomain: process.env.FIREBASE_AUTH_DOMAIN,
-        projectId: process.env.FIREBASE_PROJECT_ID,
-        storageBucket: process.env.FIREBASE_STORAGE_BUCKET,
-        messagingSenderId: process.env.FIREBASE_MESSAGING_SENDER_ID,
-        appId: process.env.FIREBASE_APP_ID,
+        apiKey: fb.apiKey || undefined,
+        authDomain: fb.authDomain || undefined,
+        projectId: fb.projectId || undefined,
+        storageBucket: fb.storageBucket || undefined,
+        messagingSenderId: fb.senderId || undefined,
+        appId: fb.appId || undefined,
       },
       googleIosClientId:     process.env.GOOGLE_IOS_CLIENT_ID,
       googleWebClientId:     process.env.GOOGLE_WEB_CLIENT_ID,

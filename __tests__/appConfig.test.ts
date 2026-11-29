@@ -14,6 +14,13 @@ const KEYS = [
   'FIREBASE_MESSAGING_SENDER_ID',
   'FIREBASE_APP_ID',
 ] as const;
+const STAGING_KEYS = KEYS.slice(1).map((k) => `STAGING_${k}`);
+const ALL_KEYS = [...KEYS, ...STAGING_KEYS];
+
+/** Staging builds read STAGING_FIREBASE_* (so production FIREBASE_* secrets on EAS can't collide). */
+function asStaging(o: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(o).map(([k, v]) => [k.startsWith('FIREBASE_') ? `STAGING_${k}` : k, v]));
+}
 
 const PROD = {
   FIREBASE_API_KEY: 'AIzaFakeProd',
@@ -45,13 +52,13 @@ function profileEnv(name: string): Record<string, string> {
 
 const saved: Record<string, string | undefined> = {};
 beforeEach(() => {
-  for (const k of KEYS) {
+  for (const k of ALL_KEYS) {
     saved[k] = process.env[k];
     delete process.env[k];
   }
 });
 afterEach(() => {
-  for (const k of KEYS) {
+  for (const k of ALL_KEYS) {
     if (saved[k] === undefined) delete process.env[k];
     else process.env[k] = saved[k];
   }
@@ -96,17 +103,18 @@ describe('production-type profiles get production Firebase and the App Store ide
 });
 
 describe('qa-simulator (staging) never reaches production', () => {
-  it('eas.json: qa-simulator is APP_ENV=staging, sets all six FIREBASE_* and has no submit profile', () => {
+  it('eas.json: qa-simulator is APP_ENV=staging, sets all six STAGING_FIREBASE_* (no FIREBASE_*) and has no submit profile', () => {
     const env = profileEnv('qa-simulator');
     expect(env.APP_ENV).toBe('staging');
-    for (const k of KEYS.slice(1)) expect(env[k]).toBeTruthy();
+    for (const k of STAGING_KEYS) expect(env[k]).toBeTruthy();
+    expect(Object.keys(env).filter((k) => k.startsWith('FIREBASE_'))).toEqual([]);
     expect(eas.submit['qa-simulator']).toBeUndefined();
   });
 
   it('eas.json as committed: throws while PASTE_ placeholders remain, else resolves to the staging project', () => {
     const env = profileEnv('qa-simulator');
-    if (env.FIREBASE_PROJECT_ID.startsWith('PASTE_')) {
-      expect(() => loadConfig(env)).toThrow(/still placeholders/); // by design until the founder fills them
+    if (env.STAGING_FIREBASE_PROJECT_ID.startsWith('PASTE_')) {
+      expect(() => loadConfig(env)).toThrow(/missing or placeholders/); // by design until the founder fills them
     } else {
       const cfg = loadConfig(env);
       expect((cfg.extra as { firebase: { projectId: string } }).firebase.projectId).toContain('staging');
@@ -115,15 +123,29 @@ describe('qa-simulator (staging) never reaches production', () => {
   });
 
   it('throws when staging has no Firebase values at all', () => {
-    expect(() => loadConfig({ APP_ENV: 'staging' })).toThrow(/still placeholders/);
+    expect(() => loadConfig({ APP_ENV: 'staging' })).toThrow(/missing or placeholders/);
+  });
+
+  it('staging ignores FIREBASE_* entirely (staging values under the old names are not enough)', () => {
+    expect(() => loadConfig({ APP_ENV: 'staging', ...STAGING })).toThrow(/missing or placeholders/);
+  });
+
+  // EAS build server: the preview environment's production FIREBASE_* secrets are loaded next to the
+  // qa-simulator profile env. Staging must use its own names and still resolve to the staging project.
+  it('staging with production FIREBASE_* secrets also present (as on EAS) uses the staging project', () => {
+    const cfg = loadConfig({ ...PROD, ...profileEnv('qa-simulator') });
+    const fb = (cfg.extra as { firebase: { projectId: string; apiKey: string } }).firebase;
+    expect(fb.projectId).toContain('staging');
+    expect(fb.apiKey).not.toBe(PROD.FIREBASE_API_KEY);
+    expect(cfg.ios?.bundleIdentifier).toBe('com.gurolerdogan.nailexams.staging');
   });
 
   it('throws when staging is given the production project', () => {
-    expect(() => loadConfig({ APP_ENV: 'staging', ...PROD })).toThrow(/must use the staging Firebase project/);
+    expect(() => loadConfig({ APP_ENV: 'staging', ...asStaging(PROD) })).toThrow(/must use the staging Firebase project/);
   });
 
   it('with real staging values: own bundle id, name and scheme, no production plist', () => {
-    const cfg = loadConfig({ ...profileEnv('qa-simulator'), ...STAGING });
+    const cfg = loadConfig({ ...profileEnv('qa-simulator'), ...asStaging(STAGING) });
     expect(cfg.ios?.bundleIdentifier).toBe('com.gurolerdogan.nailexams.staging');
     expect(cfg.ios?.googleServicesFile).toBeUndefined();
     expect(cfg.name).toBe('NailExams (QA)');
@@ -135,7 +157,7 @@ describe('qa-simulator (staging) never reaches production', () => {
   // staging project, and the production plist's apiKey / sender id / appId are refused.
   it('throws when a staging projectId is mixed with production apiKey/authDomain/appId', () => {
     expect(() =>
-      loadConfig({ ...PROD, APP_ENV: 'staging', FIREBASE_PROJECT_ID: 'nailexams-staging' }),
+      loadConfig(asStaging({ ...PROD, APP_ENV: 'staging', FIREBASE_PROJECT_ID: 'nailexams-staging' })),
     ).toThrow();
   });
 
@@ -144,10 +166,10 @@ describe('qa-simulator (staging) never reaches production', () => {
     const plist = require('fs').readFileSync(require('path').join(__dirname, '..', 'GoogleService-Info.plist'), 'utf8') as string;
     const get = (k: string) => (plist.match(new RegExp(`<key>${k}</key>\\s*<string>([^<]*)</string>`)) ?? [])[1] as string;
     expect(get('API_KEY')).toBeTruthy();
-    expect(() => loadConfig({ ...STAGING, APP_ENV: 'staging', FIREBASE_API_KEY: get('API_KEY') })).toThrow(/production Firebase apiKey/);
+    expect(() => loadConfig(asStaging({ ...STAGING, APP_ENV: 'staging', FIREBASE_API_KEY: get('API_KEY') }))).toThrow(/production Firebase apiKey/);
     const sender = get('GCM_SENDER_ID');
     expect(() =>
-      loadConfig({ ...STAGING, APP_ENV: 'staging', FIREBASE_MESSAGING_SENDER_ID: sender, FIREBASE_APP_ID: get('GOOGLE_APP_ID') }),
+      loadConfig(asStaging({ ...STAGING, APP_ENV: 'staging', FIREBASE_MESSAGING_SENDER_ID: sender, FIREBASE_APP_ID: get('GOOGLE_APP_ID') })),
     ).toThrow(/production Firebase apiKey/);
   });
 
@@ -156,7 +178,7 @@ describe('qa-simulator (staging) never reaches production', () => {
     ['FIREBASE_STORAGE_BUCKET', 'nailexams-prod.firebasestorage.app'],
     ['FIREBASE_APP_ID', '1:100:web:aaa'],
   ])('throws when staging %s belongs to another project', (key, value) => {
-    expect(() => loadConfig({ ...STAGING, APP_ENV: 'staging', [key]: value })).toThrow(/don't match project/);
+    expect(() => loadConfig(asStaging({ ...STAGING, APP_ENV: 'staging', [key]: value }))).toThrow(/don't match project/);
   });
 
   it('production refuses a staging authDomain even with the production projectId', () => {
