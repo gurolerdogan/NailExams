@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 
+import { estimatePlanSessions } from '../utils/planEstimate';
 const SHEET_HEIGHT = Dimensions.get('window').height * 0.72;
 import { useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
@@ -30,7 +31,6 @@ import type { Topic } from '../types/models';
 import type { AppTabParamList } from '../navigation/TabNavigator';
 import { TILE_PALETTE } from '../constants/palette';
 import type { Theme } from '../themes';
-import { estimatePlanSessions } from '../utils/planEstimate';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
