@@ -961,6 +961,9 @@ export default function SessionScreen() {
                       const remaining = Math.max(0, pausedRemaining.current - elapsed);
                       stopTick();
                       currentRemaining.current = remaining;
+                      // Settle the odometer on the whole second resume will start from, so a pause
+                      // mid-roll doesn't freeze a half-scrolled digit (same snap resume does).
+                      updateTimerDisplay(remaining);
                       setPhase('paused');
                     } else {
                       setPhase('running');

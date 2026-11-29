@@ -163,6 +163,18 @@ describe('SessionScreen timer (architecture unchanged by 2.0)', () => {
     expect(lastStart()).toBe(START - 100);
   });
 
+  it('pause snaps the odometer to the whole second resume starts from (no half-rolled digit)', async () => {
+    const root = await render();
+    await press(root, 'min session');
+    await runFor(100);
+    const before = snaps.length;
+    await press(root, '⏸');
+    expect(snaps.slice(before)).toEqual([START - 100]);
+    expect(timerStarts).toEqual([START]); // pause starts no animation
+    await press(root, '▶');
+    expect(lastStart()).toBe(START - 100);
+  });
+
   it('a real background trip resumes from wall-clock time, once', async () => {
     const root = await render();
     await press(root, 'min session');
