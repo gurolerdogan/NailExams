@@ -24,7 +24,7 @@ let mockSettings = { mainEnabled: true, extraEnabled: false, extraHour: 20, extr
 const mockSaveState = jest.fn(async (_s: unknown) => {});
 jest.mock('../../storage/notificationStorage', () => ({
   loadNotifSettings: jest.fn(async () => mockSettings),
-  loadReminderState: jest.fn(async () => ({ sent: [], pending: [] })),
+  loadReminderState: jest.fn(async () => ({ sent: [], pending: [], extraSent: [], extraPending: [] })),
   saveReminderState: (s: unknown) => mockSaveState(s),
 }));
 jest.mock('../../storage/planStorage', () => ({ loadPlan: jest.fn(async () => null) }));

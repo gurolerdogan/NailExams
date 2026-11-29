@@ -111,6 +111,8 @@ export function scheduleStudyReminder(): Promise<void> {
       // Reminders whose time has passed since the last rebuild were delivered.
       const delivered = state.pending.filter((t) => t <= now.getTime());
       const sent = [...new Set([...state.sent, ...delivered])];
+      const extraDelivered = state.extraPending.filter((t) => t <= now.getTime());
+      const extraSent = [...new Set([...state.extraSent, ...extraDelivered])];
 
       const input = {
         now,
@@ -123,9 +125,11 @@ export function scheduleStudyReminder(): Promise<void> {
         blurt: isBlurtEnabled(),
       };
       const slots = settings.mainEnabled ? buildReminderSchedule(input) : [];
+      // With the main reminder on, the extra follows its days and back-off. With it off, the
+      // extra backs off on its own delivered times, carried across rebuilds.
       const extras = settings.extraEnabled
         ? buildExtraSchedule(
-            input,
+            settings.mainEnabled ? input : { ...input, sentTimes: extraSent },
             settings.extraHour * 60 + settings.extraMinute,
             EXTRA_REMINDERS[0],
             settings.mainEnabled,
@@ -142,7 +146,12 @@ export function scheduleStudyReminder(): Promise<void> {
           trigger: { type: SchedulableTriggerInputTypes.DATE, date: s.date },
         });
       }
-      await saveReminderState({ sent, pending: slots.map((s) => s.date.getTime()) });
+      await saveReminderState({
+        sent,
+        pending: slots.map((s) => s.date.getTime()),
+        extraSent,
+        extraPending: extras.map((s) => s.date.getTime()),
+      });
 
       for (let i = 0; i < extras.length; i++) {
         const s = extras[i];

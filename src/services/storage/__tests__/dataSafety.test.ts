@@ -60,12 +60,12 @@ describe('upgrade from 1.7.0', () => {
 
   it('no reminder state yet (first 1.8 launch) → empty, no crash', async () => {
     setActiveUserId('u1');
-    expect(await loadReminderState()).toEqual({ sent: [], pending: [] });
+    expect(await loadReminderState()).toEqual({ sent: [], pending: [], extraSent: [], extraPending: [] });
   });
 
   it('reminder state keeps only the last 30 sent times', async () => {
     setActiveUserId('u1');
-    await saveReminderState({ sent: Array.from({ length: 50 }, (_, i) => 50 - i), pending: [99] });
+    await saveReminderState({ sent: Array.from({ length: 50 }, (_, i) => 50 - i), pending: [99], extraSent: [], extraPending: [] });
     const s = await loadReminderState();
     expect(s.sent).toHaveLength(30);
     expect(s.sent[0]).toBe(21);
