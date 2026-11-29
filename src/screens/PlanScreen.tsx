@@ -16,7 +16,7 @@ import { useTheme } from '../context/ThemeContext';
 import type { Topic } from '../types/models';
 import type { WeeklyPlan } from '../types/plan';
 import { loadPlan, loadPlanConfig } from '../services/storage/planStorage';
-import { ensureRolledPlan } from '../services/plan/rollingPlan';
+import { rollAndReschedule } from '../services/plan/rollAndReschedule';
 import { loadTopics } from '../services/storage/nailexamsStorage';
 import { loadAttempts } from '../services/storage/practiceStorage';
 import { computeWeeklyRhythm, rhythmLabel, type WeeklyRhythm } from '../utils/rhythm';
@@ -262,7 +262,7 @@ export default function PlanScreen() {
   // ── Load ─────────────────────────────────────────────────────────────────────
   const load = useCallback(async () => {
     // Auto plans roll forward once a day so weak / blurt-gap topics come back (manual: no-op).
-    await ensureRolledPlan().catch(() => null);
+    await rollAndReschedule({ onlyIfRolled: true });
     const [p, t, attempts, config] = await Promise.all([loadPlan(), loadTopics(), loadAttempts(), loadPlanConfig()]);
     setPlan(p);
     setTopics(t);

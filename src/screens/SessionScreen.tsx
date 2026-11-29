@@ -54,7 +54,7 @@ import { recordBlurt, checkinMethodFor } from '../services/blurt/blurtService';
 import { pickBlurtPhoto, discardTempPhoto, type PickSource } from '../services/blurt/blurtPhoto';
 import { photoUri } from '../services/blurt/blurtFiles';
 import { loadBlurts, latestBlurtByTopic } from '../services/storage/blurtStorage';
-import { ensureRolledPlan } from '../services/plan/rollingPlan';
+import { rollAndReschedule } from '../services/plan/rollAndReschedule';
 import {
   computeReveal, revealCopy, compareToLastTime, lastTimeCopy, SELF_MARK_LABEL, type Reveal,
 } from '../utils/selfMark';
@@ -707,8 +707,9 @@ export default function SessionScreen() {
         method: isBlurt ? method : 'tap',
         selfMark: isBlurt ? selfMark! : undefined,
       }));
-      // Bring weak / blurt-gap topics back in the auto plan (never touches manual plans).
-      void ensureRolledPlan({ force: true }).catch(() => {});
+      // Bring weak / blurt-gap topics back in the auto plan (never touches manual plans),
+      // then rebuild reminders so tomorrow's named reminder matches the rolled plan.
+      void rollAndReschedule({ force: true });
 
       const [allAttempts, plan, planConfig] = await Promise.all([loadAttempts(), loadPlan(), loadPlanConfig()]);
       void maybePromptOnNailedIt(savedConf, allAttempts.length);

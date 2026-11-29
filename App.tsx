@@ -13,6 +13,7 @@ import {
   requestNotificationPermissions,
   rescheduleAll,
 } from './src/services/notifications/notificationService';
+import { rollAndReschedule } from './src/services/plan/rollAndReschedule';
 import { onAttemptSaved } from './src/services/storage/practiceStorage';
 import { capture, getPostHog } from './src/services/analytics/posthog';
 import {
@@ -66,7 +67,8 @@ export default function App() {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         capture('app_open');
-        void rescheduleAll();
+        // Roll the auto plan first (once a day), then rebuild reminders from the rolled plan.
+        void rollAndReschedule();
       } else if (state === 'background') {
         void rescheduleAll();
       }

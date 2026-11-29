@@ -347,8 +347,11 @@ The single long-running native animation is the only mechanism that bypasses thi
 - Viewer: `screens/BlurtsScreen.tsx` (Practice stack route `Blurts`: all / `subjectId` pack / `topicId` history).
 
 ### Auto-rolling plan (2.0) — `services/plan/rollingPlan.ts`
-- `ensureRolledPlan()` regenerates **tomorrow → plan end** once a day (PlanScreen focus) and after
-  every check-in (`force`). Past days and today are kept; today's topics aren't repeated tomorrow.
+- `ensureRolledPlan()` regenerates **tomorrow → plan end** once a day (app foreground, PlanScreen focus)
+  and after every check-in (`force`). Past days and today are kept; today's topics aren't repeated tomorrow.
+- Always call it through `services/plan/rollAndReschedule.ts` (roll, **then** `rescheduleAll()`), so future
+  named reminders match the rolled plan. App.tsx (foreground), SessionScreen (after save, forced),
+  PlanScreen (focus, rebuild only if it rolled).
 - Due weak (conf ≤ 3) and blurt-gap topics (`computeResurfaceIds`) open each study day via
   `generatePlan({ resurfaceIds })` (every other study day at 1 topic/day).
 - **Never touches manual plans**: `WeeklyPlan.mode === 'manual'` (or legacy `topicsPerDay === 0`).
