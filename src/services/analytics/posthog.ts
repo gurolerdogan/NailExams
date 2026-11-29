@@ -33,8 +33,37 @@ export function getPostHog(): PostHog | null {
       // Don't emit a $feature_flag_called event for every flag read.
       sendFeatureFlagEvent: false,
     });
+    if (__DEV__) watchFlagHealth(_client);
   }
   return _client;
+}
+
+/**
+ * Dev-only visibility for the `blurt_enabled` kill switch. An old note said flags were disabled
+ * "to avoid a 401 on every init"; with fail-open, a 401 would make the kill switch silently do
+ * nothing. Checked 2026-11-29: POST us.i.posthog.com/flags/?v=2 with this key returns 200.
+ * If that ever regresses, this prints it in Metro logs instead of failing silently.
+ */
+export function describeFlagError(err: unknown): string | null {
+  const status = (err as { status?: unknown } | null)?.status;
+  const msg = err instanceof Error ? err.message : String(err);
+  if (typeof status === 'number' && status === 401) {
+    return `PostHog 401 (unauthorised): feature flags can't load, so the blurt_enabled kill switch does nothing (blurt stays ON). Check the project API key.`;
+  }
+  if (typeof status === 'number') return `PostHog HTTP ${status}: ${msg}`;
+  return /flags/i.test(msg) ? `PostHog flags request failed: ${msg}` : null;
+}
+
+function watchFlagHealth(client: PostHog): void {
+  try {
+    client.on('error', (err: unknown) => {
+      const line = describeFlagError(err);
+      if (line) console.warn(`[NailExams] ${line}`);
+    });
+    client.onFeatureFlags((flags) => {
+      console.log('[NailExams] PostHog flags loaded', { blurt_enabled: flags?.blurt_enabled ?? '(not set → ON)' });
+    });
+  } catch { /* dev logging only */ }
 }
 
 // uid only — users are minors (14–18); never send email or other PII to analytics.
