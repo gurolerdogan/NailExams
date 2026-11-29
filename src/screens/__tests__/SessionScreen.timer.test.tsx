@@ -206,11 +206,11 @@ describe('SessionScreen timer (architecture unchanged by 2.0)', () => {
     expect(hasText(root, 'Choose a photo')).toBe(false);
   });
 
-  // KNOWN PRE-EXISTING BUG (in 1.8 too, not introduced by 2.0): while the app is merely
+  // Was a pre-existing bug (1.8 and earlier), fixed in 2.0: while the app is merely
   // 'inactive' (Control Center, notification shade, an incoming-call banner, a permission alert)
   // JS keeps ticking, so currentRemaining already includes that time; the 'active' handler then
-  // subtracts it again. The timer jumps ahead by the inactive duration. Flip to it() once fixed.
-  it.failing('inactive → active (JS kept running) does not double-count the inactive time', async () => {
+  // must not subtract it again (remaining is now recomputed from startTimeRef).
+  it('inactive → active (JS kept running) does not double-count the inactive time', async () => {
     const root = await render();
     await press(root, 'min session');
     await runFor(10);

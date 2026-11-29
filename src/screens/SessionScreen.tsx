@@ -504,7 +504,13 @@ export default function SessionScreen() {
         const elapsed = Math.floor((Date.now() - bgTimeRef.current) / 1000);
         bgTimeRef.current = null;
         if (elapsed > 0) {
-          const remaining = Math.max(0, currentRemaining.current - elapsed);
+          // Wall-clock anchored: while merely 'inactive' (Control Center, notification shade)
+          // JS keeps ticking and currentRemaining already includes that time, so subtracting
+          // `elapsed` from it would count it twice. startTimeRef/pausedRemaining are the anchor
+          // of the running countdown and are right after both inactive and background trips.
+          const remaining = startTimeRef.current !== null
+            ? Math.max(0, pausedRemaining.current - Math.floor((Date.now() - startTimeRef.current) / 1000))
+            : Math.max(0, currentRemaining.current - elapsed);
           if (remaining <= 0) { stopTick(); setPhase('checkin'); }
           else startTickFrom(remaining);
         }
