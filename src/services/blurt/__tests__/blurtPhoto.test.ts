@@ -1,4 +1,4 @@
-import { resizeTarget, MAX_EDGE, processPhoto, discardTempPhoto } from '../blurtPhoto';
+import { resizeTarget, MAX_EDGE, processPhoto, discardTempPhoto, pickBlurtPhoto } from '../blurtPhoto';
 
 const mockResize = jest.fn();
 const mockSaveAsync = jest.fn(async () => ({ uri: 'file:///cache/out.jpg', width: 1, height: 1 }));
@@ -14,7 +14,16 @@ jest.mock('expo-image-manipulator', () => ({
     }),
   },
 }));
-jest.mock('expo-image-picker', () => ({}));
+const mockPicker = {
+  requestCameraPermissionsAsync: jest.fn(),
+  launchCameraAsync: jest.fn(),
+  launchImageLibraryAsync: jest.fn(),
+};
+jest.mock('expo-image-picker', () => ({
+  requestCameraPermissionsAsync: (...a: unknown[]) => mockPicker.requestCameraPermissionsAsync(...a),
+  launchCameraAsync: (...a: unknown[]) => mockPicker.launchCameraAsync(...a),
+  launchImageLibraryAsync: (...a: unknown[]) => mockPicker.launchImageLibraryAsync(...a),
+}));
 const mockDelete = jest.fn(async () => {});
 jest.mock('expo-file-system/legacy', () => ({
   cacheDirectory: 'file:///cache/',
@@ -41,6 +50,40 @@ describe('blurt photo processing', () => {
     await discardTempPhoto(null);
     expect(mockDelete).not.toHaveBeenCalled();
     await discardTempPhoto('file:///cache/ImagePicker/raw.jpg');
+    expect(mockDelete).toHaveBeenCalledWith('file:///cache/ImagePicker/raw.jpg', { idempotent: true });
+  });
+});
+
+// ── QA 2.0: the raw picker copy (original EXIF/GPS) never survives ─────────────
+describe('pickBlurtPhoto raw copy cleanup (QA 2.0)', () => {
+  const picker = mockPicker;
+
+  beforeEach(() => {
+    mockDelete.mockClear();
+    const asset = { canceled: false, assets: [{ uri: 'file:///cache/ImagePicker/raw.jpg', width: 4032, height: 3024 }] };
+    picker.requestCameraPermissionsAsync.mockReset().mockResolvedValue({ granted: true });
+    picker.launchCameraAsync.mockReset().mockResolvedValue(asset);
+    picker.launchImageLibraryAsync.mockReset().mockResolvedValue(asset);
+  });
+
+  it('asks for exif: false and deletes the raw copy after processing', async () => {
+    const res = await pickBlurtPhoto('camera');
+    expect(res).toEqual({ status: 'ok', tempUri: 'file:///cache/out.jpg' });
+    expect(picker.launchCameraAsync).toHaveBeenCalledWith(expect.objectContaining({ exif: false }));
+    expect(mockDelete).toHaveBeenCalledWith('file:///cache/ImagePicker/raw.jpg', { idempotent: true });
+  });
+
+  it('denied camera permission never opens the camera', async () => {
+    picker.requestCameraPermissionsAsync.mockResolvedValue({ granted: false });
+    expect(await pickBlurtPhoto('camera')).toEqual({ status: 'denied' });
+    expect(picker.launchCameraAsync).not.toHaveBeenCalled();
+  });
+
+  // BUG (Low): if re-encoding throws, the raw picker copy (with EXIF/GPS) is left in the cache
+  // until iOS purges it. Fix: wrap processPhoto in try/finally { discardTempPhoto(a.uri) }.
+  it.failing('deletes the raw copy even when re-encoding fails', async () => {
+    mockSaveAsync.mockImplementationOnce(async () => { throw new Error('encode failed'); });
+    await expect(pickBlurtPhoto('library')).rejects.toThrow('encode failed');
     expect(mockDelete).toHaveBeenCalledWith('file:///cache/ImagePicker/raw.jpg', { idempotent: true });
   });
 });

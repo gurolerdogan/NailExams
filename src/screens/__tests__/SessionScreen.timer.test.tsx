@@ -1,0 +1,334 @@
+/**
+ * QA 2.0: SessionScreen timer safety around the "Prove it" camera sheet, plus the blurt_enabled
+ * flag flipping mid-session. Renders the real SessionScreen with its services mocked.
+ *
+ * The timer display is a single native Animated.timing (see CLAUDE.md "Session screen timer").
+ * We observe it through Animated.timing calls with toValue 0 (= startTickFrom(remaining)) and
+ * Animated.Value#setValue calls > 1 (= timer snaps). AppState is driven by hand.
+ */
+import React from 'react';
+import { Animated, AppState, Text, TextInput } from 'react-native';
+import TestRenderer, { act, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
+
+import SessionScreen from '../SessionScreen';
+import { getEstimatedMinutes } from '../../utils/catalog';
+
+// ── Mocks ────────────────────────────────────────────────────────────────────
+const mockNav = { navigate: jest.fn(), goBack: jest.fn(), getParent: jest.fn(() => ({ navigate: jest.fn() })) };
+jest.mock('@react-navigation/native', () => ({
+  useNavigation: () => mockNav,
+  useRoute: () => ({ params: { topicId: 't1', subjectId: 's1' } }),
+}));
+jest.mock('../../context/AuthContext', () => ({
+  useAuth: () => ({ subjects: [{ id: 's1', name: 'Biology', examLevel: 'GCSE', createdAt: 0, updatedAt: 0 }] }),
+}));
+jest.mock('../../context/ThemeContext', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { defaultTheme } = require('../../themes');
+  return { useTheme: () => ({ theme: defaultTheme }) };
+});
+const TOPIC = { id: 't1', subjectId: 's1', name: 'Cells: Mitosis', confidence: 0, createdAt: 0, updatedAt: 0 };
+jest.mock('../../services/storage/nailexamsStorage', () => ({
+  loadTopics: jest.fn(async () => [TOPIC]),
+  saveTopics: jest.fn(async () => {}),
+}));
+jest.mock('../../services/storage/practiceStorage', () => ({
+  loadAttempts: jest.fn(async () => []),
+  appendAttempt: jest.fn(async () => {}),
+}));
+jest.mock('../../services/storage/planStorage', () => ({
+  loadPlan: jest.fn(async () => null),
+  loadPlanConfig: jest.fn(async () => ({ studyDays: [0, 1, 2, 3, 4] })),
+}));
+jest.mock('../../services/storage/blurtStorage', () => ({
+  loadBlurts: jest.fn(async () => []),
+  latestBlurtByTopic: jest.fn(() => new Map()),
+}));
+jest.mock('../../services/blurt/blurtFiles', () => ({ photoUri: (f: string) => `file:///docs/blurts/u/${f}` }));
+const mockRecordBlurt = jest.fn(async () => ({}));
+jest.mock('../../services/blurt/blurtService', () => ({
+  recordBlurt: (...a: unknown[]) => mockRecordBlurt(...(a as [])),
+  checkinMethodFor: (text: string, photo: string | null) => (photo ? 'photo' : text.trim() ? 'typed' : 'tap'),
+}));
+let mockResolvePick: ((r: unknown) => void) | null = null;
+jest.mock('../../services/blurt/blurtPhoto', () => ({
+  pickBlurtPhoto: jest.fn(() => new Promise((res) => { mockResolvePick = res; })),
+  discardTempPhoto: jest.fn(async () => {}),
+}));
+jest.mock('../../services/plan/rollAndReschedule', () => ({ rollAndReschedule: jest.fn(async () => {}) }));
+jest.mock('../../services/badges/badgeService', () => ({
+  checkForNewBadges: jest.fn(async () => []),
+  markBadgesSeen: jest.fn(async () => {}),
+}));
+jest.mock('../../utils/reviewPrompt', () => ({ maybePromptOnNailedIt: jest.fn(async () => {}) }));
+const mockLogEvent = jest.fn(async (..._a: unknown[]) => {});
+jest.mock('../../services/logging/logEvent', () => ({ logEvent: (...a: unknown[]) => mockLogEvent(...a) }));
+jest.mock('../../components/share/shareCard', () => ({ shareCardImage: jest.fn() }));
+jest.mock('react-native-view-shot', () => 'ViewShot');
+// Real featureFlags module; fake PostHog client so we can deliver flags mid-session.
+let mockFlag: boolean | undefined;
+let mockFlagCb: (() => void) | null = null;
+jest.mock('../../services/analytics/posthog', () => ({
+  getPostHog: () => ({
+    getFeatureFlag: () => mockFlag,
+    onFeatureFlags: (cb: () => void) => { mockFlagCb = cb; return () => { mockFlagCb = null; }; },
+  }),
+}));
+
+// ── Observation helpers ─────────────────────────────────────────────────────
+const DURATION = getEstimatedMinutes(TOPIC.name) * 60;
+const START = DURATION - 1; // the Start button calls startTickFrom(timerDuration - 1)
+
+let appStateHandler: ((s: string) => void) | null = null;
+let timerStarts: number[] = []; // seconds each native countdown started from
+let snaps: number[] = [];       // Animated.Value#setValue(v > 1)
+
+const realSetValue = Animated.Value.prototype.setValue;
+
+beforeEach(() => {
+  jest.useFakeTimers();
+  jest.setSystemTime(new Date(2026, 11, 7, 18, 0, 0));
+  mockFlag = undefined;
+  mockFlagCb = null;
+  mockResolvePick = null;
+  timerStarts = [];
+  snaps = [];
+  mockLogEvent.mockClear();
+  mockRecordBlurt.mockClear();
+  jest.spyOn(AppState, 'addEventListener').mockImplementation(((_t: string, h: (s: string) => void) => {
+    appStateHandler = h;
+    return { remove: () => { appStateHandler = null; } };
+  }) as never);
+  jest.spyOn(Animated, 'timing').mockImplementation(((v: Animated.Value, cfg: Animated.TimingAnimationConfig) => {
+    if (cfg.toValue === 0 && typeof cfg.duration === 'number') timerStarts.push(cfg.duration / 1000);
+    return { start: () => {}, stop: () => {}, reset: () => {} };
+  }) as never);
+  // Celebration / popup springs: stubbed so nothing animates on the JS thread in tests.
+  jest.spyOn(Animated, 'spring').mockImplementation((() => ({ start: () => {}, stop: () => {}, reset: () => {} })) as never);
+  jest.spyOn(Animated, 'loop').mockImplementation((() => ({ start: () => {}, stop: () => {}, reset: () => {} })) as never);
+  jest.spyOn(Animated.Value.prototype, 'setValue').mockImplementation(function (this: Animated.Value, v: number) {
+    if (v > 1) snaps.push(v);
+    return realSetValue.call(this, v);
+  });
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
+  jest.useRealTimers();
+});
+
+function textOf(node: ReactTestInstance): string {
+  return node.children.map((c) => (typeof c === 'string' ? c : textOf(c))).join('');
+}
+function hasText(root: ReactTestInstance, s: string): boolean {
+  return root.findAllByType(Text).some((t) => textOf(t).includes(s));
+}
+async function press(root: ReactTestInstance, label: string): Promise<void> {
+  const t = root.findAllByType(Text).find((n) => textOf(n).includes(label));
+  if (!t) throw new Error(`No text "${label}"`);
+  let n: ReactTestInstance | null = t;
+  while (n && typeof n.props.onPress !== 'function') n = n.parent;
+  if (!n) throw new Error(`"${label}" is not pressable`);
+  await act(async () => { n!.props.onPress(); });
+}
+/** JS keeps running (foreground, or 'inactive' with a sheet/Control Center on top). */
+async function runFor(sec: number): Promise<void> {
+  await act(async () => { jest.advanceTimersByTime(sec * 1000); });
+}
+/** iOS background: wall clock moves, JS timers don't fire. */
+function suspendFor(sec: number): void {
+  jest.setSystemTime(Date.now() + sec * 1000);
+}
+async function appState(s: 'active' | 'inactive' | 'background'): Promise<void> {
+  await act(async () => { appStateHandler?.(s); });
+}
+async function render(): Promise<ReactTestInstance> {
+  let r!: ReactTestRenderer;
+  await act(async () => { r = TestRenderer.create(<SessionScreen />); });
+  await act(async () => {});
+  return r.root;
+}
+const lastStart = () => timerStarts[timerStarts.length - 1];
+
+// ── Timer ───────────────────────────────────────────────────────────────────
+describe('SessionScreen timer (architecture unchanged by 2.0)', () => {
+  it('start, pause and resume continue from the paused second', async () => {
+    const root = await render();
+    await press(root, 'min session');
+    expect(timerStarts).toEqual([START]);
+    await runFor(100);
+    await press(root, '⏸');
+    await runFor(50); // paused: time must not move
+    await press(root, '▶');
+    expect(lastStart()).toBe(START - 100);
+  });
+
+  it('a real background trip resumes from wall-clock time, once', async () => {
+    const root = await render();
+    await press(root, 'min session');
+    await runFor(10);
+    await appState('background');
+    suspendFor(60);
+    await appState('active');
+    expect(lastStart()).toBe(START - 70);
+    expect(snaps.filter((v) => v < START)).toEqual([START - 70]);
+  });
+
+  it('backgrounding while paused does not move the timer', async () => {
+    const root = await render();
+    await press(root, 'min session');
+    await runFor(20);
+    await press(root, '⏸');
+    const before = timerStarts.length;
+    await appState('background');
+    suspendFor(300);
+    await appState('active');
+    expect(timerStarts.length).toBe(before);
+    await press(root, '▶');
+    expect(lastStart()).toBe(START - 20);
+  });
+
+  it('timer ending while inactive leaves no stale background stamp (no restart afterwards)', async () => {
+    const root = await render();
+    await press(root, 'min session');
+    await appState('inactive');
+    await runFor(START + 1); // JS still runs while inactive → interval ends the session
+    expect(hasText(root, 'How confident are you?')).toBe(true);
+    const n = timerStarts.length;
+    await appState('active');
+    expect(timerStarts.length).toBe(n);
+  });
+
+  it('the camera/photo buttons are not reachable while the timer runs', async () => {
+    const root = await render();
+    await press(root, 'min session');
+    expect(hasText(root, 'Photo of my page')).toBe(false);
+    expect(hasText(root, 'Choose a photo')).toBe(false);
+  });
+
+  // KNOWN PRE-EXISTING BUG (in 1.8 too, not introduced by 2.0): while the app is merely
+  // 'inactive' (Control Center, notification shade, an incoming-call banner, a permission alert)
+  // JS keeps ticking, so currentRemaining already includes that time; the 'active' handler then
+  // subtracts it again. The timer jumps ahead by the inactive duration. Flip to it() once fixed.
+  it.failing('inactive → active (JS kept running) does not double-count the inactive time', async () => {
+    const root = await render();
+    await press(root, 'min session');
+    await runFor(10);
+    await appState('inactive');
+    await runFor(30);
+    await appState('active');
+    expect(lastStart() ?? START).toBe(START - 40);
+  });
+});
+
+// ── Camera sheet vs timer ───────────────────────────────────────────────────
+async function toBlurtPhase(root: ReactTestInstance, viaTimer: boolean): Promise<void> {
+  if (viaTimer) {
+    await press(root, 'min session');
+    await runFor(START + 1);
+  } else {
+    await press(root, 'Skip timer and check in now');
+  }
+  expect(hasText(root, 'How confident are you?')).toBe(true);
+  await press(root, '4');
+  await press(root, 'Prove it');
+  expect(hasText(root, 'Notes away. What do you remember?')).toBe(true);
+}
+
+describe('camera sheet during the Prove it flow', () => {
+  it('opening the camera after the timer ended never restarts or resets the timer', async () => {
+    const root = await render();
+    await toBlurtPhase(root, true);
+    const starts = timerStarts.length;
+    const snapCount = snaps.length;
+
+    await press(root, 'Photo of my page');
+    await appState('inactive');
+    await runFor(5);
+    await appState('background'); // e.g. student swipes home with the camera up
+    suspendFor(120);
+    await appState('active');
+    await act(async () => { mockResolvePick!({ status: 'ok', tempUri: 'file:///cache/p.jpg' }); });
+    await appState('active'); // late 'active' after the promise resolved
+    await runFor(1);
+
+    expect(timerStarts.length).toBe(starts);
+    expect(snaps.length).toBe(snapCount);
+    expect(hasText(root, 'Notes away. What do you remember?')).toBe(true); // still on the blurt page
+    expect(hasText(root, 'Retake')).toBe(true); // photo kept
+  });
+
+  it('a cancelled or denied camera keeps the typed blurt and the phase', async () => {
+    const root = await render();
+    await toBlurtPhase(root, false);
+    const input = root.findAllByType(TextInput).find((t) => String(t.props.placeholder).startsWith('Keywords'))!;
+    await act(async () => { input.props.onChangeText('prophase metaphase'); });
+    await press(root, 'Photo of my page');
+    await appState('inactive');
+    await act(async () => { mockResolvePick!({ status: 'cancelled' }); });
+    await appState('active');
+    await runFor(1);
+    const again = root.findAllByType(TextInput).find((t) => String(t.props.placeholder).startsWith('Keywords'))!;
+    expect(again.props.value).toBe('prophase metaphase');
+    expect(timerStarts).toEqual([]);
+  });
+
+  it('saving a typed blurt sends only allow-listed props to logEvent', async () => {
+    const root = await render();
+    await toBlurtPhase(root, false);
+    const input = root.findAllByType(TextInput).find((t) => String(t.props.placeholder).startsWith('Keywords'))!;
+    await act(async () => { input.props.onChangeText('SECRET blurt text'); });
+    await press(root, 'Check it against my notes');
+    await press(root, 'Some of it');
+    await press(root, 'Save check-in');
+    await act(async () => {});
+    expect(mockRecordBlurt).toHaveBeenCalledWith(expect.objectContaining({ text: 'SECRET blurt text', selfMark: 'some', felt: 4, saved: 3 }));
+    const call = mockLogEvent.mock.calls.find((c) => c[0] === 'practice_checkin_saved')!;
+    expect(Object.keys(call[1] as object).sort()).toEqual(
+      ['checkin_method', 'confidence', 'noteLen', 'selfMark', 'subjectId', 'topicId'],
+    );
+    expect(call[1]).toMatchObject({ checkin_method: 'typed', selfMark: 'some', confidence: 3 });
+    expect(JSON.stringify(mockLogEvent.mock.calls)).not.toContain('SECRET');
+  });
+});
+
+// ── blurt_enabled flag ──────────────────────────────────────────────────────
+describe('blurt_enabled kill switch', () => {
+  it('fails open: no flag value → Prove it is offered', async () => {
+    const root = await render();
+    await press(root, 'Skip timer and check in now');
+    expect(hasText(root, 'Prove it')).toBe(true);
+    expect(hasText(root, 'Just save my rating')).toBe(true);
+  });
+
+  it('flag off → the 1.x one-tap check-in with the note field', async () => {
+    mockFlag = false;
+    const root = await render();
+    await press(root, 'Skip timer and check in now');
+    expect(hasText(root, 'Prove it')).toBe(false);
+    expect(hasText(root, 'Save check-in')).toBe(true);
+    expect(hasText(root, 'Note (optional)')).toBe(true);
+  });
+
+  it('flags arriving mid-session (off) do not crash and do not strand a student mid-blurt', async () => {
+    const root = await render();
+    await toBlurtPhase(root, false);
+    mockFlag = false;
+    await act(async () => { mockFlagCb?.(); });
+    expect(hasText(root, 'Notes away. What do you remember?')).toBe(true);
+    await press(root, 'Skip, just save my 4');
+    await act(async () => {});
+    const call = mockLogEvent.mock.calls.find((c) => c[0] === 'practice_checkin_saved')!;
+    expect(call[1]).toMatchObject({ checkin_method: 'tap', confidence: 4 });
+  });
+
+  it('flags arriving on the rating step swap Prove it for Save check-in', async () => {
+    const root = await render();
+    await press(root, 'Skip timer and check in now');
+    expect(hasText(root, 'Prove it')).toBe(true);
+    mockFlag = false;
+    await act(async () => { mockFlagCb?.(); });
+    expect(hasText(root, 'Prove it')).toBe(false);
+    expect(hasText(root, 'Save check-in')).toBe(true);
+  });
+});
