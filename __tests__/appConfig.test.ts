@@ -1,0 +1,142 @@
+/* QA 1.8.0 v2: staging/production Firebase isolation (commit 73978d1).
+ * app.config.ts must give production-type builds the production bundle id + plist, give the
+ * qa-simulator (APP_ENV=staging) build its own bundle id and the staging project, and refuse to
+ * build whenever the two get crossed. It must NOT throw for a production build whose FIREBASE_*
+ * come from EAS env vars and are not visible when the config is resolved locally. */
+import type { ExpoConfig } from 'expo/config';
+
+const KEYS = [
+  'APP_ENV',
+  'FIREBASE_API_KEY',
+  'FIREBASE_AUTH_DOMAIN',
+  'FIREBASE_PROJECT_ID',
+  'FIREBASE_STORAGE_BUCKET',
+  'FIREBASE_MESSAGING_SENDER_ID',
+  'FIREBASE_APP_ID',
+] as const;
+
+const PROD = {
+  FIREBASE_API_KEY: 'AIzaFakeProd',
+  FIREBASE_AUTH_DOMAIN: 'nailexams-prod.firebaseapp.com',
+  FIREBASE_PROJECT_ID: 'nailexams-prod',
+  FIREBASE_STORAGE_BUCKET: 'nailexams-prod.firebasestorage.app',
+  FIREBASE_MESSAGING_SENDER_ID: '100',
+  FIREBASE_APP_ID: '1:100:web:aaa',
+};
+const STAGING = {
+  FIREBASE_API_KEY: 'AIzaFakeStaging',
+  FIREBASE_AUTH_DOMAIN: 'nailexams-staging.firebaseapp.com',
+  FIREBASE_PROJECT_ID: 'nailexams-staging',
+  FIREBASE_STORAGE_BUCKET: 'nailexams-staging.firebasestorage.app',
+  FIREBASE_MESSAGING_SENDER_ID: '200',
+  FIREBASE_APP_ID: '1:200:web:bbb',
+};
+
+const eas = require('../eas.json') as {
+  build: Record<string, { env?: Record<string, string>; extends?: string }>;
+  submit: Record<string, unknown>;
+};
+
+/** Profile env with `extends` resolved (child wins), as EAS does. */
+function profileEnv(name: string): Record<string, string> {
+  const p = eas.build[name];
+  return { ...(p.extends ? profileEnv(p.extends) : {}), ...(p.env ?? {}) };
+}
+
+const saved: Record<string, string | undefined> = {};
+beforeEach(() => {
+  for (const k of KEYS) {
+    saved[k] = process.env[k];
+    delete process.env[k];
+  }
+});
+afterEach(() => {
+  for (const k of KEYS) {
+    if (saved[k] === undefined) delete process.env[k];
+    else process.env[k] = saved[k];
+  }
+});
+
+function loadConfig(env: Record<string, string>): ExpoConfig {
+  Object.assign(process.env, env);
+  let cfg: ExpoConfig | undefined;
+  jest.isolateModules(() => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const mod = require('../app.config') as { default: () => ExpoConfig };
+    cfg = mod.default();
+  });
+  return cfg as ExpoConfig;
+}
+
+describe('production-type profiles get production Firebase and the App Store identity', () => {
+  it.each(['production', 'preview', 'development'])('%s profile + production values', (name) => {
+    const cfg = loadConfig({ ...profileEnv(name), ...PROD });
+    expect(cfg.ios?.bundleIdentifier).toBe('com.gurolerdogan.nailexams');
+    expect(cfg.ios?.googleServicesFile).toBe('./GoogleService-Info.plist');
+    expect(cfg.name).toBe('NailExams');
+    expect(cfg.scheme).toBe('nailexams');
+    expect((cfg.extra as { firebase: { projectId: string } }).firebase.projectId).toBe('nailexams-prod');
+  });
+
+  it('production does not throw when FIREBASE_* are EAS server vars not visible locally', () => {
+    expect(() => loadConfig({ ...profileEnv('production') })).not.toThrow();
+  });
+
+  it.each(['production', 'preview', 'development'])('%s profile refuses the staging project', (name) => {
+    expect(() => loadConfig({ ...profileEnv(name), ...STAGING })).toThrow(/must not use the staging Firebase project/);
+  });
+
+  it('no production-type profile sets APP_ENV=staging or hard-codes FIREBASE_* values', () => {
+    for (const name of ['production', 'preview', 'development']) {
+      const env = profileEnv(name);
+      expect(env.APP_ENV).not.toBe('staging');
+      expect(Object.keys(env).filter((k) => k.startsWith('FIREBASE_'))).toEqual([]);
+    }
+  });
+});
+
+describe('qa-simulator (staging) never reaches production', () => {
+  it('eas.json: qa-simulator is APP_ENV=staging, sets all six FIREBASE_* and has no submit profile', () => {
+    const env = profileEnv('qa-simulator');
+    expect(env.APP_ENV).toBe('staging');
+    for (const k of KEYS.slice(1)) expect(env[k]).toBeTruthy();
+    expect(eas.submit['qa-simulator']).toBeUndefined();
+  });
+
+  it('eas.json as committed: throws while PASTE_ placeholders remain, else resolves to the staging project', () => {
+    const env = profileEnv('qa-simulator');
+    if (env.FIREBASE_PROJECT_ID.startsWith('PASTE_')) {
+      expect(() => loadConfig(env)).toThrow(/still placeholders/); // by design until the founder fills them
+    } else {
+      const cfg = loadConfig(env);
+      expect((cfg.extra as { firebase: { projectId: string } }).firebase.projectId).toContain('staging');
+      expect(cfg.ios?.bundleIdentifier).toBe('com.gurolerdogan.nailexams.staging');
+    }
+  });
+
+  it('throws when staging has no Firebase values at all', () => {
+    expect(() => loadConfig({ APP_ENV: 'staging' })).toThrow(/still placeholders/);
+  });
+
+  it('throws when staging is given the production project', () => {
+    expect(() => loadConfig({ APP_ENV: 'staging', ...PROD })).toThrow(/must use the staging Firebase project/);
+  });
+
+  it('with real staging values: own bundle id, name and scheme, no production plist', () => {
+    const cfg = loadConfig({ ...profileEnv('qa-simulator'), ...STAGING });
+    expect(cfg.ios?.bundleIdentifier).toBe('com.gurolerdogan.nailexams.staging');
+    expect(cfg.ios?.googleServicesFile).toBeUndefined();
+    expect(cfg.name).toBe('NailExams (QA)');
+    expect(cfg.scheme).toBe('nailexams-staging');
+    expect((cfg.extra as { appEnv: string }).appEnv).toBe('staging');
+  });
+
+  // Known gap (QA 1.8.0 v2, bug 1): only projectId is checked. Firebase Auth routes by apiKey,
+  // so a staging projectId pasted next to the production apiKey/appId would send sign-ups to
+  // production. Flip to it(...) once the guard checks authDomain/storageBucket/appId too.
+  it.failing('throws when a staging projectId is mixed with production apiKey/authDomain/appId', () => {
+    expect(() =>
+      loadConfig({ ...PROD, APP_ENV: 'staging', FIREBASE_PROJECT_ID: 'nailexams-staging' }),
+    ).toThrow();
+  });
+});
