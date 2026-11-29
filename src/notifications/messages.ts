@@ -24,6 +24,17 @@ export const PLANNED_REMINDERS: NotificationMessage[] = [
   { title: '{when}: {topic} ({subject})', body: 'Quick session, honest rating, done.{more}' },
 ];
 
+/**
+ * 2.0 "Prove it": main reminder when the plan has a topic that day and blurting is on
+ * (`blurt_enabled` flag, fail-open). Invites a blurt; no pressure, no loss aversion, no "!".
+ */
+export const BLURT_PLANNED_REMINDERS: NotificationMessage[] = [
+  { title: '{when}: {topic} ({subject})', body: 'Blurt what you remember, then see the gap.{more}' },
+  { title: '{when}: {topic} ({subject})', body: 'Notes away. Write what you know. Five minutes.{more}' },
+  { title: '{when}: {topic} ({subject})', body: 'Guess how well you know it, then prove it.{more}' },
+  { title: '{when}: {topic} ({subject})', body: 'Quick blurt, honest mark, done.{more}' },
+];
+
 /** Main reminder when there is no plan for that day (or no plan at all). */
 export const GENERIC_REMINDERS: NotificationMessage[] = [
   { title: 'NailExams', body: 'Pick one topic and see how it feels.' },
@@ -41,7 +52,7 @@ export const BACKOFF_REMINDER: NotificationMessage = {
   body: "We'll nudge you every other day for now. Come back whenever suits you.",
 };
 
-/** The user-chosen extra reminder (a repeating trigger, so its text can't name a topic). */
+/** The user-chosen extra reminder (rolling one-shots; generic so it doesn't repeat the main one). */
 export const EXTRA_REMINDERS: NotificationMessage[] = [
   { title: 'NailExams', body: 'Your reminder: a quick session whenever you’re ready.' },
 ];

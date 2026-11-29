@@ -9,6 +9,7 @@ import {
   saveReminderState,
 } from '../storage/notificationStorage';
 import { getActiveUserId } from '../storage/userScope';
+import { isBlurtEnabled } from '../analytics/featureFlags';
 import { EXTRA_REMINDERS } from '../../notifications/messages';
 import {
   buildExtraSchedule,
@@ -119,6 +120,7 @@ export function scheduleStudyReminder(): Promise<void> {
         subjectNames: new Map(subjects.map((s) => [s.id, s.name])),
         examDates: profile?.examDates,
         sentTimes: sent,
+        blurt: isBlurtEnabled(),
       };
       const slots = settings.mainEnabled ? buildReminderSchedule(input) : [];
       const extras = settings.extraEnabled

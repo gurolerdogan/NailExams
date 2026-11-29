@@ -19,6 +19,7 @@ import type { WeeklyPlan } from '../../types/plan';
 import type { ExamDate } from '../../types/models';
 import {
   BACKOFF_REMINDER,
+  BLURT_PLANNED_REMINDERS,
   GENERIC_REMINDERS,
   PLANNED_REMINDERS,
   WEEKLY_FRESH_START,
@@ -70,6 +71,8 @@ export type ReminderInput = {
    * Used for the extra reminder; every day rule (check-in, rest day, exams, back-off) still applies.
    */
   atMinutes?: number;
+  /** 2.0: blurting is on (`blurt_enabled`, fail-open) → planned reminders invite a blurt. */
+  blurt?: boolean;
 };
 
 // ── Small date helpers (local time) ─────────────────────────────────────────
@@ -256,7 +259,7 @@ export function buildReminderSchedule(input: ReminderInput): ReminderSlot[] {
     const planned = plannedContent(iso, input, checkedInToday, d === 0);
     if (planned) {
       const vars = { ...planned.vars, when: fireMinutes >= 17 * 60 ? 'Tonight' : 'Today' };
-      const msg = pick(PLANNED_REMINDERS, seed);
+      const msg = pick(input.blurt ? BLURT_PLANNED_REMINDERS : PLANNED_REMINDERS, seed);
       title = fill(msg.title, vars);
       body = backoff ? BACKOFF_REMINDER.body : fill(msg.body, vars);
       data = { type: 'reminder', topicId: planned.topicId, subjectId: planned.subjectId };
