@@ -73,7 +73,7 @@ export default function WeeklyCard({ cardRef, rangeLabel, greenTopics, checkins,
 
         {/* Footer */}
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 20, paddingBottom: 16 }}>
-          <Text style={{ color: '#444', fontSize: 10 }}>nailexams.app</Text>
+          <Text style={{ color: '#444', fontSize: 10 }}>nailexams.com</Text>
         </View>
       </View>
     </ViewShot>

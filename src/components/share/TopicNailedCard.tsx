@@ -56,7 +56,7 @@ export default function TopicNailedCard({ cardRef, topicName, subjectName, strea
           {/* Footer */}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 20 }}>
             {streak > 0 && <Text style={{ color: '#EF9F27', fontSize: 13, fontWeight: '600' }}>🔥 {streak} day streak</Text>}
-            <Text style={{ color: '#444', fontSize: 10 }}>nailexams.app</Text>
+            <Text style={{ color: '#444', fontSize: 10 }}>nailexams.com</Text>
           </View>
         </View>
       </ViewShot>
