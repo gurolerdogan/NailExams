@@ -13,6 +13,9 @@
 // SIM_CYCLE_START (ISO date of the billing-cycle start). Default: a ROLLING 31-day window, which
 // always contains the current part of any monthly billing cycle, so it can only over-count, never under.
 import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const INCLUDED = Number(process.env.SIM_INCLUDED_MIN ?? 60); // Starter: 60 min/month (until 2027)
 const SAFETY = Number(process.env.SIM_SAFETY_MIN ?? 5); // margin for billing granularity / stop latency
@@ -26,12 +29,40 @@ function cycleStart() {
   return new Date(Date.now() - 31 * 24 * 60 * 60 * 1000);
 }
 
+// eas-cli's JS entry, so Windows can run it with node directly (no shell, args stay intact).
+function easEntry() {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const roots = [
+    path.join(here, '..', 'node_modules'), // project-local eas-cli
+    path.join(path.dirname(process.execPath), 'node_modules'), // Windows global (npm/nvm default prefix)
+  ];
+  for (const root of roots) {
+    const pkg = path.join(root, 'eas-cli', 'package.json');
+    if (!existsSync(pkg)) continue;
+    const bin = JSON.parse(readFileSync(pkg, 'utf8')).bin;
+    const rel = typeof bin === 'string' ? bin : bin?.eas;
+    if (rel && existsSync(path.join(root, 'eas-cli', rel))) return path.join(root, 'eas-cli', rel);
+  }
+  return null;
+}
+
+// Quote one argument for cmd.exe /s /c. Anything cmd could reinterpret inside quotes is refused.
+function cmdQuote(a) {
+  if (/["%!\r\n^]/.test(a)) die(`argument ${JSON.stringify(a)} has characters that are unsafe to pass through cmd.exe.`);
+  return `"${a}"`;
+}
+
 function eas(args) {
-  const isWin = process.platform === 'win32';
-  return execFileSync(isWin ? 'npx.cmd' : 'npx', ['eas', ...args], {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-    shell: isWin,
+  const opts = { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] };
+  if (process.platform !== 'win32') return execFileSync('npx', ['eas', ...args], opts);
+  // No `shell: true`: it re-split quoted args ("qa 2.0 A" → "qa", "2.0", "A").
+  const entry = easEntry();
+  if (entry) return execFileSync(process.execPath, [entry, ...args], opts);
+  // Fallback: npx.cmd is a batch file, which Node only runs through cmd.exe; quote every arg ourselves.
+  const line = ['npx.cmd', 'eas', ...args].map(cmdQuote).join(' ');
+  return execFileSync(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', `"${line}"`], {
+    ...opts,
+    windowsVerbatimArguments: true,
   });
 }
 
