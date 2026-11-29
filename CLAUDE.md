@@ -244,17 +244,30 @@ NE_BADGES_SEEN_V1   NE_PROGRESS_SHARED   NE_REMINDER_STATE_V1 (1.8: reminder fir
 
 `NE_PLAN_SETTINGS_V1` stores `PlanConfig` including `studyDays`. Weekly goal is derived at runtime as `topicsPerDay × studyDays.length` — not stored separately.
 
+### Build environments
+- `APP_ENV` (eas.json profile env) → `extra.appEnv`. `development`/`production` use the production Firebase
+  project. `staging` = eas profile `qa-simulator` only: Firebase project `nailexams-staging`, bundle id
+  `com.gurolerdogan.nailexams.staging`, name "NailExams (QA)", no PostHog, no submit profile.
+  `app.config.ts` throws if staging has placeholder/non-staging Firebase values or a non-staging build
+  points at a staging project. Founder setup: `org/qa/staging-setup.md`.
+
 ### Notifications ("kind rhythm", 1.8)
 - **Main reminder**: rolling one-shot `DATE` triggers `ne-main-0…9` for the next 10 days. Rules are pure
   functions in `reminderSchedule.ts` (unit-tested): names that day's planned topic ("Tonight: Quadratics
   (Maths)"), else generic; fires at the learned usual check-in time (median first check-in per day over
   28 days, ≥3 days, default 18:00, clamped 07:00–21:30); skips today after a check-in and plan rest days;
   after 2 delivered with no check-in → every other day with one kind "every other day for now" message;
-  nothing after the last exam date. On/off in Settings (`mainEnabled`, default true, no migration).
+  last reminder is the evening **before** the last exam (nothing on/after exam day). On/off in Settings
+  (`mainEnabled`, default true, no migration) — the same toggle also controls the weekly summary. The row
+  reads iOS permission: denied → "Off — notifications are blocked in iOS Settings", tap opens Settings
+  (`src/utils/reminderRow.ts`).
 - **Rebuilt** on app open, on background, after every check-in (`onAttemptSaved` in practiceStorage, wired
-  in App.tsx — SessionScreen is not touched), and once signed in (RootNavigator). Cancelled on sign-out.
+  in App.tsx — SessionScreen is not touched), and once signed in + onboarded (RootNavigator). Cancelled on
+  sign-out and whenever the user isn't onboarded (`canSchedule()` also requires `getOnboardingDone()`).
   A student who stops opening the app gets ~6 reminders over 10 days, then silence (by design).
-- **Extra reminder**: `DAILY` trigger, user-chosen time, native `DateTimePicker` spinner (minuteInterval=5 iOS)
+- **Extra reminder**: rolling one-shots `ne-extra-0…9` at the user-chosen time (`buildExtraSchedule`), same
+  day rules as the main one (check-in, rest days, exams, back-off); skipped if it equals the main time.
+  Native `DateTimePicker` spinner (minuteInterval=5 iOS). Old repeating `ne-extra-reminder` is cancelled.
 - **Weekly summary**: one-shot `DATE`, next Sunday 8pm, counts computed for the week it lands in; zero
   week → "New week, fresh start". Tap opens the weekly card.
 - **9pm streak nudge**: removed (loss aversion). Legacy ids `ne-mandatory-reminder`/`ne-streak-nudge` are

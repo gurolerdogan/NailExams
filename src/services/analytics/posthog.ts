@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import PostHog from 'posthog-react-native';
 
 /**
@@ -15,8 +16,11 @@ const POSTHOG_HOST    = 'https://us.i.posthog.com';
 
 let _client: PostHog | null = null;
 
+/** Staging (qa-simulator) builds never send analytics: QA runs must not pollute production data. */
+const IS_STAGING = (Constants.expoConfig?.extra as { appEnv?: string } | undefined)?.appEnv === 'staging';
+
 export function getPostHog(): PostHog | null {
-  //if (POSTHOG_API_KEY === 'phc_REPLACE_WITH_YOUR_KEY') return null;
+  if (IS_STAGING) return null;
   if (!_client) {
     _client = new PostHog(POSTHOG_API_KEY, {
       host: POSTHOG_HOST,
