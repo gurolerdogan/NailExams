@@ -285,21 +285,31 @@ describe('camera sheet during the Prove it flow', () => {
     expect(timerStarts).toEqual([]);
   });
 
-  it('blurt keyboard can be dismissed: drag-dismiss scroll view, Done bar wired to the inputs', async () => {
+  it('blurt keyboard can be dismissed: drag-dismiss scroll view, in-layout Done while the keyboard is up', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { ScrollView, Keyboard } = require('react-native');
+    const listeners: Record<string, ((e?: unknown) => void)[]> = {};
+    const add = jest.spyOn(Keyboard, 'addListener').mockImplementation(((evt: string, cb: (e?: unknown) => void) => {
+      (listeners[evt] ??= []).push(cb);
+      return { remove: () => {} };
+    }) as never);
+    const fire = (...evts: string[]) => evts.forEach((e) => (listeners[e] ?? []).forEach((cb) => cb({ endCoordinates: { height: 300, screenY: 500 } })));
     const root = await render();
     await toBlurtPhase(root, false);
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { ScrollView, InputAccessoryView, Keyboard } = require('react-native');
     const sv = root.findAllByType(ScrollView)[0];
     expect(sv.props.keyboardShouldPersistTaps).toBe('handled');
     expect(sv.props.keyboardDismissMode).toBe('interactive');
-    const input = root.findAllByType(TextInput).find((t) => String(t.props.placeholder).startsWith('Keywords'))!;
-    const bar = root.findAllByType(InputAccessoryView)[0];
-    expect(input.props.inputAccessoryViewID).toBe(bar.props.nativeID);
-    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    expect(hasText(root, 'Done')).toBe(false); // no Done until the keyboard is up
+    await act(async () => { fire('keyboardWillShow', 'keyboardDidShow'); });
+    expect(hasText(root, 'Done')).toBe(true);
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {});
     await press(root, 'Done');
     expect(dismiss).toHaveBeenCalled();
+    await act(async () => { fire('keyboardWillHide', 'keyboardDidHide'); });
+    expect(hasText(root, 'Done')).toBe(false);
+    expect(hasText(root, 'Check it against my notes')).toBe(true);
     dismiss.mockRestore();
+    add.mockRestore();
   });
 
   it('saving a typed blurt sends only allow-listed props to logEvent', async () => {

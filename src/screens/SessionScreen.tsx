@@ -5,7 +5,6 @@ import {
   AppState,
   Easing,
   Image,
-  InputAccessoryView,
   Keyboard,
   KeyboardAvoidingView,
   Linking,
@@ -62,7 +61,6 @@ import {
 } from '../utils/selfMark';
 
 /** Shared iOS keyboard accessory (Done bar) for the blurt-phase text inputs. */
-const BLURT_KEYBOARD_BAR_ID = 'blurt-keyboard-bar';
 const CONF_BAR_COLORS = ['#E24B4A', '#EF9F27', '#FAC775', '#97C459', '#1D9E75'];
 
 // Height of each digit row in the rolling-column timer display.
@@ -253,14 +251,13 @@ function createStyles(theme: Theme) {
       maxHeight: 260, // long blurts scroll inside the box so the CTA stays close
       textAlignVertical: 'top',
     },
+    // While typing, the box shrinks so the Done button under it stays above the keyboard.
+    blurtInputTyping: { minHeight: 110, maxHeight: 140 },
     keyboardBar: {
       flexDirection: 'row',
       justifyContent: 'flex-end',
-      paddingHorizontal: 16,
-      paddingVertical: 8,
-      backgroundColor: theme.colors.inputBg,
-      borderTopWidth: 0.5,
-      borderTopColor: theme.colors.inputBorder,
+      marginTop: -4,
+      marginBottom: 12,
     },
     keyboardBarDone: {
       fontSize: 16,
@@ -336,6 +333,28 @@ export default function SessionScreen() {
 
   const blurtEnabled = useBlurtEnabled();
   const [blurtText, setBlurtText]   = useState('');
+  // Blurt inputs are multiline (Return = newline), so an in-layout Done button closes the keyboard.
+  // InputAccessoryView doesn't render on this RN 0.81 / Fabric build (QA 2.0 Session C).
+  const [keyboardUp, setKeyboardUp] = useState(false);
+  useEffect(() => {
+    const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvt = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const show = Keyboard.addListener(showEvt, () => setKeyboardUp(true));
+    const hide = Keyboard.addListener(hideEvt, () => setKeyboardUp(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+  const keyboardDone = keyboardUp ? (
+    <View style={styles.keyboardBar}>
+      <Pressable
+        onPress={() => Keyboard.dismiss()}
+        hitSlop={10}
+        accessibilityRole="button"
+        accessibilityLabel="Done, hide keyboard"
+      >
+        <Text style={styles.keyboardBarDone}>Done</Text>
+      </Pressable>
+    </View>
+  ) : null;
   const [blurtPhoto, setBlurtPhoto] = useState<string | null>(null); // processed temp URI
   const [selfMark, setSelfMark]     = useState<SelfMark | null>(null);
   const [reveal, setReveal]         = useState<Reveal | null>(null);
@@ -1095,11 +1114,11 @@ export default function SessionScreen() {
                 onChangeText={setBlurtText}
                 placeholder="Keywords, definitions, equations, steps…"
                 placeholderTextColor={theme.colors.textMuted}
-                style={styles.blurtInput}
+                style={[styles.blurtInput, keyboardUp && styles.blurtInputTyping]}
                 multiline
                 editable={!busy}
-                inputAccessoryViewID={BLURT_KEYBOARD_BAR_ID}
               />
+              {keyboardDone}
 
               {blurtPhoto ? (
                 <>
@@ -1139,9 +1158,9 @@ export default function SessionScreen() {
                   style={styles.noteInput}
                   multiline
                   editable={!busy}
-                  inputAccessoryViewID={BLURT_KEYBOARD_BAR_ID}
                 />
               )}
+              {noteOpen && keyboardDone}
 
               <Pressable
                 style={[styles.saveBtn, (!blurtReady || picking) && { opacity: 0.4 }]}
@@ -1259,23 +1278,6 @@ export default function SessionScreen() {
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
-
-      {/* iOS: multiline return inserts a newline, so give the blurt keyboard a Done bar
-          (QA 2.0 Stage 2: the keyboard could cover "Check it against my notes →"). */}
-      {Platform.OS === 'ios' && (
-        <InputAccessoryView nativeID={BLURT_KEYBOARD_BAR_ID}>
-          <View style={styles.keyboardBar}>
-            <Pressable
-              onPress={() => Keyboard.dismiss()}
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel="Done, hide keyboard"
-            >
-              <Text style={styles.keyboardBarDone}>Done</Text>
-            </Pressable>
-          </View>
-        </InputAccessoryView>
-      )}
 
       {/* Celebration overlay */}
       {celebration && (
