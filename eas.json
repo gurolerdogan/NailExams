@@ -42,12 +42,12 @@
       },
       "env": {
         "APP_ENV": "staging",
-        "FIREBASE_API_KEY": "PASTE_FROM_FIREBASE_nailexams-staging_apiKey",
-        "FIREBASE_AUTH_DOMAIN": "PASTE_FROM_FIREBASE_nailexams-staging_authDomain",
-        "FIREBASE_PROJECT_ID": "PASTE_FROM_FIREBASE_nailexams-staging_projectId",
-        "FIREBASE_STORAGE_BUCKET": "PASTE_FROM_FIREBASE_nailexams-staging_storageBucket",
-        "FIREBASE_MESSAGING_SENDER_ID": "PASTE_FROM_FIREBASE_nailexams-staging_messagingSenderId",
-        "FIREBASE_APP_ID": "PASTE_FROM_FIREBASE_nailexams-staging_appId"
+        "FIREBASE_API_KEY": "AIzaSyCs8s-S3Y7ojDMYLw_5gjzXQmJzqtyQqa4",
+        "FIREBASE_AUTH_DOMAIN": "nailexams-staging.firebaseapp.com",
+        "FIREBASE_PROJECT_ID": "nailexams-staging",
+        "FIREBASE_STORAGE_BUCKET": "nailexams-staging.firebasestorage.app",
+        "FIREBASE_MESSAGING_SENDER_ID": "593316716526",
+        "FIREBASE_APP_ID": "1:593316716526:web:875eb4230a8025f92a78ff"
       }
     }
   },
