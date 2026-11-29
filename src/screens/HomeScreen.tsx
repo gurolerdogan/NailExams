@@ -504,6 +504,12 @@ export default function HomeScreen() {
     };
   }, [attempts, allTopics, subjects]);
 
+  // Removed subjects keep their topics in storage; count only the current subjects' topics.
+  const currentTopicCount = useMemo(() => {
+    const ids = new Set(subjects.map((s) => s.id));
+    return allTopics.filter((t) => ids.has(t.subjectId)).length;
+  }, [allTopics, subjects]);
+
   // Opened from the Sunday summary notification (the param is a nonce).
   const weeklyCardParam = route.params?.weeklyCard;
   const handledWeeklyParam = useRef<number | undefined>(undefined);
@@ -538,7 +544,7 @@ export default function HomeScreen() {
           <View style={styles.levelBadge}>
             <Text style={styles.levelBadgeText}>{level}</Text>
             <Text style={styles.levelBadgeMeta}>
-              {subjects.length} subj · {allTopics.length} topics
+              {subjects.length} subj · {currentTopicCount} topics
             </Text>
           </View>
         </View>

@@ -6,7 +6,7 @@ import Constants from 'expo-constants';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { wipeAll, loadTopics } from '../services/storage/nailexamsStorage';
+import { wipeAll, loadTopics, loadSubjects } from '../services/storage/nailexamsStorage';
 import { loadAttempts } from '../services/storage/practiceStorage';
 import { loadPlan, loadPlanConfig } from '../services/storage/planStorage';
 import { deleteAccount, deleteAccountErrorMessage } from '../services/auth/authService';
@@ -217,9 +217,12 @@ export default function SettingsScreen({ navigation }: Props) {
   const deletingRef = useRef(false); // blocks a second "Yes, delete" before the re-render lands
 
   const loadStats = useCallback(async () => {
-    const [topics, attempts, plan, badgeIds, ns] = await Promise.all([
-      loadTopics(), loadAttempts(), loadPlan(), loadEarnedBadgeIds(), loadNotifSettings(),
+    const [allTopics, attempts, plan, badgeIds, ns, storedSubjects] = await Promise.all([
+      loadTopics(), loadAttempts(), loadPlan(), loadEarnedBadgeIds(), loadNotifSettings(), loadSubjects(),
     ]);
+    // Removed subjects keep their topics in storage (no data loss); don't count them.
+    const subjectIds = new Set(storedSubjects.map((s) => s.id));
+    const topics = allTopics.filter((t) => subjectIds.has(t.subjectId));
     setTopicCount(topics.length);
     setCheckedInTopics(topics.filter((t) => (t.confidence ?? 0) > 0).length);
     const rhythm = computeWeeklyRhythm(attempts, new Date(), (await loadPlanConfig()).studyDays?.length ?? 5);
