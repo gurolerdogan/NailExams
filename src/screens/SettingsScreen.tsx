@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, AppState, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useFocusEffect } from '@react-navigation/native';
+import Constants from 'expo-constants';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -46,6 +47,8 @@ function Chevron({ color }: { color: string }) {
 }
 
 // Single menu row
+const APP_VERSION = Constants.expoConfig?.version ?? '';
+
 function MenuRow({
   icon,
   iconBg,
@@ -641,7 +644,7 @@ export default function SettingsScreen({ navigation }: Props) {
         />
       </View>
 
-      <Text style={styles.versionText}>NailExams · v1.6</Text>
+      <Text style={styles.versionText}>{APP_VERSION ? `NailExams · v${APP_VERSION}` : 'NailExams'}</Text>
     </ScrollView>
 
     {/* ── Reminder time picker modal ── */}
