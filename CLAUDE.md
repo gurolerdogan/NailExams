@@ -69,7 +69,10 @@ src/
   services/
     auth/             # authService (Firebase + Google + Apple sign-in/up/out)
     analytics/        # posthog.ts — PostHog singleton, capture(), identifyUser()
-    notifications/    # notificationService.ts — mandatory 6pm DAILY, extra DAILY, streak nudge, weekly summary
+    notifications/    # notificationService.ts — schedules via expo-notifications (main rolling, extra DAILY, weekly)
+                      # reminderSchedule.ts — PURE kind-rhythm rules (usual time, back-off, exams, weekly copy)
+                      # notificationTap.ts — PURE tap → target (session / weekly card / home)
+                      # __tests__/ — Jest tests (expo-notifications mocked)
     purchases/        # purchasesService.ts — RevenueCat configure/offerings/purchase/restore
     storage/          # nailexamsStorage, planStorage, practiceStorage,
                       # notificationStorage, keys.ts
@@ -99,6 +102,7 @@ src/
     id.ts             # uuid()
     time.ts           # now()
     streak.ts         # computeStreak(sessions) — shared by HomeScreen + PlanScreen
+    weeklyCard.ts     # weekStartOf, weeklyCardWindow, computeWeeklyStats ("turned green" = latest 4–5 this week, <4 before)
     reviewPrompt.ts   # maybePromptOnStreak(streak), maybePromptOnNailedIt(conf, total)
     catalog.ts        # getTopicWeight(name) → 1|2|3, getEstimatedMinutes(name) → number
     fastLane.ts       # computeFastLane(), getActiveFastLaneIds() — detects stuck topics
@@ -108,7 +112,8 @@ src/
                       # fully-inlined timer (see Session screen section below)
     intentionPlaceholders.ts  # getIntentionPlaceholder(topicName) → string
   notifications/
-    messages.ts           # PLAN_REMINDERS, GENERIC_REMINDERS, STREAK_NUDGES, WEEKLY_SUMMARY
+    messages.ts           # PLANNED_REMINDERS, GENERIC_REMINDERS, BACKOFF_REMINDER, EXTRA_REMINDERS,
+                          # WEEKLY_SUMMARY(_GREEN), WEEKLY_FRESH_START — no streak/shame copy (Children's Code)
     revisionTips.ts       # getTipForSession(confidence, isFastLane, topicId) → string
   types/
     badges.ts         # BadgeId union, BadgeTier, BadgeDefinition, BADGE_CATALOG, BADGE_BY_ID
@@ -121,6 +126,7 @@ src/
       TopicNailedCard.tsx   # confidence-5 branded share card
       SubjectClearedCard.tsx# subject cleared branded share card
       BadgeUnlockCard.tsx   # badge unlock branded share card
+      WeeklyCard.tsx        # weekly "show someone" card (topics turned green); Home Sun/Mon + weekly notif tap
   themes/
     index.ts          # THEME_REGISTRY: [default, softFocus, teenEnergy(Neon), darkTerminal]
     default.ts / softFocus.ts / teenEnergy.ts / darkTerminal.ts / types.ts
@@ -165,7 +171,7 @@ RootNavigator
 │   ├── OnboardingSubjects    ← step 2: grouped by provider (AQA/Edexcel/OCR), collapsible
 │   └── OnboardingConfirm     ← step 3: completes onboarding, calls setOnboardingDone + refreshOnboarding
 └── TabNavigator (logged in + onboarded)
-    ├── Home  → HomeNavigator → HomeMain
+    ├── Home  → HomeNavigator → HomeMain  ← params: { weeklyCard?: nonce } opens the weekly card
     ├── Practice  ← params: { subjectId?, topicId?, returnTo?: 'Plan'|'Home' }
     ├── Plan
     └── Settings → SettingsNavigator
@@ -224,7 +230,9 @@ Index 5:  bg #E1F5EE  text #085041    Index 11: bg #FFF7ED  text #9A3412
 `['#E24B4A', '#EF9F27', '#FAC775', '#97C459', '#1D9E75']`
 
 ### Plan → Practice deep-link
-- `tabNav.navigate('Practice', { subjectId, topicId, returnTo: 'Plan'|'Home' })`
+- `tabNav.navigate('Practice', { screen: 'Session', params: { subjectId, topicId, returnTo: 'Plan'|'Home' } })`
+- Notification taps use the same route via `navigationRef` (`src/navigation/navigationRef.ts`), handled in
+  `RootNavigator` (cold start + live). Never navigates while a Session is focused.
 - `returnTo` navigation only fires when `openedFromPlanRef.current === true` (set by auto-open effect, cleared by manual openSheet)
 
 ### Storage keys (`src/services/storage/keys.ts`)
@@ -233,16 +241,42 @@ NE_PROFILE_V1       NE_SUBJECTS_V1      NE_TOPICS_V1
 NE_ONBOARDING_DONE  NE_STORAGE_VERSION  NE_LOGS_V1
 NE_ATTEMPTS_V1      NE_PLAN_V1          NE_PLAN_SETTINGS_V1
 NE_NOTIF_SETTINGS_V1   NE_REVIEW_PROMPTED   NE_WEEKLY_GOAL_V1 (deprecated — no longer written)
-NE_BADGES_SEEN_V1   NE_PROGRESS_SHARED   NE_BLURTS_V1 (2.0)
+NE_BADGES_SEEN_V1   NE_PROGRESS_SHARED   NE_REMINDER_STATE_V1 (1.8: reminder fire times for back-off)
+NE_BLURTS_V1 (2.0)
 ```
 
 `NE_PLAN_SETTINGS_V1` stores `PlanConfig` including `studyDays`. Weekly goal is derived at runtime as `topicsPerDay × studyDays.length` — not stored separately.
 
-### Notifications
-- **Mandatory 6pm**: `DAILY` trigger, always on, plan-aware content
-- **Extra reminder**: `DAILY` trigger, user-chosen time, native `DateTimePicker` spinner (minuteInterval=5 iOS)
-- **Streak nudge**: one-shot `DATE` trigger at 9pm when streak > 0
-- **Weekly summary**: one-shot `DATE` trigger, next Sunday 8pm
+### Build environments
+- `APP_ENV` (eas.json profile env) → `extra.appEnv`. `development`/`production` use the production Firebase
+  project. `staging` = eas profile `qa-simulator` only: Firebase project `nailexams-staging`, bundle id
+  `com.gurolerdogan.nailexams.staging`, name "NailExams (QA)", no PostHog, no submit profile.
+  `app.config.ts` throws if staging has placeholder/non-staging Firebase values or a non-staging build
+  points at a staging project. Founder setup: `org/qa/staging-setup.md`.
+
+### Notifications ("kind rhythm", 1.8)
+- **Main reminder**: rolling one-shot `DATE` triggers `ne-main-0…9` for the next 10 days. Rules are pure
+  functions in `reminderSchedule.ts` (unit-tested): names that day's planned topic ("Tonight: Quadratics
+  (Maths)"), else generic; fires at the learned usual check-in time (median first check-in per day over
+  28 days, ≥3 days, default 18:00, clamped 07:00–21:30); skips today after a check-in and plan rest days;
+  after 2 delivered with no check-in → every other day with one kind "every other day for now" message;
+  last reminder is the evening **before** the last exam (nothing on/after exam day). On/off in Settings
+  (`mainEnabled`, default true, no migration) — the same toggle also controls the weekly summary. The row
+  reads iOS permission: denied → "Off — notifications are blocked in iOS Settings", tap opens Settings
+  (`src/utils/reminderRow.ts`).
+- **Rebuilt** on app open, on background, after every check-in (`onAttemptSaved` in practiceStorage, wired
+  in App.tsx — SessionScreen is not touched), and once signed in + onboarded (RootNavigator). Cancelled on
+  sign-out and whenever the user isn't onboarded (`canSchedule()` also requires `getOnboardingDone()`).
+  A student who stops opening the app gets ~6 reminders over 10 days, then silence (by design).
+- **Extra reminder**: rolling one-shots `ne-extra-0…9` at the user-chosen time (`buildExtraSchedule`), same
+  day rules as the main one (check-in, rest days, exams, back-off); skipped if it equals the main time.
+  Native `DateTimePicker` spinner (minuteInterval=5 iOS). Old repeating `ne-extra-reminder` is cancelled.
+- **Weekly summary**: one-shot `DATE`, next Sunday 8pm, counts computed for the week it lands in; zero
+  week → "New week, fresh start". Tap opens the weekly card.
+- **9pm streak nudge**: removed (loss aversion). Legacy ids `ne-mandatory-reminder`/`ne-streak-nudge` are
+  always cancelled.
+- Tap → `notification_opened` with `{ type }` only (`reminder|weekly|extra|unknown`).
+- Content `data` carries `{ type, topicId?, subjectId? }` — stays on device, never sent to analytics.
 - All use `SchedulableTriggerInputTypes` enum (no `as any` casts)
 
 ### Themes (THEME_REGISTRY order)

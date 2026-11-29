@@ -4,6 +4,18 @@ import type { PracticeAttempt } from '../../types/practice';
 
 const MAX_ATTEMPTS = 500;
 
+type AttemptListener = (attempt: PracticeAttempt) => void;
+const listeners = new Set<AttemptListener>();
+
+/**
+ * Subscribe to saved check-ins (App.tsx uses it to rebuild reminders after every
+ * check-in without touching SessionScreen). Returns an unsubscribe function.
+ */
+export function onAttemptSaved(listener: AttemptListener): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
 export async function loadAttempts(): Promise<PracticeAttempt[]> {
   return getJson<PracticeAttempt[]>(STORAGE_KEYS.attemptsV1, []);
 }
@@ -16,4 +28,7 @@ export async function appendAttempt(attempt: PracticeAttempt): Promise<void> {
     ? [...current.slice(1), attempt]   // drop oldest, add newest
     : [...current, attempt];
   await setJson(STORAGE_KEYS.attemptsV1, next);
+  for (const l of listeners) {
+    try { l(attempt); } catch { /* a listener must never break a check-in */ }
+  }
 }

@@ -511,7 +511,7 @@ export default function AnalyticsScreen() {
 
             {/* Footer */}
             <Text style={{ color: '#333', fontSize: 10, textAlign: 'center', marginTop: 4 }}>
-              nailexams.app
+              nailexams.com
             </Text>
           </View>
         </ViewShot>

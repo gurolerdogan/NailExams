@@ -1,67 +1,70 @@
 import * as Notifications from 'expo-notifications';
 import { SchedulableTriggerInputTypes } from 'expo-notifications';
 import { loadPlan } from '../storage/planStorage';
-import { loadTopics } from '../storage/nailexamsStorage';
+import { getOnboardingDone, loadProfile, loadSubjects, loadTopics } from '../storage/nailexamsStorage';
 import { loadAttempts } from '../storage/practiceStorage';
-import { loadNotifSettings } from '../storage/notificationStorage';
-import { computeStreak } from '../../utils/streak';
-import { PLAN_REMINDERS, GENERIC_REMINDERS, WEEKLY_SUMMARY } from '../../notifications/messages';
-import type { NotificationMessage } from '../../notifications/messages';
+import {
+  loadNotifSettings,
+  loadReminderState,
+  saveReminderState,
+} from '../storage/notificationStorage';
+import { getActiveUserId } from '../storage/userScope';
+import { EXTRA_REMINDERS } from '../../notifications/messages';
+import {
+  buildExtraSchedule,
+  buildReminderSchedule,
+  buildWeeklySummary,
+  learnUsualMinutes,
+  type ReminderData,
+} from './reminderSchedule';
 
 // ── Notification identifiers ───────────────────────────────────────────────────
-const MANDATORY_ID    = 'ne-mandatory-reminder';
-const EXTRA_ID        = 'ne-extra-reminder';
-const STREAK_NUDGE_ID = 'ne-streak-nudge';
+const MAIN_PREFIX     = 'ne-main-';                // ne-main-0 … ne-main-9 (rolling one-shots)
+const EXTRA_PREFIX    = 'ne-extra-';               // ne-extra-0 … ne-extra-9 (rolling one-shots)
 const WEEKLY_ID       = 'ne-weekly-summary';
+/**
+ * Old ids, always cancelled on rebuild: pre-1.8 frozen 6pm DAILY and 9pm nudge, and the
+ * 1.8 beta's repeating DAILY extra reminder ('ne-extra-reminder', also matched by EXTRA_PREFIX).
+ */
+const LEGACY_IDS      = ['ne-mandatory-reminder', 'ne-streak-nudge', 'ne-extra-reminder'];
 
-const MANDATORY_HOUR:   number = 18;
-const MANDATORY_MINUTE: number = 0;
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-function toISODate(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
+function isDaily(id: string): boolean {
+  return id.startsWith(MAIN_PREFIX) || id.startsWith(EXTRA_PREFIX) || LEGACY_IDS.includes(id);
 }
 
-function pickRandom<T>(arr: T[]): T {
-  return arr[Math.floor(Math.random() * arr.length)];
+function isOurs(id: string): boolean {
+  return isDaily(id) || id === WEEKLY_ID;
 }
 
-function applyTemplate(msg: NotificationMessage, count: number) {
-  const s = count === 1 ? '' : 's';
-  return {
-    title: msg.title,
-    body: msg.body.replace('{count}', String(count)).replace('{s}', s),
-  };
-}
-
-async function cancelById(id: string): Promise<void> {
+async function cancelWhere(pred: (id: string) => boolean): Promise<void> {
   try {
     const scheduled = await Notifications.getAllScheduledNotificationsAsync();
-    if (scheduled.some((n) => n.identifier === id)) {
-      await Notifications.cancelScheduledNotificationAsync(id);
-    }
-  } catch { /* swallow — non-critical */ }
+    await Promise.all(
+      scheduled
+        .filter((n) => pred(n.identifier))
+        .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
+    );
+  } catch { /* non-critical */ }
 }
 
-async function buildReminderContent(): Promise<{ title: string; body: string }> {
-  const [plan, topics] = await Promise.all([loadPlan(), loadTopics()]);
-  const todayISO = toISODate(new Date());
+async function canSchedule(): Promise<boolean> {
+  if (!getActiveUserId()) return false; // logged out / deleted account: no reminders
+  // Not onboarded (reset, or sign-up abandoned mid-onboarding): no subjects, no reminders.
+  // RootNavigator cancels any that exist.
+  if (!(await getOnboardingDone())) return false;
+  const { status } = await Notifications.getPermissionsAsync();
+  return status === 'granted';
+}
 
-  if (plan && plan.sessions.length > 0) {
-    const topicConf = new Map(topics.map((t) => [t.id, t.confidence ?? 0]));
-    const uncheckedToday = plan.sessions.filter(
-      (s) => s.date === todayISO && (topicConf.get(s.topicId) ?? 0) === 0,
-    );
-    if (uncheckedToday.length > 0) {
-      return applyTemplate(pickRandom(PLAN_REMINDERS), uncheckedToday.length);
-    }
-  }
-  const msg = pickRandom(GENERIC_REMINDERS);
-  return { title: msg.title, body: msg.body };
+function content(title: string, body: string, data: ReminderData) {
+  return { title, body, data, sound: true };
+}
+
+// Serialise rebuilds: app open, background, check-in and Settings can all fire together.
+let chain: Promise<void> = Promise.resolve();
+function serial(task: () => Promise<void>): Promise<void> {
+  chain = chain.then(task, task);
+  return chain;
 }
 
 // ── Public API ────────────────────────────────────────────────────────────────
@@ -71,106 +74,130 @@ export async function requestNotificationPermissions(): Promise<boolean> {
   return status === 'granted';
 }
 
-/**
- * Schedules all daily reminders. Safe to call on every app open.
- *
- * Mandatory 6pm and user extra use DAILY repeating triggers — they fire every
- * day at the set time without requiring the app to reopen and reschedule.
- *
- * Weekly summary remains one-shot (content depends on live data). The 9pm streak nudge was removed.
- */
-export async function scheduleStudyReminder(): Promise<void> {
+/** Cancels every NailExams reminder (logout). */
+export function cancelAllReminders(): Promise<void> {
+  return serial(() => cancelWhere(isOurs));
+}
+
+/** Current iOS notification permission, for the Settings row. */
+export async function getNotificationPermission(): Promise<'granted' | 'denied' | 'undetermined'> {
   try {
     const { status } = await Notifications.getPermissionsAsync();
-    if (status !== 'granted') return;
-
-    const settings = await loadNotifSettings();
-    const content = await buildReminderContent();
-
-    // ── Mandatory 6pm — daily repeating ──────────────────────────────────────
-    await cancelById(MANDATORY_ID);
-    await Notifications.scheduleNotificationAsync({
-      identifier: MANDATORY_ID,
-      content: { title: content.title, body: content.body, sound: true },
-      trigger: {
-        type: SchedulableTriggerInputTypes.DAILY,
-        hour: MANDATORY_HOUR,
-        minute: MANDATORY_MINUTE,
-      },
-    });
-
-    // ── Extra reminder — daily repeating at user-chosen time ──────────────────
-    await cancelById(EXTRA_ID);
-    if (settings.extraEnabled) {
-      const isDuplicate =
-        settings.extraHour === MANDATORY_HOUR && settings.extraMinute === MANDATORY_MINUTE;
-      if (!isDuplicate) {
-        await Notifications.scheduleNotificationAsync({
-          identifier: EXTRA_ID,
-          content: { title: content.title, body: content.body, sound: true },
-          trigger: {
-            type: SchedulableTriggerInputTypes.DAILY,
-            hour: settings.extraHour,
-            minute: settings.extraMinute,
-          },
-        });
-      }
-    }
-
-    // ── 9pm streak nudge: REMOVED (founder decision 2026-11-29) ─────────────
-    // Loss-aversion copy ("Don't break your streak!") is not OK for minors under the
-    // UK Children's Code. Still cancel it so nudges scheduled by older builds stop firing.
-    await cancelById(STREAK_NUDGE_ID);
-
-    if (__DEV__) {
-      // eslint-disable-next-line no-console
-      console.log(
-        `[NailExams] Scheduled: mandatory=daily@18:00 | extra=${settings.extraEnabled ? `daily@${settings.extraHour}:${String(settings.extraMinute).padStart(2,'0')}` : 'off'}`,
-      );
-    }
-  } catch (e) {
-    if (__DEV__) console.warn('[NailExams] scheduleStudyReminder failed', e); // eslint-disable-line no-console
+    return status === 'granted' || status === 'denied' ? status : 'undetermined';
+  } catch {
+    return 'undetermined';
   }
 }
 
-export async function scheduleWeeklySummary(): Promise<void> {
-  try {
-    const { status } = await Notifications.getPermissionsAsync();
-    if (status !== 'granted') return;
+/**
+ * Rebuilds the main "kind rhythm" reminders and the optional extra reminder (both rolling
+ * one-shot DATE triggers for the next 10 days, same day rules). Safe to call often: on app open,
+ * on background, after every check-in and after a Settings change.
+ * Schedule rules live in reminderSchedule.ts (pure, unit-tested).
+ */
+export function scheduleStudyReminder(): Promise<void> {
+  return serial(async () => {
+    try {
+      // Not signed in yet (cold start before auth resolves) or no permission: leave the
+      // existing schedule alone. Sign-out clears it via cancelAllReminders().
+      if (!(await canSchedule())) return;
+      const now = new Date();
+      const [settings, attempts, plan, topics, subjects, profile, state] = await Promise.all([
+        loadNotifSettings(), loadAttempts(), loadPlan(), loadTopics(), loadSubjects(),
+        loadProfile(), loadReminderState(),
+      ]);
 
-    const now = new Date();
-    const next = new Date(now);
-    const dow = now.getDay();
-    const daysUntilSunday = dow === 0 ? 7 : 7 - dow;
-    next.setDate(now.getDate() + daysUntilSunday);
-    next.setHours(20, 0, 0, 0);
+      // Reminders whose time has passed since the last rebuild were delivered.
+      const delivered = state.pending.filter((t) => t <= now.getTime());
+      const sent = [...new Set([...state.sent, ...delivered])];
 
-    const attempts = await loadAttempts();
-    const weekStart = new Date(now);
-    weekStart.setDate(now.getDate() - ((now.getDay() + 6) % 7));
-    weekStart.setHours(0, 0, 0, 0);
-    const weekCheckins = attempts.filter((a) => a.ts >= weekStart.getTime()).length;
+      const input = {
+        now,
+        attempts,
+        plan,
+        topicNames: new Map(topics.map((t) => [t.id, t.name])),
+        subjectNames: new Map(subjects.map((s) => [s.id, s.name])),
+        examDates: profile?.examDates,
+        sentTimes: sent,
+      };
+      const slots = settings.mainEnabled ? buildReminderSchedule(input) : [];
+      const extras = settings.extraEnabled
+        ? buildExtraSchedule(
+            input,
+            settings.extraHour * 60 + settings.extraMinute,
+            EXTRA_REMINDERS[0],
+            settings.mainEnabled,
+          )
+        : [];
 
-    const plan = await loadPlan();
-    const streak = plan ? computeStreak(plan.sessions) : 0;
+      await cancelWhere(isDaily);
 
-    const s = weekCheckins === 1 ? '' : 's';
-    const msg = pickRandom(WEEKLY_SUMMARY);
-    const body = msg.body
-      .replace('{checkins}', String(weekCheckins))
-      .replace('{s}', s)
-      .replace('{streak}', String(streak));
+      for (let i = 0; i < slots.length; i++) {
+        const s = slots[i];
+        await Notifications.scheduleNotificationAsync({
+          identifier: `${MAIN_PREFIX}${i}`,
+          content: content(s.title, s.body, s.data),
+          trigger: { type: SchedulableTriggerInputTypes.DATE, date: s.date },
+        });
+      }
+      await saveReminderState({ sent, pending: slots.map((s) => s.date.getTime()) });
 
-    await cancelById(WEEKLY_ID);
-    await Notifications.scheduleNotificationAsync({
-      identifier: WEEKLY_ID,
-      content: { title: msg.title, body, sound: true },
-      trigger: {
-        type: SchedulableTriggerInputTypes.DATE,
-        date: next,
-      },
-    });
-  } catch (e) {
-    if (__DEV__) console.warn('[NailExams] scheduleWeeklySummary failed', e); // eslint-disable-line no-console
-  }
+      for (let i = 0; i < extras.length; i++) {
+        const s = extras[i];
+        await Notifications.scheduleNotificationAsync({
+          identifier: `${EXTRA_PREFIX}${i}`,
+          content: content(s.title, s.body, s.data),
+          trigger: { type: SchedulableTriggerInputTypes.DATE, date: s.date },
+        });
+      }
+
+      const usual = learnUsualMinutes(attempts, now);
+
+      if (__DEV__) {
+        // eslint-disable-next-line no-console
+        console.log(
+          `[NailExams] Scheduled ${slots.length} main reminder(s)` +
+            ` | usual=${Math.floor(usual / 60)}:${String(usual % 60).padStart(2, '0')}` +
+            ` | extra=${settings.extraEnabled ? `${settings.extraHour}:${String(settings.extraMinute).padStart(2, '0')} x${extras.length}` : 'off'}`,
+          slots.map((s) => `${s.date.toLocaleString()} ${s.title}${s.backoff ? ' [backoff]' : ''}`),
+        );
+      }
+    } catch (e) {
+      if (__DEV__) console.warn('[NailExams] scheduleStudyReminder failed', e); // eslint-disable-line no-console
+    }
+  });
+}
+
+/**
+ * Weekly summary: one-shot, next Sunday 8pm, computed fresh from local attempts every
+ * time it is rebuilt. A zero week gets a "fresh start" message; nothing on or after the
+ * last exam day. The Settings reminder toggle (`mainEnabled`) controls it too.
+ */
+export function scheduleWeeklySummary(): Promise<void> {
+  return serial(async () => {
+    try {
+      if (!(await canSchedule())) return;
+      const [attempts, profile, settings] = await Promise.all([
+        loadAttempts(), loadProfile(), loadNotifSettings(),
+      ]);
+      const summary = settings.mainEnabled
+        ? buildWeeklySummary(attempts, new Date(), profile?.examDates)
+        : null;
+
+      await cancelWhere((id) => id === WEEKLY_ID);
+      if (!summary) return;
+      await Notifications.scheduleNotificationAsync({
+        identifier: WEEKLY_ID,
+        content: content(summary.title, summary.body, summary.data),
+        trigger: { type: SchedulableTriggerInputTypes.DATE, date: summary.date },
+      });
+    } catch (e) {
+      if (__DEV__) console.warn('[NailExams] scheduleWeeklySummary failed', e); // eslint-disable-line no-console
+    }
+  });
+}
+
+/** Rebuild everything. */
+export function rescheduleAll(): Promise<void> {
+  return Promise.all([scheduleStudyReminder(), scheduleWeeklySummary()]).then(() => undefined);
 }

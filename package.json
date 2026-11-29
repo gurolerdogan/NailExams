@@ -68,6 +68,7 @@
     ],
     "modulePathIgnorePatterns": [
       "<rootDir>/org/"
-    ]
+    ],
+    "globalSetup": "<rootDir>/jest.globalSetup.js"
   }
 }

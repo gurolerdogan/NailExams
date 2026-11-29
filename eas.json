@@ -39,6 +39,15 @@
       "extends": "preview",
       "ios": {
         "simulator": true
+      },
+      "env": {
+        "APP_ENV": "staging",
+        "FIREBASE_API_KEY": "PASTE_FROM_FIREBASE_nailexams-staging_apiKey",
+        "FIREBASE_AUTH_DOMAIN": "PASTE_FROM_FIREBASE_nailexams-staging_authDomain",
+        "FIREBASE_PROJECT_ID": "PASTE_FROM_FIREBASE_nailexams-staging_projectId",
+        "FIREBASE_STORAGE_BUCKET": "PASTE_FROM_FIREBASE_nailexams-staging_storageBucket",
+        "FIREBASE_MESSAGING_SENDER_ID": "PASTE_FROM_FIREBASE_nailexams-staging_messagingSenderId",
+        "FIREBASE_APP_ID": "PASTE_FROM_FIREBASE_nailexams-staging_appId"
       }
     }
   },
