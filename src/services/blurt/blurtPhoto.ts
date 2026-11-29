@@ -54,10 +54,14 @@ export async function pickBlurtPhoto(source: PickSource): Promise<PickResult> {
     : await ImagePicker.launchImageLibraryAsync(opts);
   if (res.canceled || !res.assets?.[0]) return { status: 'cancelled' };
   const a = res.assets[0];
-  const tempUri = await processPhoto(a.uri, a.width, a.height);
-  // The picker's own copy (original metadata intact) sits in our cache: remove it now.
-  await discardTempPhoto(a.uri);
-  return { status: 'ok', tempUri };
+  try {
+    const tempUri = await processPhoto(a.uri, a.width, a.height);
+    return { status: 'ok', tempUri };
+  } finally {
+    // The picker's own copy (original metadata intact) sits in our cache: always remove it,
+    // even when re-encoding fails.
+    await discardTempPhoto(a.uri);
+  }
 }
 
 /** Deletes a temp photo, but only inside this app's cache directory. Never throws. */

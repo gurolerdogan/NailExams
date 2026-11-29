@@ -79,11 +79,15 @@ describe('pickBlurtPhoto raw copy cleanup (QA 2.0)', () => {
     expect(picker.launchCameraAsync).not.toHaveBeenCalled();
   });
 
-  // BUG (Low): if re-encoding throws, the raw picker copy (with EXIF/GPS) is left in the cache
-  // until iOS purges it. Fix: wrap processPhoto in try/finally { discardTempPhoto(a.uri) }.
-  it.failing('deletes the raw copy even when re-encoding fails', async () => {
+  // QA 2.0 bug 3: the raw picker copy (with EXIF/GPS) must never be left in the cache.
+  it('deletes the raw copy even when re-encoding fails', async () => {
     mockSaveAsync.mockImplementationOnce(async () => { throw new Error('encode failed'); });
     await expect(pickBlurtPhoto('library')).rejects.toThrow('encode failed');
     expect(mockDelete).toHaveBeenCalledWith('file:///cache/ImagePicker/raw.jpg', { idempotent: true });
+  });
+
+  it('deletes the raw camera copy exactly once when processing succeeds', async () => {
+    await pickBlurtPhoto('camera');
+    expect((mockDelete.mock.calls as unknown[][]).filter((c) => c[0] === 'file:///cache/ImagePicker/raw.jpg')).toHaveLength(1);
   });
 });
