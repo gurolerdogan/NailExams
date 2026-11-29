@@ -30,6 +30,7 @@ import type { Topic } from '../types/models';
 import type { AppTabParamList } from '../navigation/TabNavigator';
 import { TILE_PALETTE } from '../constants/palette';
 import type { Theme } from '../themes';
+import { estimatePlanSessions } from '../utils/planEstimate';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -328,7 +329,10 @@ export default function PlanSettingsScreen() {
     topics.filter((t) => t.subjectId === subjectId).length;
 
   const totalTopics = config.subjectIds.reduce((acc, id) => acc + topicCountFor(id), 0);
-  const estimatedSessions = Math.min(config.durationDays * config.topicsPerDay, totalTopics);
+  const plannedSlots = estimatePlanSessions(
+    today, config.durationDays, config.studyDays, config.topicsPerDay, Infinity,
+  );
+  const estimatedSessions = Math.min(plannedSlots, totalTopics);
   const canGenerate = config.subjectIds.length > 0 && totalTopics > 0 && config.studyDays.length > 0;
 
   const toggleSubject = (id: string) =>
@@ -631,7 +635,7 @@ export default function PlanSettingsScreen() {
       {canGenerate ? (
         <Text style={styles.estimate}>
           ~{estimatedSessions} sessions across {config.durationDays} days
-          {estimatedSessions < config.durationDays * config.topicsPerDay
+          {estimatedSessions < plannedSlots
             ? ' (topics run out before the end)' : ''}
         </Text>
       ) : (
