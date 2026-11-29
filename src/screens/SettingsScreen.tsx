@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AppState, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useFocusEffect } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -8,7 +8,7 @@ import { useTheme } from '../context/ThemeContext';
 import { wipeAll, loadTopics } from '../services/storage/nailexamsStorage';
 import { loadAttempts } from '../services/storage/practiceStorage';
 import { loadPlan, loadPlanConfig } from '../services/storage/planStorage';
-import { deleteAccount } from '../services/auth/authService';
+import { deleteAccount, deleteAccountErrorMessage } from '../services/auth/authService';
 import { logEvent } from '../services/logging/logEvent';
 import {
   DEFAULT_NOTIF_SETTINGS,
@@ -54,6 +54,7 @@ function MenuRow({
   muted,
   onPress,
   showChevron = true,
+  busy = false,
   styles,
 }: {
   icon: string;
@@ -63,12 +64,16 @@ function MenuRow({
   muted?: boolean;
   onPress: () => void;
   showChevron?: boolean;
+  /** Shows a spinner and ignores taps while a long action runs. */
+  busy?: boolean;
   styles: ReturnType<typeof createStyles>;
 }) {
   return (
     <Pressable
-      style={({ pressed }) => [styles.menuRow, pressed && styles.menuRowPressed]}
+      style={({ pressed }) => [styles.menuRow, pressed && !busy && styles.menuRowPressed]}
       onPress={onPress}
+      disabled={busy}
+      accessibilityState={{ disabled: busy, busy }}
     >
       <View style={[styles.menuIcon, { backgroundColor: iconBg }]}>
         <Text style={styles.menuIconText}>{icon}</Text>
@@ -82,7 +87,8 @@ function MenuRow({
       >
         {label}
       </Text>
-      {showChevron && !destructive && <Chevron color={styles.chevronColor} />}
+      {busy && <ActivityIndicator size="small" />}
+      {showChevron && !destructive && !busy && <Chevron color={styles.chevronColor} />}
     </Pressable>
   );
 }
@@ -204,6 +210,8 @@ export default function SettingsScreen({ navigation }: Props) {
   const [timePickerVisible, setTimePickerVisible] = useState(false);
   const [draftHour, setDraftHour]     = useState(20);
   const [draftMinute, setDraftMinute] = useState(0);
+  const [deleting, setDeleting] = useState(false);
+  const deletingRef = useRef(false); // blocks a second "Yes, delete" before the re-render lands
 
   const loadStats = useCallback(async () => {
     const [topics, attempts, plan, badgeIds, ns] = await Promise.all([
@@ -330,6 +338,7 @@ export default function SettingsScreen({ navigation }: Props) {
   };
 
   const onDeleteAccount = () => {
+    if (deletingRef.current) return;
     Alert.alert(
       'Delete account?',
       'This will permanently delete your NailExams account and all your revision data. This cannot be undone.',
@@ -349,15 +358,18 @@ export default function SettingsScreen({ navigation }: Props) {
                   text: 'Yes, delete',
                   style: 'destructive',
                   onPress: async () => {
+                    if (deletingRef.current) return;
+                    deletingRef.current = true;
+                    setDeleting(true);
+                    // Fire and forget: the local log must never hold up the network call.
+                    void logEvent('account_deleted', {}).catch(() => {});
                     try {
-                      await logEvent('account_deleted', {});
                       await deleteAccount();
                       // onAuthStateChanged fires with null → app transitions to auth screen
-                    } catch (e: any) {
-                      const msg = e?.code === 'auth/requires-recent-login'
-                        ? 'For security, please sign out and sign back in, then try again.'
-                        : 'Could not delete account. Please try again.';
-                      Alert.alert('Deletion failed', msg);
+                    } catch (e: unknown) {
+                      deletingRef.current = false;
+                      setDeleting(false);
+                      Alert.alert('Deletion failed', deleteAccountErrorMessage(e));
                     }
                   },
                 },
@@ -620,9 +632,10 @@ export default function SettingsScreen({ navigation }: Props) {
         <MenuRow
           icon="🗑️"
           iconBg="#FCEBEB"
-          label="Delete account"
+          label={deleting ? 'Deleting account…' : 'Delete account'}
           destructive
           showChevron={false}
+          busy={deleting}
           onPress={onDeleteAccount}
           styles={styles}
         />
