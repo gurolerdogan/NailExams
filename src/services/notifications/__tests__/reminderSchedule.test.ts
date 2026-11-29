@@ -220,12 +220,12 @@ describe('buildReminderSchedule', () => {
   });
 
   describe('exam dates', () => {
-    it('stops after the last exam date', () => {
+    it('last reminder is the evening before the last exam (none on exam day)', () => {
       const slots = buildReminderSchedule(input({
         examDates: [{ subjectId: 's1', date: iso(12, 3) }, { subjectId: 's2', date: iso(12, 4) }],
       }));
-      expect(slots.map((s) => dayOf(s.date))).toEqual(['12/1', '12/2', '12/4']);
-      expect(slots.every((s) => s.date <= at(12, 4, 23, 59))).toBe(true);
+      expect(slots.map((s) => dayOf(s.date))).toEqual(['12/1', '12/2']);
+      expect(slots.every((s) => s.date < at(12, 4, 0, 0))).toBe(true);
     });
 
     it('schedules nothing once every exam is over', () => {

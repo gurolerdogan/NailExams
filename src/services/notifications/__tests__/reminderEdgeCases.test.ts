@@ -116,9 +116,21 @@ describe('cadence (DECISIONS 2026-11-29: ~6 reminders over 10 days, then silence
 });
 
 describe('exam dates', () => {
-  it('final exam is today: today is the last day with a reminder', () => {
-    const slots = buildReminderSchedule(input({ examDates: [{ subjectId: 's1', date: '2026-12-01' }] }));
+  it('final exam is today: no reminder today or after (founder, batch 4)', () => {
+    const exams = [{ subjectId: 's1', date: '2026-12-01' }];
+    expect(buildReminderSchedule(input({ examDates: exams }))).toEqual([]);
+    expect(buildWeeklySummary([], d(2026, 12, 1, 10), exams)).toBeNull();
+  });
+
+  it('final exam is tomorrow: tonight is the last reminder', () => {
+    const slots = buildReminderSchedule(input({ examDates: [{ subjectId: 's1', date: '2026-12-02' }] }));
     expect(slots.map((s) => isoOf(s.date))).toEqual(['2026-12-01']);
+  });
+
+  it('weekly summary is not sent on the day of the last exam (a Sunday)', () => {
+    // Next Sunday after Tue 1 Dec is 6 Dec.
+    expect(buildWeeklySummary([], d(2026, 12, 1, 10), [{ subjectId: 's1', date: '2026-12-06' }])).toBeNull();
+    expect(buildWeeklySummary([], d(2026, 12, 1, 10), [{ subjectId: 's1', date: '2026-12-07' }])).not.toBeNull();
   });
 
   it('exam yesterday, nothing else: no reminders and no weekly summary', () => {

@@ -10,7 +10,9 @@
  * - Each names that day's planned topic; otherwise gentle generic copy.
  * - Fires at the student's usual check-in time (default 18:00, clamped to 07:00–21:30).
  * - After 2 delivered reminders in a row with no check-in: every other day, said kindly once.
- * - Nothing after the last exam date. Nothing on plan rest days. Nothing today once they've checked in.
+ * - The last reminder is the evening BEFORE the last exam: nothing on or after exam day
+ *   (founder, DECISIONS batch 4). Nothing on plan rest days. Nothing today once they've checked in.
+ * - The optional extra reminder (student-chosen time) follows exactly the same day rules.
  */
 import type { PracticeAttempt } from '../../types/practice';
 import type { WeeklyPlan } from '../../types/plan';
@@ -63,6 +65,11 @@ export type ReminderInput = {
   examDates?: ExamDate[];
   /** Fire times (ms) of main reminders already delivered, from NE_REMINDER_STATE_V1. */
   sentTimes: number[];
+  /**
+   * Fire at this local time (minutes after midnight) instead of the learned usual time.
+   * Used for the extra reminder; every day rule (check-in, rest day, exams, back-off) still applies.
+   */
+  atMinutes?: number;
 };
 
 // ── Small date helpers (local time) ─────────────────────────────────────────
@@ -143,10 +150,19 @@ export function lastExamISO(examDates?: ExamDate[]): string | null {
   return sorted[sorted.length - 1] ?? null;
 }
 
-/** True once every exam date is in the past: all reminders stop. */
+/** True once every exam date is in the past. */
 export function examsAreOver(examDates: ExamDate[] | undefined, now: Date): boolean {
   const last = lastExamISO(examDates);
   return last !== null && toISODate(now) > last;
+}
+
+/**
+ * True from the day of the last exam onwards: no reminders and no weekly summary.
+ * The final reminder is the evening before the last exam.
+ */
+export function remindersAreOver(examDates: ExamDate[] | undefined, now: Date): boolean {
+  const last = lastExamISO(examDates);
+  return last !== null && toISODate(now) >= last;
 }
 
 // ── Back-off ────────────────────────────────────────────────────────────────
@@ -201,9 +217,10 @@ function isPlanRestDay(iso: string, plan: WeeklyPlan | null): boolean {
  */
 export function buildReminderSchedule(input: ReminderInput): ReminderSlot[] {
   const { now, attempts, plan, examDates } = input;
-  if (examsAreOver(examDates, now)) return [];
+  if (remindersAreOver(examDates, now)) return [];
 
   const usual = learnUsualMinutes(attempts, now);
+  const fireMinutes = input.atMinutes ?? usual;
   const lastExam = lastExamISO(examDates);
   const today = startOfDay(now);
   const todayISO = toISODate(today);
@@ -221,10 +238,10 @@ export function buildReminderSchedule(input: ReminderInput): ReminderSlot[] {
   for (let d = 0; d < WINDOW_DAYS; d++) {
     const day = addDays(today, d);
     const iso = toISODate(day);
-    if (lastExam && iso > lastExam) break;
+    if (lastExam && iso >= lastExam) break; // last reminder = the evening before the last exam
 
     const fireAt = new Date(day);
-    fireAt.setHours(Math.floor(usual / 60), usual % 60, 0, 0);
+    fireAt.setHours(Math.floor(fireMinutes / 60), fireMinutes % 60, 0, 0);
     if (fireAt.getTime() <= now.getTime()) continue;
     if (d === 0 && checkedInAnyToday) continue;
     if (isPlanRestDay(iso, plan)) continue;
@@ -238,7 +255,7 @@ export function buildReminderSchedule(input: ReminderInput): ReminderSlot[] {
 
     const planned = plannedContent(iso, input, checkedInToday, d === 0);
     if (planned) {
-      const vars = { ...planned.vars, when: usual >= 17 * 60 ? 'Tonight' : 'Today' };
+      const vars = { ...planned.vars, when: fireMinutes >= 17 * 60 ? 'Tonight' : 'Today' };
       const msg = pick(PLANNED_REMINDERS, seed);
       title = fill(msg.title, vars);
       body = backoff ? BACKOFF_REMINDER.body : fill(msg.body, vars);
@@ -254,6 +271,28 @@ export function buildReminderSchedule(input: ReminderInput): ReminderSlot[] {
     lastSlotDay = d;
   }
   return slots;
+}
+
+/**
+ * Extra reminder (student-chosen time) as rolling one-shots with the same day rules as the
+ * main one: not after today's check-in, not on rest days, nothing on or after the last exam,
+ * same back-off, silence when the window runs out. Skips days where it would land at the
+ * same minute as the main reminder.
+ */
+export function buildExtraSchedule(
+  input: Omit<ReminderInput, 'atMinutes'>,
+  extraMinutes: number,
+  extraMessage: { title: string; body: string },
+  mainEnabled: boolean,
+): ScheduledMessage[] {
+  const usual = learnUsualMinutes(input.attempts, input.now);
+  if (mainEnabled && extraMinutes === usual) return [];
+  return buildReminderSchedule({ ...input, atMinutes: extraMinutes }).map((s) => ({
+    date: s.date,
+    title: extraMessage.title,
+    body: extraMessage.body,
+    data: { type: 'extra' },
+  }));
 }
 
 // ── Weekly summary ──────────────────────────────────────────────────────────
@@ -272,7 +311,7 @@ export function nextWeeklySummaryDate(now: Date): Date {
  * notification lands in. Rebuilt on every app open and check-in, and check-ins only
  * happen in-app, so the numbers are current when it fires.
  * Zero week → a kind "fresh start" message; never "0 check-ins… keep the momentum going".
- * Returns null after the last exam.
+ * Returns null on or after the day of the last exam.
  */
 export function buildWeeklySummary(
   attempts: PracticeAttempt[],
@@ -281,7 +320,7 @@ export function buildWeeklySummary(
 ): ScheduledMessage | null {
   const date = nextWeeklySummaryDate(now);
   const last = lastExamISO(examDates);
-  if (last && toISODate(date) > last) return null;
+  if (last && toISODate(date) >= last) return null;
 
   const start = weekStartOf(date).getTime();
   const stats = computeWeeklyStats(attempts, { start, end: date.getTime() });

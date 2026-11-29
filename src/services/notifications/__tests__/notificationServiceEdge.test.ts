@@ -30,7 +30,9 @@ let mockAttempts: unknown[] = [];
 let mockProfile: unknown = null;
 jest.mock('../../storage/planStorage', () => ({ loadPlan: jest.fn(async () => null) }));
 jest.mock('../../storage/practiceStorage', () => ({ loadAttempts: jest.fn(async () => mockAttempts) }));
+let mockOnboarded = true;
 jest.mock('../../storage/nailexamsStorage', () => ({
+  getOnboardingDone: jest.fn(async () => mockOnboarded),
   loadTopics: jest.fn(async () => []),
   loadSubjects: jest.fn(async () => []),
   loadProfile: jest.fn(async () => mockProfile),
@@ -53,6 +55,7 @@ beforeEach(() => {
   mockAttempts = [];
   mockProfile = null;
   mockUid = 'u1';
+  mockOnboarded = true;
 });
 
 afterEach(() => {
@@ -76,9 +79,9 @@ describe('iOS 64 pending-notification cap', () => {
     mockSettings = { ...mockSettings, extraEnabled: true, extraHour: 7, extraMinute: 0 };
     await rescheduleAll();
     const ids = reqs().map((r) => r.identifier);
-    expect(ids.length).toBeLessThanOrEqual(12);
+    expect(ids.length).toBeLessThanOrEqual(21); // 10 main + 10 extra + 1 weekly
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toContain('ne-extra-reminder');
+    expect(ids).toContain('ne-extra-0');
     expect(ids).toContain('ne-weekly-summary');
   });
 

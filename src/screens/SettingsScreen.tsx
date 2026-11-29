@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, AppState, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useFocusEffect } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -16,8 +16,14 @@ import {
   saveNotifSettings,
   type NotifSettings,
 } from '../services/storage/notificationStorage';
-import { scheduleStudyReminder } from '../services/notifications/notificationService';
-import { learnUsualMinutes } from '../services/notifications/reminderSchedule';
+import {
+  getNotificationPermission,
+  requestNotificationPermissions,
+  rescheduleAll,
+  scheduleStudyReminder,
+} from '../services/notifications/notificationService';
+import { learnUsualMinutes, remindersAreOver } from '../services/notifications/reminderSchedule';
+import { reminderRowState, type NotifPermission } from '../utils/reminderRow';
 import { usePlus } from '../context/PlusContext';
 import { computeCheckinStreak } from '../utils/streak';
 import { loadEarnedBadgeIds } from '../services/badges/badgeService';
@@ -191,6 +197,9 @@ export default function SettingsScreen({ navigation }: Props) {
   const [earnedCount, setEarnedCount]         = useState(0);
   const [notifSettings, setNotifSettings] = useState<NotifSettings>(DEFAULT_NOTIF_SETTINGS);
   const [usualMinutes, setUsualMinutes] = useState(18 * 60);
+  const [permission, setPermission] = useState<NotifPermission>('undetermined');
+  const permissionRef = useRef<NotifPermission>('undetermined');
+  permissionRef.current = permission;
   const [timePickerVisible, setTimePickerVisible] = useState(false);
   const [draftHour, setDraftHour]     = useState(20);
   const [draftMinute, setDraftMinute] = useState(0);
@@ -205,10 +214,24 @@ export default function SettingsScreen({ navigation }: Props) {
     setEarnedCount(badgeIds.filter((id) => BADGE_BY_ID.get(id)?.tier !== 'Hidden').length);
     setNotifSettings(ns);
     setUsualMinutes(learnUsualMinutes(attempts, new Date()));
+    setPermission(await getNotificationPermission());
   }, []);
 
   useEffect(() => { void loadStats(); }, [loadStats]);
   useFocusEffect(useCallback(() => { void loadStats(); }, [loadStats]));
+
+  // Coming back from iOS Settings: re-read the permission so the row tells the truth,
+  // and rebuild reminders if notifications were just allowed.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next !== 'active') return;
+      void getNotificationPermission().then((p) => {
+        if (permissionRef.current !== 'granted' && p === 'granted') void rescheduleAll();
+        setPermission(p);
+      });
+    });
+    return () => sub.remove();
+  }, []);
 
   const formatTime = (h: number, m: number) => {
     const period = h >= 12 ? 'pm' : 'am';
@@ -216,11 +239,28 @@ export default function SettingsScreen({ navigation }: Props) {
     return `${displayH}:${String(m).padStart(2, '0')} ${period}`;
   };
 
+  const reminderRow = reminderRowState({
+    mainEnabled: notifSettings.mainEnabled,
+    permission,
+    remindersOver: remindersAreOver(profile?.examDates, new Date()),
+    timeLabel: formatTime(Math.floor(usualMinutes / 60), usualMinutes % 60),
+  });
+
+  // The main toggle also controls the Sunday weekly summary (founder, DECISIONS batch 4).
   const toggleMain = async () => {
-    const updated: NotifSettings = { ...notifSettings, mainEnabled: !notifSettings.mainEnabled };
+    if (reminderRow.action === 'openSettings') {
+      void Linking.openSettings();
+      return;
+    }
+    const turningOn = !notifSettings.mainEnabled;
+    if (turningOn && permission === 'undetermined') {
+      const granted = await requestNotificationPermissions();
+      setPermission(granted ? 'granted' : await getNotificationPermission());
+    }
+    const updated: NotifSettings = { ...notifSettings, mainEnabled: turningOn };
     await saveNotifSettings(updated);
     setNotifSettings(updated);
-    void scheduleStudyReminder();
+    void rescheduleAll();
   };
 
   const toggleExtra = async () => {
@@ -425,26 +465,21 @@ export default function SettingsScreen({ navigation }: Props) {
         <Pressable
           style={({ pressed }) => [styles.menuRow, pressed && styles.menuRowPressed]}
           onPress={toggleMain}
-          accessibilityRole="switch"
-          accessibilityState={{ checked: notifSettings.mainEnabled }}
+          accessibilityRole={reminderRow.action === 'openSettings' ? 'button' : 'switch'}
+          accessibilityState={{ checked: reminderRow.on }}
+          accessibilityHint={reminderRow.hint}
         >
           <View style={[styles.menuIcon, { backgroundColor: '#FEF9C3' }]}>
             <Text style={styles.menuIconText}>🔔</Text>
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.menuLabel, { flex: 0 }]}>
-              {notifSettings.mainEnabled
-                ? `Daily reminder · ${formatTime(Math.floor(usualMinutes / 60), usualMinutes % 60)}`
-                : 'Daily reminder · Off'}
-            </Text>
+            <Text style={[styles.menuLabel, { flex: 0 }]}>{reminderRow.label}</Text>
             <Text style={{ fontSize: 11, color: theme.colors.textMuted, marginTop: 2 }}>
-              {notifSettings.mainEnabled
-                ? 'Names your planned topic. Moves to when you usually check in.'
-                : 'Tap to turn back on.'}
+              {reminderRow.hint}
             </Text>
           </View>
-          <Text style={{ fontSize: 12, fontWeight: '600', color: notifSettings.mainEnabled ? '#1D9E75' : theme.colors.textMuted }}>
-            {notifSettings.mainEnabled ? 'On' : 'Off'}
+          <Text style={{ fontSize: 12, fontWeight: '600', color: reminderRow.on ? '#1D9E75' : theme.colors.textMuted }}>
+            {reminderRow.status}
           </Text>
         </Pressable>
         <View style={styles.menuDivider} />

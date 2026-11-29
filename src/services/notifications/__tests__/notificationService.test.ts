@@ -29,7 +29,9 @@ jest.mock('../../storage/notificationStorage', () => ({
 }));
 jest.mock('../../storage/planStorage', () => ({ loadPlan: jest.fn(async () => null) }));
 jest.mock('../../storage/practiceStorage', () => ({ loadAttempts: jest.fn(async () => []) }));
+let mockOnboarded = true;
 jest.mock('../../storage/nailexamsStorage', () => ({
+  getOnboardingDone: jest.fn(async () => mockOnboarded),
   loadTopics: jest.fn(async () => []),
   loadSubjects: jest.fn(async () => []),
   loadProfile: jest.fn(async () => null),
@@ -50,6 +52,7 @@ beforeEach(() => {
   mockExisting = [];
   mockSettings = { mainEnabled: true, extraEnabled: false, extraHour: 20, extraMinute: 0 };
   mockUid = 'u1';
+  mockOnboarded = true;
 });
 
 afterEach(() => {
@@ -78,8 +81,11 @@ describe('scheduleStudyReminder', () => {
   it('schedules no main reminder when the student turned it off, but keeps the extra one', async () => {
     mockSettings = { mainEnabled: false, extraEnabled: true, extraHour: 7, extraMinute: 30 };
     await scheduleStudyReminder();
-    expect(reqs().map((r) => r.identifier)).toEqual(['ne-extra-reminder']);
-    expect(reqs()[0].trigger.type).toBe('daily');
+    const ids = reqs().map((r) => r.identifier);
+    expect(ids.length).toBeGreaterThan(0);
+    expect(ids.every((id) => id.startsWith('ne-extra-'))).toBe(true);
+    // Rolling one-shots, never a repeating DAILY trigger (QA 1.8 bug 3).
+    expect(reqs().every((r) => r.trigger.type === 'date')).toBe(true);
   });
 
   it('schedules nothing when no student is signed in', async () => {

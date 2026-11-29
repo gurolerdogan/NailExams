@@ -39,12 +39,13 @@ export default function RootNavigator() {
   }, []);
 
   // Reminders belong to a signed-in, onboarded student: build them once that's true,
-  // clear them on sign-out.
+  // clear them on sign-out and whenever a signed-in user isn't onboarded (Reset onboarding,
+  // or a sign-up left mid-onboarding). canSchedule() also refuses until onboarding is done.
   useEffect(() => {
     if (initializing) return;
     if (tabsMounted) void rescheduleAll();
-    else if (!user) void cancelAllReminders();
-  }, [initializing, tabsMounted, user]);
+    else void cancelAllReminders();
+  }, [initializing, tabsMounted]);
 
   // ── Notification taps (cold start + while running) ─────────────────────────
   const onResponse = useCallback((r: Notifications.NotificationResponse) => {
