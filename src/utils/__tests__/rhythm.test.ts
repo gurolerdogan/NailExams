@@ -54,8 +54,15 @@ describe('rhythm popup copy (Children’s Code: no streak, no loss aversion, no 
     const c = rhythmPopupCopy(days, target);
     expect(`${c.title} ${c.body}`).not.toMatch(banned);
   });
-  it('celebrates reaching the plan’s week', () => {
-    expect(rhythmPopupCopy(5, 5).body).toContain('rhythm');
+  it('one meaning for "rhythm": the popup calls 3 days a rhythm week, the same as the badge', () => {
+    expect(rhythmPopupCopy(3, 5, 3).body).toBe('That’s a rhythm week. Anything more is a bonus.');
+    expect(rhythmPopupCopy(3, 5).body).toContain('rhythm week'); // default rhythmDays = min(3, target)
+    expect(rhythmPopupCopy(5, 5, 3).body).toBe('Every planned day done. Anything more is a bonus.');
+    expect(rhythmPopupCopy(5, 5, 3).body).not.toContain('rhythm');
+  });
+  it('never sounds like a to-do list below the target (W3)', () => {
+    expect(rhythmPopupCopy(2, 5, 3).body).toBe('Nice and steady.');
+    expect(rhythmPopupCopy(4, 5, 3).body).toBe('Nice and steady.');
   });
 });
 

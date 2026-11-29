@@ -227,7 +227,7 @@ async function toBlurtPhase(root: ReactTestInstance, viaTimer: boolean): Promise
     await press(root, 'min session');
     await runFor(START + 1);
   } else {
-    await press(root, 'Skip timer and check in now');
+    await press(root, 'Prove it now (about 3 min)');
   }
   expect(hasText(root, 'How confident are you?')).toBe(true);
   await press(root, '4');
@@ -292,11 +292,84 @@ describe('camera sheet during the Prove it flow', () => {
   });
 });
 
+// ── 2.0 copy review (org/specs/2.0-copy-review.md) ──────────────────────────
+describe('Prove it copy and flow (product MUSTs)', () => {
+  it('F2: the quick route from a reminder reads "Prove it now (about 3 min)" while blurting is on', async () => {
+    const root = await render();
+    expect(hasText(root, 'Prove it now (about 3 min)')).toBe(true);
+    expect(hasText(root, 'Skip timer and check in now')).toBe(false);
+  });
+
+  it('F2: flag off keeps the 1.x label', async () => {
+    mockFlag = false;
+    const root = await render();
+    expect(hasText(root, 'Skip timer and check in now')).toBe(true);
+  });
+
+  it('R1/R6/P11: reveal shows both numbers and explains the suggestion; no "only you see this"', async () => {
+    const root = await render();
+    await toBlurtPhase(root, false);
+    const input = root.findAllByType(TextInput).find((t) => String(t.props.placeholder).startsWith('Keywords'))!;
+    await act(async () => { input.props.onChangeText('mitosis'); });
+    await press(root, 'Check it against my notes');
+    expect(hasText(root, 'Be honest: your page stays on your phone.')).toBe(true);
+    expect(hasText(root, 'only you see this')).toBe(false);
+    await press(root, 'Some of it');
+    expect(hasText(root, 'You said 4. Your page says 3.')).toBe(true);
+    expect(hasText(root, 'You said')).toBe(true);
+    expect(hasText(root, 'Your page')).toBe(true);
+    expect(hasText(root, 'We picked 3 from your page. Tap to change it.')).toBe(true);
+    expect(hasText(root, 'Save as')).toBe(true);
+  });
+
+  it('F1: a blurt save below 5 skips the level celebration and leaves the screen', async () => {
+    mockNav.goBack.mockClear();
+    const root = await render();
+    await toBlurtPhase(root, false);
+    const input = root.findAllByType(TextInput).find((t) => String(t.props.placeholder).startsWith('Keywords'))!;
+    await act(async () => { input.props.onChangeText('mitosis'); });
+    await press(root, 'Check it against my notes');
+    await press(root, 'Not much');
+    await press(root, 'Save check-in');
+    await act(async () => {});
+    for (const t of ['Getting there!', 'Keep at it!', 'A bit more to go!', 'A few more practice sessions will help.']) {
+      expect(hasText(root, t)).toBe(false);
+    }
+    // No celebration timer to wait for: the reveal was the moment, the screen leaves at once
+    // (the mocked attempts list is empty, so no rhythm popup is queued here).
+    expect(mockNav.goBack).toHaveBeenCalled();
+  });
+
+  it('F1: the tap path still gets its level celebration', async () => {
+    const root = await render();
+    await press(root, 'Prove it now (about 3 min)');
+    await press(root, '3');
+    await press(root, 'Just save my rating');
+    await act(async () => {});
+    expect(["Way to go!", "Keep revising!", "Good progress!"].some((t) => hasText(root, t))).toBe(true);
+  });
+
+  it('decision 2.0: the free note stays on the blurt path, collapsed under the blurt; P6: no score before blurting', async () => {
+    const root = await render();
+    await toBlurtPhase(root, false);
+    expect(hasText(root, 'Last time')).toBe(false);
+    const noteInput = () => root.findAllByType(TextInput).find((t) => t.props.placeholder === 'What did you struggle with?');
+    expect(noteInput()).toBeUndefined();
+    await press(root, 'Note (optional)');
+    expect(noteInput()).toBeDefined();
+    await act(async () => { noteInput()!.props.onChangeText('forgot anaphase'); });
+    await press(root, 'Skip, just save my rating (4)');
+    await act(async () => {});
+    const call = mockLogEvent.mock.calls.find((c) => c[0] === 'practice_checkin_saved')!;
+    expect(call[1]).toMatchObject({ noteLen: 'forgot anaphase'.length });
+  });
+});
+
 // ── blurt_enabled flag ──────────────────────────────────────────────────────
 describe('blurt_enabled kill switch', () => {
   it('fails open: no flag value → Prove it is offered', async () => {
     const root = await render();
-    await press(root, 'Skip timer and check in now');
+    await press(root, 'Prove it now (about 3 min)');
     expect(hasText(root, 'Prove it')).toBe(true);
     expect(hasText(root, 'Just save my rating')).toBe(true);
   });
@@ -316,7 +389,7 @@ describe('blurt_enabled kill switch', () => {
     mockFlag = false;
     await act(async () => { mockFlagCb?.(); });
     expect(hasText(root, 'Notes away. What do you remember?')).toBe(true);
-    await press(root, 'Skip, just save my 4');
+    await press(root, 'Skip, just save my rating (4)');
     await act(async () => {});
     const call = mockLogEvent.mock.calls.find((c) => c[0] === 'practice_checkin_saved')!;
     expect(call[1]).toMatchObject({ checkin_method: 'tap', confidence: 4 });
@@ -324,7 +397,7 @@ describe('blurt_enabled kill switch', () => {
 
   it('flags arriving on the rating step swap Prove it for Save check-in', async () => {
     const root = await render();
-    await press(root, 'Skip timer and check in now');
+    await press(root, 'Prove it now (about 3 min)');
     expect(hasText(root, 'Prove it')).toBe(true);
     mockFlag = false;
     await act(async () => { mockFlagCb?.(); });

@@ -46,25 +46,30 @@ export function computeReveal(felt: Confidence, mark: SelfMark): Reveal {
   };
 }
 
-/** Reveal copy. No shame (brand voice): an overconfident catch is framed as a win. */
-export function revealCopy(r: Reveal, mark: SelfMark): { title: string; sub: string } {
-  const label = SELF_MARK_LABEL[mark];
+/**
+ * Reveal copy (product review 2.0, R1–R3). One scale: both numbers are confidence levels, and the
+ * credit goes to the page, not the student, so it never reads as a verdict on them. `_mark` kept
+ * for call-site compatibility.
+ */
+export function revealCopy(r: Reveal, _mark?: SelfMark): { title: string; sub: string } {
+  const title = `You said ${r.felt}. Your page says ${r.suggested}.`;
   if (r.kind === 'overconfident') {
-    return {
-      title: `You felt ${r.felt}, you knew ${label}`,
-      sub: "Good catch: that's one you'd have skipped. It'll come back sooner.",
-    };
+    return { title, sub: "Good catch. Now you know, and it'll come back sooner." };
   }
   if (r.kind === 'underconfident') {
-    return {
-      title: `You felt ${r.felt}, you knew ${label}`,
-      sub: 'You know more than you think.',
-    };
+    return { title, sub: 'You know more than you think.' };
   }
   return {
-    title: `You felt ${r.felt}, you knew ${label}`,
-    sub: 'Spot on. Your page backs it up.',
+    title,
+    sub: r.suggested >= 4
+      ? 'Spot on. Your page backs it up.'
+      : "Honest call. It'll come back soon, so you get another go.",
   };
+}
+
+/** Helper under the "Save as" pills (R6): the app picked the number, the student stays in control. */
+export function suggestedHelperCopy(suggested: Confidence): string {
+  return `We picked ${suggested} from your page. Tap to change it.`;
 }
 
 /** "Last time" comparison against the previous blurt of the same topic. */
@@ -80,7 +85,7 @@ export function compareToLastTime(
 export function lastTimeCopy(cmp: 'more' | 'same' | 'less' | null): string | null {
   if (cmp === 'more') return 'More than last time.';
   if (cmp === 'same') return 'Same as last time.';
-  if (cmp === 'less') return 'Less than last time. Normal when it has been a while.';
+  if (cmp === 'less') return "Less than last time. Normal after a break: that's why it's back.";
   return null;
 }
 

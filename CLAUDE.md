@@ -105,6 +105,9 @@ src/
                       # Mon–Sun week / plan study days, cumulative rhythmWeeks (≥3 days) + revisionDays.
                       # Home/Plan/Settings stat, Session popup, share cards, streak_3/7/30 badges
                       # (ids kept, re-based, sticky once seen). No loss aversion: nothing resets on a missed day.
+    sessionDone.ts    # buildCheckinIndex(attempts), isSessionDone(session, idx), datesAllDone(): a plan
+                      # session is done only if its topic was checked in ON the session's date (not
+                      # "has a confidence": the rolling plan brings rated topics back). Plan, Home, week badges.
     weeklyCard.ts     # weekStartOf, weeklyCardWindow, computeWeeklyStats ("turned green" = latest 4–5 this week, <4 before)
     reviewPrompt.ts   # maybePromptOnRhythm(rhythmWeeks ≥ 2), maybePromptOnNailedIt(conf, total)
     catalog.ts        # getTopicWeight(name) → 1|2|3, getEstimatedMinutes(name) → number
@@ -309,7 +312,9 @@ necessary because React 19.1 + React Native 0.81 + Fabric defers `setState` call
 - `setInterval` (1 s) — only needed to detect `remaining <= 0` and call `setPhase('checkin')`.
   All visual display is driven by the native animation, not the interval.
 - `AppState` listener — when app returns from background, stops the native animation and
-  restarts it from the wall-clock-accurate remaining time (`currentRemaining.current`).
+  restarts it from the wall-clock-accurate remaining time, recomputed from the countdown's anchor
+  (`pausedRemaining.current - (Date.now() - startTimeRef.current)`). Not `currentRemaining - elapsed`:
+  while merely `inactive` (Control Center) JS keeps ticking, so that counted the time twice (fixed 2.0).
 - Pause/resume: `timerAnimComp.current.stop()` freezes the native animation; `startTickFrom`
   restarts it with `Animated.timing(timerAnim, { toValue: 0, duration: remaining*1000 })`.
 
@@ -323,8 +328,12 @@ The single long-running native animation is the only mechanism that bypasses thi
 
 ### "Prove it" check-in (2.0) — `SessionScreen.tsx`
 - Phases after the timer: `checkin` (rate 1–5) → `blurt` (type and/or photo, **no countdown**) →
-  `mark` (self-mark `most | some | not_much` against own notes) → `reveal` ("you felt X, you knew Y")
-  → save. One-tap save ("Just save my rating") stays on `checkin` and `blurt`.
+  `mark` (self-mark `most | some | not_much` against own notes) → `reveal` ("You said X. Your page
+  says Y." with two confidence pills + "We picked Y from your page. Tap to change it.") → save.
+  One-tap save ("Just save my rating") stays on `checkin` and `blurt`. The free note sits collapsed
+  under the blurt. On the blurt path the level celebration is skipped (the reveal is the moment);
+  level 5 and subject-cleared keep theirs (they carry Share). Idle "Prove it now (about 3 min)"
+  replaces "Skip timer…" while blurting is on. Copy source: `org/specs/2.0-copy-review.md`.
 - Suggested confidence: `utils/selfMark.ts` `suggestConfidence(felt, mark)` clamps felt into a band
   (most 4–5, some 2–3, not much 1–2). Student can override on the reveal. Topic + attempt get the saved value.
 - AppState: `pickerOpenRef` makes the timer's AppState handler ignore the camera/photo sheet;
@@ -342,7 +351,8 @@ The single long-running native animation is the only mechanism that bypasses thi
   Never stored on `PracticeAttempt`.
 - Photos: `documentDirectory/blurts/<uid>/<blurtId>.jpg` (`services/blurt/blurtFiles.ts`). Store the
   **file name only**; resolve with `photoUri()` (container path changes across updates/restores).
-- Processing: `services/blurt/blurtPhoto.ts` — longest edge ≤ 1600, JPEG 0.7, picker's raw cache copy deleted.
+- Processing: `services/blurt/blurtPhoto.ts` — longest edge ≤ 1600, JPEG 0.7, picker's raw cache copy deleted
+  in a `finally` (also when re-encoding fails).
 - `wipeAll()` and `wipeAllForUser(uid)` delete the user's blurts folder.
 - Viewer: `screens/BlurtsScreen.tsx` (Practice stack route `Blurts`: all / `subjectId` pack / `topicId` history).
 

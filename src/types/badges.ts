@@ -33,9 +33,9 @@ export const BADGE_CATALOG: BadgeDefinition[] = [
 
   // ── Consistency ───────────────────────────────────────────────────────────────
   // 2.0 weekly rhythm: ids kept (seen-list compatibility), re-based so a missed day never costs anything.
-  { id: 'streak_3',        emoji: '📅', name: 'Found your rhythm', description: 'Check in on 3 days in one week', tier: 'Bronze' },
-  { id: 'streak_7',        emoji: '📅', name: 'Steady weeks',      description: 'Find your rhythm in 4 different weeks', tier: 'Silver' },
-  { id: 'streak_30',       emoji: '📅', name: '30 revision days',  description: 'Check in on 30 different days', tier: 'Gold' },
+  { id: 'streak_3',        emoji: '🎵', name: 'Found your rhythm', description: 'Check in on 3 days in one week', tier: 'Bronze' },
+  { id: 'streak_7',        emoji: '🎶', name: 'Steady weeks',      description: 'Find your rhythm in 4 different weeks', tier: 'Silver' },
+  { id: 'streak_30',       emoji: '🌳', name: '30 revision days',  description: 'Check in on 30 different days', tier: 'Gold' },
   { id: 'week_complete',   emoji: '✅', name: 'Week complete',     description: 'All topics checked in across a full plan week', tier: 'Bronze' },
   { id: 'four_week_run',   emoji: '🏅', name: '4-week run',        description: 'Complete all sessions across 4 consecutive weeks', tier: 'Gold' },
 

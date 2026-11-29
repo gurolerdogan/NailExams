@@ -56,7 +56,7 @@ import { photoUri } from '../services/blurt/blurtFiles';
 import { loadBlurts, latestBlurtByTopic } from '../services/storage/blurtStorage';
 import { rollAndReschedule } from '../services/plan/rollAndReschedule';
 import {
-  computeReveal, revealCopy, compareToLastTime, lastTimeCopy, SELF_MARK_LABEL, type Reveal,
+  computeReveal, revealCopy, compareToLastTime, lastTimeCopy, suggestedHelperCopy, type Reveal,
 } from '../utils/selfMark';
 
 const CONF_BAR_COLORS = ['#E24B4A', '#EF9F27', '#FAC775', '#97C459', '#1D9E75'];
@@ -257,7 +257,6 @@ function createStyles(theme: Theme) {
     photoPreview: { width: '100%', height: 220, borderRadius: 12, marginBottom: 8, backgroundColor: '#00000010' },
     photoActions: { flexDirection: 'row', justifyContent: 'center', gap: 24, marginBottom: 14 },
     photoActionText: { fontSize: 12, color: theme.colors.accent, fontWeight: '600' },
-    lastTimeNote: { fontSize: 11, color: theme.colors.textMuted, fontStyle: 'italic', marginBottom: 12 },
     markBtn: {
       borderRadius: 14, paddingVertical: 16, alignItems: 'center', marginBottom: 10,
       borderWidth: 1.5, borderColor: theme.colors.cardBorder, backgroundColor: theme.colors.cardBg,
@@ -267,6 +266,15 @@ function createStyles(theme: Theme) {
     revealTitle: { fontSize: 20, fontWeight: '800', color: '#FFFFFF', lineHeight: 26 },
     revealSub: { fontSize: 13, color: 'rgba(255,255,255,0.75)', lineHeight: 19 },
     revealLastTime: { fontSize: 12, color: '#FAC775', fontWeight: '600', marginTop: 4 },
+    revealPills: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4 },
+    revealPillCol: { alignItems: 'center', gap: 4 },
+    revealPill: { minWidth: 44, borderRadius: 22, paddingVertical: 8, paddingHorizontal: 14, alignItems: 'center' },
+    revealPillNum: { fontSize: 20, fontWeight: '800', color: '#FFFFFF' },
+    revealPillLabel: { fontSize: 10, fontWeight: '700', color: 'rgba(255,255,255,0.75)', textTransform: 'uppercase', letterSpacing: 0.6 },
+    revealArrow: { fontSize: 18, color: 'rgba(255,255,255,0.75)', marginBottom: 16 },
+    suggestHelper: { fontSize: 12, color: theme.colors.textSecondary, marginTop: -6, marginBottom: 14 },
+    noteToggle: { paddingVertical: 8, marginBottom: 6 },
+    noteToggleText: { fontSize: 13, fontWeight: '600', color: theme.colors.accent },
     compareRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
     compareCol: {
       flex: 1, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.cardBorder,
@@ -296,6 +304,8 @@ export default function SessionScreen() {
 
   const [confidence, setConfidence] = useState<1 | 2 | 3 | 4 | 5 | null>(null);
   const [note, setNote] = useState('');
+  // Blurt path: the free note field stays available, collapsed under the blurt (founder decision 2.0).
+  const [noteOpen, setNoteOpen] = useState(false);
   const [intention, setIntention] = useState('');
   const [busy, setBusy] = useState(false);
   // 'checkin' = rate (1–5). 'blurt' → 'mark' → 'reveal' is the "Prove it" path (2.0); the
@@ -334,9 +344,9 @@ export default function SessionScreen() {
   const badgeQueueRef = useRef<BadgeId[]>([]);
 
   // Weekly rhythm popup (2.0, replaces the daily streak popup): days checked in this week.
-  const [rhythmPopup, setRhythmPopup] = useState<{ days: number; target: number } | null>(null);
+  const [rhythmPopup, setRhythmPopup] = useState<{ days: number; target: number; rhythmDays: number } | null>(null);
   const rhythmAnim = useRef(new Animated.Value(0)).current;
-  const pendingRhythmRef = useRef<{ days: number; target: number } | null>(null);
+  const pendingRhythmRef = useRef<{ days: number; target: number; rhythmDays: number } | null>(null);
   const rhythmDismissRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const topicNailedCardRef    = useRef<any>(null);
@@ -425,6 +435,7 @@ export default function SessionScreen() {
     setPhase('idle');
     setConfidence(null);
     setNote('');
+    setNoteOpen(false);
     setIntention('');
     setBlurtText('');
     setBlurtPhoto(null);
@@ -634,7 +645,7 @@ export default function SessionScreen() {
         );
       }
     } catch {
-      Alert.alert('Photo failed', 'That photo could not be used. Try again or type your blurt.');
+      Alert.alert('That photo didn’t work', 'Try again, or type it instead.');
     } finally {
       // The sheet's 'active' event can arrive just after the picker promise resolves.
       setTimeout(() => { pickerOpenRef.current = false; }, 800);
@@ -700,7 +711,7 @@ export default function SessionScreen() {
             saved: savedConf,
           });
         } catch {
-          Alert.alert('Page not saved', 'Your check-in is saved, but your blurt page could not be stored.');
+          Alert.alert('Page not saved', 'Your rating is saved, but we couldn’t keep this page. Sorry about that.');
         }
       }
 
@@ -724,7 +735,7 @@ export default function SessionScreen() {
       // Show the weekly rhythm popup if this is the first check-in of today.
       const todayMidnight = new Date(); todayMidnight.setHours(0, 0, 0, 0);
       if (allAttempts.filter((a) => a.ts >= todayMidnight.getTime()).length === 1) {
-        pendingRhythmRef.current = { days: rhythm.daysThisWeek, target: rhythm.target };
+        pendingRhythmRef.current = { days: rhythm.daysThisWeek, target: rhythm.target, rhythmDays: rhythm.rhythmDays };
       }
 
       const allSubjectTopics = nextAll.filter((t) => t.subjectId === subject.id);
@@ -733,7 +744,7 @@ export default function SessionScreen() {
       );
       const pastPaperLink = getPastPaperLink(subject.examLevel, subject.name);
 
-      void checkForNewBadges().then((newBadges) => {
+      const badgesChecked = checkForNewBadges().then((newBadges) => {
         if (newBadges.length > 0) {
           void markBadgesSeen(newBadges);
           badgeQueueRef.current = newBadges;
@@ -790,7 +801,15 @@ export default function SessionScreen() {
             sessionsToNail: topicAttempts.length,
           });
         }
-        showCelebration({ emoji: lvl.emoji, title, sub: lvl.sub, link });
+        if (isBlurt && savedConf !== 5) {
+          // Blurt path (product review F1): the reveal is the celebration. Skip the level
+          // overlay so its copy can't undo the reveal; level 5 and subject cleared keep theirs
+          // (they carry Share). Wait for badges so the toast still shows, then rhythm popup.
+          await badgesChecked;
+          closeAndNavigate();
+        } else {
+          showCelebration({ emoji: lvl.emoji, title, sub: lvl.sub, link });
+        }
       }
     } catch {
       Alert.alert('Save failed', 'Your check-in could not be saved. Please try again.');
@@ -877,7 +896,9 @@ export default function SessionScreen() {
               </Pressable>
 
               <Pressable onPress={() => setPhase('checkin')} style={styles.skipBtn}>
-                <Text style={styles.skipBtnText}>Skip timer and check in now</Text>
+                <Text style={styles.skipBtnText}>
+                  {blurtEnabled ? 'Prove it now (about 3 min)' : 'Skip timer and check in now'}
+                </Text>
               </Pressable>
             </>
           )}
@@ -1006,7 +1027,7 @@ export default function SessionScreen() {
                     <Text style={styles.saveBtnText}>Prove it</Text>
                   </Pressable>
                   <Text style={styles.proveHint}>
-                    Blurt it from memory, then check your notes. About 3 minutes.
+                    Write what you remember, then check your notes. About 3 minutes.
                   </Text>
                   <Pressable
                     style={[styles.tapPathBtn, (busy || confidence === null) && { opacity: 0.4 }]}
@@ -1043,13 +1064,8 @@ export default function SessionScreen() {
             <>
               <Text style={styles.stepTitle}>Notes away. What do you remember?</Text>
               <Text style={styles.stepSub}>
-                Write or sketch everything you know about this topic. About 3 minutes. No peeking.
+                Type it here, or write it on paper and snap it. About 3 minutes. No peeking.
               </Text>
-              {prevBlurt && (
-                <Text style={styles.lastTimeNote}>
-                  Last time ({new Date(prevBlurt.ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}) you got {SELF_MARK_LABEL[prevBlurt.selfMark]}.
-                </Text>
-              )}
 
               <TextInput
                 value={blurtText}
@@ -1084,6 +1100,24 @@ export default function SessionScreen() {
                 </View>
               )}
 
+              {/* Notes are a free 1.x feature: kept on the blurt path, collapsed under the blurt. */}
+              <Pressable style={styles.noteToggle} onPress={() => setNoteOpen((o) => !o)} disabled={busy}>
+                <Text style={styles.noteToggleText}>
+                  {noteOpen ? 'Note (optional) ▾' : note.trim() ? 'Note (optional) · edit ›' : 'Note (optional) ›'}
+                </Text>
+              </Pressable>
+              {noteOpen && (
+                <TextInput
+                  value={note}
+                  onChangeText={setNote}
+                  placeholder="What did you struggle with?"
+                  placeholderTextColor={theme.colors.textMuted}
+                  style={styles.noteInput}
+                  multiline
+                  editable={!busy}
+                />
+              )}
+
               <Pressable
                 style={[styles.saveBtn, (!blurtReady || picking) && { opacity: 0.4 }]}
                 onPress={() => setPhase('mark')}
@@ -1091,10 +1125,10 @@ export default function SessionScreen() {
               >
                 <Text style={styles.saveBtnText}>Check it against my notes →</Text>
               </Pressable>
-              <Text style={styles.saveHint}>Photos stay on your phone.</Text>
+              <Text style={styles.saveHint}>Your page stays on your phone.</Text>
 
               <Pressable style={styles.tapPathBtn} onPress={() => void submit('tap')} disabled={busy || picking}>
-                <Text style={styles.tapPathBtnText}>{busy ? 'Saving…' : `Skip, just save my ${confidence}`}</Text>
+                <Text style={styles.tapPathBtnText}>{busy ? 'Saving…' : `Skip, just save my rating (${confidence})`}</Text>
               </Pressable>
               <Pressable style={styles.finishLink} onPress={() => setPhase('checkin')} disabled={busy || picking}>
                 <Text style={styles.finishLinkText}>Change my rating</Text>
@@ -1107,7 +1141,7 @@ export default function SessionScreen() {
             <>
               <Text style={styles.stepTitle}>Notes out. How much did you get?</Text>
               <Text style={styles.stepSub}>
-                Compare your blurt with your notes or the spec. Be honest: only you see this.
+                Compare with your notes or the spec. Be honest: your page stays on your phone.
               </Text>
               {(['most', 'some', 'not_much'] as const).map((m) => (
                 <Pressable key={m} style={styles.markBtn} onPress={() => chooseSelfMark(m)}>
@@ -1126,8 +1160,23 @@ export default function SessionScreen() {
           {phase === 'reveal' && reveal && selfMark && (
             <>
               <View style={styles.revealCard}>
-                <Text style={styles.revealTitle}>{revealCopy(reveal, selfMark).title}</Text>
-                <Text style={styles.revealSub}>{revealCopy(reveal, selfMark).sub}</Text>
+                <View style={styles.revealPills}>
+                  <View style={styles.revealPillCol}>
+                    <View style={[styles.revealPill, { backgroundColor: CONF_BAR_COLORS[reveal.felt - 1] }]}>
+                      <Text style={styles.revealPillNum}>{reveal.felt}</Text>
+                    </View>
+                    <Text style={styles.revealPillLabel}>You said</Text>
+                  </View>
+                  <Text style={styles.revealArrow}>→</Text>
+                  <View style={styles.revealPillCol}>
+                    <View style={[styles.revealPill, { backgroundColor: CONF_BAR_COLORS[reveal.suggested - 1] }]}>
+                      <Text style={styles.revealPillNum}>{reveal.suggested}</Text>
+                    </View>
+                    <Text style={styles.revealPillLabel}>Your page</Text>
+                  </View>
+                </View>
+                <Text style={styles.revealTitle}>{revealCopy(reveal).title}</Text>
+                <Text style={styles.revealSub}>{revealCopy(reveal).sub}</Text>
                 {vsLastTime && <Text style={styles.revealLastTime}>{vsLastTime}</Text>}
               </View>
 
@@ -1149,7 +1198,7 @@ export default function SessionScreen() {
                 </View>
               )}
 
-              <Text style={styles.label}>Save your confidence as</Text>
+              <Text style={styles.label}>Save as</Text>
               <View style={styles.confSelector}>
                 {([1, 2, 3, 4, 5] as const).map((v) => {
                   const selected = finalConfidence === v;
@@ -1167,6 +1216,7 @@ export default function SessionScreen() {
                   );
                 })}
               </View>
+              <Text style={styles.suggestHelper}>{suggestedHelperCopy(reveal.suggested)}</Text>
 
               <Pressable
                 style={[styles.saveBtn, busy && { opacity: 0.4 }]}
@@ -1287,10 +1337,10 @@ export default function SessionScreen() {
             <Text style={{ fontSize: 64 }}>📅</Text>
             <Text style={{ fontSize: 34, fontWeight: '800', color: '#FAC775', letterSpacing: -0.5 }}>+1</Text>
             <Text style={{ fontSize: 22, fontWeight: '800', color: '#FFFFFF', textAlign: 'center', letterSpacing: -0.3 }}>
-              {rhythmPopupCopy(rhythmPopup.days, rhythmPopup.target).title}
+              {rhythmPopupCopy(rhythmPopup.days, rhythmPopup.target, rhythmPopup.rhythmDays).title}
             </Text>
             <Text style={{ fontSize: 13, color: 'rgba(255,255,255,0.55)', textAlign: 'center', lineHeight: 19 }}>
-              {rhythmPopupCopy(rhythmPopup.days, rhythmPopup.target).body}
+              {rhythmPopupCopy(rhythmPopup.days, rhythmPopup.target, rhythmPopup.rhythmDays).body}
             </Text>
             <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.2)', marginTop: 4 }}>tap to dismiss</Text>
           </Pressable>

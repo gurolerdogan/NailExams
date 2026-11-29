@@ -324,7 +324,7 @@ export default function PracticeScreen() {
       <Text style={styles.screenTitle}>What are you{'\n'}studying today?</Text>
       {pagesBySubject.size > 0 && (
         <Pressable onPress={() => navigation.navigate('Blurts')} style={styles.pagesLink}>
-          <Text style={styles.pagesLinkText}>Your blurt pages ›</Text>
+          <Text style={styles.pagesLinkText}>Your pages ›</Text>
         </Pressable>
       )}
 
@@ -408,7 +408,7 @@ export default function PracticeScreen() {
               onPress={() => navigation.navigate('Blurts', { subjectId: selectedSubject.id })}
               style={styles.backBtn}
             >
-              <Text style={[styles.backText, { textAlign: 'right' }]}>Pages</Text>
+              <Text style={[styles.backText, { textAlign: 'right' }]}>Your pages</Text>
             </Pressable>
           ) : (
             <View style={styles.backBtn} />

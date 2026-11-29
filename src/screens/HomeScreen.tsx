@@ -548,14 +548,14 @@ export default function HomeScreen() {
             <Text style={styles.statLabel}>Checked in</Text>
           </View>
           <View style={styles.statCell}>
-            <Text style={[styles.statVal, { color: (rhythm?.daysThisWeek ?? 0) > 0 ? '#EF9F27' : undefined }]}>
+            <Text style={[styles.statVal, { color: (rhythm?.daysThisWeek ?? 0) > 0 ? '#1D9E75' : undefined }]}>
               {rhythm ? `${rhythm.daysThisWeek}/${rhythm.target}` : '—'}
             </Text>
             <Text
               style={styles.statLabel}
-              accessibilityLabel={rhythm ? `This week: ${rhythmLabel(rhythm)}` : undefined}
+              accessibilityLabel={rhythm ? `Days this week: ${rhythmLabel(rhythm)}` : undefined}
             >
-              This week
+              Days this week
             </Text>
           </View>
           <Pressable

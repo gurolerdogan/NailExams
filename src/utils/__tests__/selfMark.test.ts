@@ -1,5 +1,5 @@
 import {
-  suggestConfidence, computeReveal, compareToLastTime, hasBlurtGap, revealCopy,
+  suggestConfidence, computeReveal, compareToLastTime, hasBlurtGap, revealCopy, suggestedHelperCopy, lastTimeCopy,
 } from '../selfMark';
 import type { Blurt, Confidence, SelfMark } from '../../types/blurt';
 
@@ -26,6 +26,27 @@ describe('self-mark → suggested confidence', () => {
         expect(`${title} ${sub}`).not.toMatch(/fail|wrong|bad|lazy|behind/i);
       }
     }
+  });
+});
+
+describe('reveal copy (product review 2.0, R1–R3, R5, R6)', () => {
+  it('one scale: "You said X. Your page says Y."', () => {
+    expect(revealCopy(computeReveal(4, 'some'), 'some').title).toBe('You said 4. Your page says 3.');
+    expect(revealCopy(computeReveal(2, 'most'), 'most').title).toBe('You said 2. Your page says 4.');
+  });
+  it('calibrated: praise only when the page backs a high rating, a forward step when low', () => {
+    expect(revealCopy(computeReveal(5, 'most')).sub).toBe('Spot on. Your page backs it up.');
+    expect(revealCopy(computeReveal(1, 'not_much')).sub).toBe("Honest call. It'll come back soon, so you get another go.");
+    expect(revealCopy(computeReveal(3, 'some')).sub).toMatch(/^Honest call/);
+  });
+  it('overconfident is framed as a win', () => {
+    expect(revealCopy(computeReveal(4, 'not_much')).sub).toBe("Good catch. Now you know, and it'll come back sooner.");
+  });
+  it('explains the suggested number and leaves the student in control', () => {
+    expect(suggestedHelperCopy(3)).toBe('We picked 3 from your page. Tap to change it.');
+  });
+  it('a dip ties to spacing', () => {
+    expect(lastTimeCopy('less')).toBe("Less than last time. Normal after a break: that's why it's back.");
   });
 });
 

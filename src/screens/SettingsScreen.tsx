@@ -396,10 +396,10 @@ export default function SettingsScreen({ navigation }: Props) {
             <Text style={styles.statLabel}>Checked in</Text>
           </View>
           <View style={styles.statCell}>
-            <Text style={[styles.statVal, { color: weekDays > 0 ? '#EF9F27' : undefined }]}>
+            <Text style={[styles.statVal, { color: weekDays > 0 ? '#1D9E75' : undefined }]}>
               {`${weekDays}/${weekTarget}`}
             </Text>
-            <Text style={styles.statLabel}>This week</Text>
+            <Text style={styles.statLabel}>Days this week</Text>
           </View>
           <Pressable
             style={styles.statCell}

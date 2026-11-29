@@ -36,7 +36,8 @@ import type { Theme } from '../themes';
 type BlurtsRoute = RouteProp<PracticeStackParamList, 'Blurts'>;
 type BlurtsNav = NativeStackNavigationProp<PracticeStackParamList, 'Blurts'>;
 
-const MARK_COLOR: Record<SelfMark, string> = { most: '#1D9E75', some: '#EF9F27', not_much: '#E24B4A' };
+// Amber for both "some" and "not much": a row of red dots in your own history reads as a report card.
+const MARK_COLOR: Record<SelfMark, string> = { most: '#1D9E75', some: '#EF9F27', not_much: '#EF9F27' };
 
 function domainOf(name: string): string {
   const i = name.indexOf(': ');
@@ -279,7 +280,7 @@ export default function BlurtsScreen() {
               </ScrollView>
             )}
             <Text style={styles.modalMeta}>
-              {topicById.get(open.topicId) ? shortName(topicById.get(open.topicId)!.name) : ''} · {fmtDate(open.ts)} · {SELF_MARK_LABEL[open.selfMark]} · felt {open.felt}, saved {open.saved}
+              {topicById.get(open.topicId) ? shortName(topicById.get(open.topicId)!.name) : ''} · {fmtDate(open.ts)} · {SELF_MARK_LABEL[open.selfMark]} · said {open.felt} · saved {open.saved}
             </Text>
           </SafeAreaView>
         )}

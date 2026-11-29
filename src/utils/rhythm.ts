@@ -66,10 +66,18 @@ export function rhythmLabel(r: WeeklyRhythm): string {
 /**
  * Popup after the first check-in of the day (SessionScreen). Kind, never "don't lose it":
  * celebrates the day and the week so far, and says nothing about days missed.
+ * "Rhythm week" has one meaning everywhere (badge "Found your rhythm" included): a week with
+ * `rhythmDays` check-in days (product review 2.0, W2/W3).
  */
-export function rhythmPopupCopy(daysThisWeek: number, target: number): { title: string; body: string } {
+export function rhythmPopupCopy(
+  daysThisWeek: number,
+  target: number,
+  rhythmDays: number = Math.min(RHYTHM_DAYS, target),
+): { title: string; body: string } {
+  const title = `${daysThisWeek} days this week`;
   if (daysThisWeek <= 1) return { title: 'First day this week', body: 'One down. Nice start.' };
-  if (daysThisWeek === target) return { title: `${daysThisWeek} days this week`, body: 'That’s your week’s rhythm. Anything more is a bonus.' };
-  if (daysThisWeek > target) return { title: `${daysThisWeek} days this week`, body: 'Bonus day. Your week’s already done.' };
-  return { title: `${daysThisWeek} days this week`, body: `Nice and steady. Your plan has ${target} this week.` };
+  if (daysThisWeek > target) return { title, body: 'Bonus day. Your week’s already done.' };
+  if (daysThisWeek === target) return { title, body: 'Every planned day done. Anything more is a bonus.' };
+  if (daysThisWeek === rhythmDays) return { title, body: 'That’s a rhythm week. Anything more is a bonus.' };
+  return { title, body: 'Nice and steady.' };
 }
