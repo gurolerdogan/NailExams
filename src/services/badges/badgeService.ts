@@ -1,7 +1,7 @@
 import type { Subject, Topic, UserProfile } from '../../types/models';
 import type { PracticeAttempt } from '../../types/practice';
 import type { WeeklyPlan } from '../../types/plan';
-import type { BadgeId } from '../../types/badges';
+import { BADGE_BY_ID, type BadgeId } from '../../types/badges';
 import { getJson, setJson } from '../storage/storage';
 import { STORAGE_KEYS } from '../storage/keys';
 import { loadAttempts } from '../storage/practiceStorage';
@@ -10,8 +10,6 @@ import { loadPlan } from '../storage/planStorage';
 import { computeWeeklyRhythm, type WeeklyRhythm } from '../../utils/rhythm';
 import { buildCheckinIndex, isSessionDone, type CheckinIndex } from '../../utils/sessionDone';
 
-/** Re-based in 2.0 (daily streak → weekly rhythm). Once seen they stay earned, so nobody loses one. */
-const STICKY_IDS: BadgeId[] = ['streak_3', 'streak_7', 'streak_30'];
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -185,7 +183,9 @@ export async function loadEarnedBadgeIds(): Promise<BadgeId[]> {
   const rhythm = computeWeeklyRhythm(attempts, new Date(), 7);
 
   const earned = computeEarnedBadges(subjects, topics, attempts, plan, rhythm, profile);
-  for (const id of STICKY_IDS) if (seen.includes(id)) earned.add(id);
+  // Every badge a student has seen stays earned. Rules changed in 2.0 (weekly rhythm, a session is done
+  // only if checked in on its date), and taking a badge away is a loss mechanic (Children's Code Std 13).
+  for (const id of seen) if (BADGE_BY_ID.has(id)) earned.add(id);
 
   // Check progress_shared flag
   const shared = await getJson<boolean>(STORAGE_KEYS.progressShared, false);

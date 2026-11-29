@@ -430,7 +430,7 @@ describe('1.7.0 → 2.0, students who checked in ahead of the plan', () => {
   // BUG (QA 2.0 Stage 1, Low-Medium): it does. badgeService only keeps streak_3/7/30 sticky.
   // Fix: treat every seen badge as earned (or add week_complete / four_week_run to STICKY_IDS).
   // Flip to it() once fixed.
-  it.failing('week_complete seen in 1.7.0 stays earned when the week was checked in early', async () => {
+  it('week_complete seen in 1.7.0 stays earned when the week was checked in early', async () => {
     const p = plan170();
     const weekTopics = p.sessions.filter((s) => s.date >= '2026-11-30' && s.date <= '2026-12-04');
     const attempts: PracticeAttempt[] = weekTopics.map((s, i) => ({
