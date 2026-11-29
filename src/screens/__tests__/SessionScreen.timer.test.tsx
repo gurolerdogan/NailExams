@@ -285,7 +285,7 @@ describe('camera sheet during the Prove it flow', () => {
     expect(timerStarts).toEqual([]);
   });
 
-  it('blurt keyboard can be dismissed: drag-dismiss scroll view, in-layout Done while the keyboard is up', async () => {
+  it('blurt keyboard bar sits on the keyboard: Done closes it, Check it moves on', async () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { ScrollView, Keyboard } = require('react-native');
     const listeners: Record<string, ((e?: unknown) => void)[]> = {};
@@ -293,21 +293,36 @@ describe('camera sheet during the Prove it flow', () => {
       (listeners[evt] ??= []).push(cb);
       return { remove: () => {} };
     }) as never);
-    const fire = (...evts: string[]) => evts.forEach((e) => (listeners[e] ?? []).forEach((cb) => cb({ endCoordinates: { height: 300, screenY: 500 } })));
+    const fire = (...evts: string[]) =>
+      evts.forEach((e) => (listeners[e] ?? []).forEach((cb) => cb({ endCoordinates: { height: 300, screenY: 544 } })));
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {});
     const root = await render();
     await toBlurtPhase(root, false);
     const sv = root.findAllByType(ScrollView)[0];
     expect(sv.props.keyboardShouldPersistTaps).toBe('handled');
-    expect(sv.props.keyboardDismissMode).toBe('interactive');
-    expect(hasText(root, 'Done')).toBe(false); // no Done until the keyboard is up
+    expect(hasText(root, 'Done')).toBe(false); // no bar until the keyboard is up
+
     await act(async () => { fire('keyboardWillShow', 'keyboardDidShow'); });
     expect(hasText(root, 'Done')).toBe(true);
-    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {});
+    // The bar is absolutely positioned on the keyboard's top edge (no measureInWindow here → keyboard height).
+    const doneText = root.findAllByType(Text).find((n) => textOf(n) === 'Done')!;
+    let bar: ReactTestInstance | null = doneText;
+    while (bar && !(Array.isArray(bar.props.style) && bar.props.style.some((st: { bottom?: number }) => st?.bottom !== undefined))) bar = bar.parent;
+    const flat = Object.assign({}, ...(bar!.props.style as object[]));
+    expect(flat).toMatchObject({ position: 'absolute', bottom: 300 });
+
     await press(root, 'Done');
-    expect(dismiss).toHaveBeenCalled();
+    expect(dismiss).toHaveBeenCalledTimes(1);
     await act(async () => { fire('keyboardWillHide', 'keyboardDidHide'); });
     expect(hasText(root, 'Done')).toBe(false);
-    expect(hasText(root, 'Check it against my notes')).toBe(true);
+
+    // With text typed, the bar's "Check it →" closes the keyboard and goes to self-marking.
+    const input = root.findAllByType(TextInput).find((t) => String(t.props.placeholder).startsWith('Keywords'))!;
+    await act(async () => { input.props.onChangeText('mitosis has four stages'); });
+    await act(async () => { fire('keyboardWillShow', 'keyboardDidShow'); });
+    await press(root, 'Check it →');
+    expect(dismiss).toHaveBeenCalledTimes(2);
+    expect(hasText(root, 'Some of it')).toBe(true);
     dismiss.mockRestore();
     add.mockRestore();
   });

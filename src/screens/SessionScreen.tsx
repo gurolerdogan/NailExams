@@ -251,13 +251,20 @@ function createStyles(theme: Theme) {
       maxHeight: 260, // long blurts scroll inside the box so the CTA stays close
       textAlignVertical: 'top',
     },
-    // While typing, the box shrinks so the Done button under it stays above the keyboard.
+    // While typing, the box shrinks so more of the page stays visible above the keyboard.
     blurtInputTyping: { minHeight: 110, maxHeight: 140 },
     keyboardBar: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
       flexDirection: 'row',
-      justifyContent: 'flex-end',
-      marginTop: -4,
-      marginBottom: 12,
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      backgroundColor: theme.colors.inputBg,
+      borderTopWidth: 0.5,
+      borderTopColor: theme.colors.inputBorder,
     },
     keyboardBarDone: {
       fontSize: 16,
@@ -333,28 +340,32 @@ export default function SessionScreen() {
 
   const blurtEnabled = useBlurtEnabled();
   const [blurtText, setBlurtText]   = useState('');
-  // Blurt inputs are multiline (Return = newline), so an in-layout Done button closes the keyboard.
-  // InputAccessoryView doesn't render on this RN 0.81 / Fabric build (QA 2.0 Session C).
+  // Blurt inputs are multiline (Return = newline). A bar pinned to the top edge of the keyboard
+  // closes it. InputAccessoryView doesn't render on RN 0.81 / Fabric (QA 2.0 Session C), and an
+  // in-scroll button ended up under the keyboard (Session D), so the bar is positioned from the
+  // keyboard's real screen position instead of relying on scrolling.
   const [keyboardUp, setKeyboardUp] = useState(false);
+  const [keyboardOverlap, setKeyboardOverlap] = useState(0); // pt of this screen covered by the keyboard
+  const screenRef = useRef<View>(null);
   useEffect(() => {
     const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvt = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-    const show = Keyboard.addListener(showEvt, () => setKeyboardUp(true));
+    const show = Keyboard.addListener(showEvt, (e) => {
+      const kb = e?.endCoordinates;
+      setKeyboardOverlap(kb?.height ?? 0);
+      setKeyboardUp(true);
+      const node = screenRef.current as unknown as {
+        measureInWindow?: (cb: (x: number, y: number, w: number, h: number) => void) => void;
+      } | null;
+      if (kb && node?.measureInWindow) {
+        node.measureInWindow((_x, y, _w, h) => {
+          if (h > 0) setKeyboardOverlap(Math.max(0, y + h - kb.screenY));
+        });
+      }
+    });
     const hide = Keyboard.addListener(hideEvt, () => setKeyboardUp(false));
     return () => { show.remove(); hide.remove(); };
   }, []);
-  const keyboardDone = keyboardUp ? (
-    <View style={styles.keyboardBar}>
-      <Pressable
-        onPress={() => Keyboard.dismiss()}
-        hitSlop={10}
-        accessibilityRole="button"
-        accessibilityLabel="Done, hide keyboard"
-      >
-        <Text style={styles.keyboardBarDone}>Done</Text>
-      </Pressable>
-    </View>
-  ) : null;
   const [blurtPhoto, setBlurtPhoto] = useState<string | null>(null); // processed temp URI
   const [selfMark, setSelfMark]     = useState<SelfMark | null>(null);
   const [reveal, setReveal]         = useState<Reveal | null>(null);
@@ -862,7 +873,7 @@ export default function SessionScreen() {
 
   return (
     <>
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} ref={screenRef}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={{ flex: 1 }}
@@ -1118,7 +1129,6 @@ export default function SessionScreen() {
                 multiline
                 editable={!busy}
               />
-              {keyboardDone}
 
               {blurtPhoto ? (
                 <>
@@ -1160,7 +1170,6 @@ export default function SessionScreen() {
                   editable={!busy}
                 />
               )}
-              {noteOpen && keyboardDone}
 
               <Pressable
                 style={[styles.saveBtn, (!blurtReady || picking) && { opacity: 0.4 }]}
@@ -1278,6 +1287,30 @@ export default function SessionScreen() {
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
+
+      {/* Keyboard bar for the blurt phase: sits on the keyboard's top edge (see keyboardOverlap). */}
+      {keyboardUp && phase === 'blurt' && (
+        <View style={[styles.keyboardBar, { bottom: keyboardOverlap }]}>
+          <Pressable
+            onPress={() => Keyboard.dismiss()}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Done, hide keyboard"
+          >
+            <Text style={styles.keyboardBarDone}>Done</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => { Keyboard.dismiss(); setPhase('mark'); }}
+            disabled={!blurtReady || picking}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Check it against my notes"
+            style={(!blurtReady || picking) && { opacity: 0.4 }}
+          >
+            <Text style={styles.keyboardBarDone}>Check it →</Text>
+          </Pressable>
+        </View>
+      )}
 
       {/* Celebration overlay */}
       {celebration && (
