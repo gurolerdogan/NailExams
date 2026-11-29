@@ -7,7 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { wipeAll, loadTopics } from '../services/storage/nailexamsStorage';
 import { loadAttempts } from '../services/storage/practiceStorage';
-import { loadPlan } from '../services/storage/planStorage';
+import { loadPlan, loadPlanConfig } from '../services/storage/planStorage';
 import { deleteAccount } from '../services/auth/authService';
 import { logEvent } from '../services/logging/logEvent';
 import {
@@ -25,7 +25,7 @@ import {
 import { learnUsualMinutes, remindersAreOver } from '../services/notifications/reminderSchedule';
 import { reminderRowState, type NotifPermission } from '../utils/reminderRow';
 import { usePlus } from '../context/PlusContext';
-import { computeCheckinStreak } from '../utils/streak';
+import { computeWeeklyRhythm } from '../utils/rhythm';
 import { loadEarnedBadgeIds } from '../services/badges/badgeService';
 import { BADGE_CATALOG, BADGE_BY_ID } from '../types/badges';
 import type { Theme } from '../themes';
@@ -193,7 +193,8 @@ export default function SettingsScreen({ navigation }: Props) {
 
   const [topicCount, setTopicCount]           = useState(0);
   const [checkedInTopics, setCheckedInTopics] = useState(0);
-  const [streak, setStreak]                   = useState(0);
+  const [weekDays, setWeekDays]               = useState(0);
+  const [weekTarget, setWeekTarget]           = useState(5);
   const [earnedCount, setEarnedCount]         = useState(0);
   const [notifSettings, setNotifSettings] = useState<NotifSettings>(DEFAULT_NOTIF_SETTINGS);
   const [usualMinutes, setUsualMinutes] = useState(18 * 60);
@@ -210,7 +211,9 @@ export default function SettingsScreen({ navigation }: Props) {
     ]);
     setTopicCount(topics.length);
     setCheckedInTopics(topics.filter((t) => (t.confidence ?? 0) > 0).length);
-    setStreak(computeCheckinStreak(attempts));
+    const rhythm = computeWeeklyRhythm(attempts, new Date(), (await loadPlanConfig()).studyDays?.length ?? 5);
+    setWeekDays(rhythm.daysThisWeek);
+    setWeekTarget(rhythm.target);
     setEarnedCount(badgeIds.filter((id) => BADGE_BY_ID.get(id)?.tier !== 'Hidden').length);
     setNotifSettings(ns);
     setUsualMinutes(learnUsualMinutes(attempts, new Date()));
@@ -393,10 +396,10 @@ export default function SettingsScreen({ navigation }: Props) {
             <Text style={styles.statLabel}>Checked in</Text>
           </View>
           <View style={styles.statCell}>
-            <Text style={[styles.statVal, { color: streak > 0 ? '#EF9F27' : undefined }]}>
-              {streak > 0 ? `${streak}🔥` : '—'}
+            <Text style={[styles.statVal, { color: weekDays > 0 ? '#EF9F27' : undefined }]}>
+              {`${weekDays}/${weekTarget}`}
             </Text>
-            <Text style={styles.statLabel}>Streak</Text>
+            <Text style={styles.statLabel}>This week</Text>
           </View>
           <Pressable
             style={styles.statCell}

@@ -13,10 +13,11 @@ const TIER_TEXT: Record<string, string> = {
 type Props = {
   cardRef: React.RefObject<any>;
   badge: BadgeDefinition;
-  streak: number;
+  /** Days checked in this week (weekly rhythm, 2.0). 0 = hidden. */
+  weekDays: number;
 };
 
-export default function BadgeUnlockCard({ cardRef, badge, streak }: Props) {
+export default function BadgeUnlockCard({ cardRef, badge, weekDays }: Props) {
   const bg   = TIER_BG[badge.tier] ?? '#EEEDFE';
   const text = TIER_TEXT[badge.tier] ?? '#3C3489';
   return (
@@ -39,7 +40,7 @@ export default function BadgeUnlockCard({ cardRef, badge, streak }: Props) {
             </View>
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 20 }}>
-            {streak > 0 && <Text style={{ color: '#EF9F27', fontSize: 13, fontWeight: '600' }}>🔥 {streak} day streak</Text>}
+            {weekDays > 0 && <Text style={{ color: '#EF9F27', fontSize: 13, fontWeight: '600' }}>📅 {weekDays} day{weekDays === 1 ? '' : 's'} this week</Text>}
             <Text style={{ color: '#444', fontSize: 10 }}>nailexams.com</Text>
           </View>
         </View>

@@ -7,7 +7,10 @@ import { STORAGE_KEYS } from '../storage/keys';
 import { loadAttempts } from '../storage/practiceStorage';
 import { loadTopics, loadSubjects, loadProfile } from '../storage/nailexamsStorage';
 import { loadPlan } from '../storage/planStorage';
-import { computeCheckinStreak } from '../../utils/streak';
+import { computeWeeklyRhythm, type WeeklyRhythm } from '../../utils/rhythm';
+
+/** Re-based in 2.0 (daily streak → weekly rhythm). Once seen they stay earned, so nobody loses one. */
+const STICKY_IDS: BadgeId[] = ['streak_3', 'streak_7', 'streak_30'];
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -46,7 +49,7 @@ export function computeEarnedBadges(
   topics: Topic[],
   attempts: PracticeAttempt[],
   plan: WeeklyPlan | null,
-  streak: number,
+  rhythm: Pick<WeeklyRhythm, 'daysThisWeek' | 'rhythmWeeks' | 'revisionDays'>,
   profile: UserProfile | null,
 ): Set<BadgeId> {
   const earned = new Set<BadgeId>();
@@ -58,10 +61,10 @@ export function computeEarnedBadges(
   if (plan !== null)        earned.add('plan_created');
   if ((profile?.examDates ?? []).length >= 1) earned.add('exam_set');
 
-  // Streak
-  if (streak >= 3)  earned.add('streak_3');
-  if (streak >= 7)  earned.add('streak_7');
-  if (streak >= 30) earned.add('streak_30');
+  // Weekly rhythm (cumulative: never lost by missing a day)
+  if (rhythm.rhythmWeeks >= 1)   earned.add('streak_3');
+  if (rhythm.rhythmWeeks >= 4)   earned.add('streak_7');
+  if (rhythm.revisionDays >= 30) earned.add('streak_30');
 
   // Volume (total attempts)
   if (attempts.length >= 10)  earned.add('checkins_10');
@@ -173,12 +176,14 @@ export async function markBadgesSeen(ids: BadgeId[]): Promise<void> {
 }
 
 export async function loadEarnedBadgeIds(): Promise<BadgeId[]> {
-  const [subjects, topics, attempts, plan, profile] = await Promise.all([
-    loadSubjects(), loadTopics(), loadAttempts(), loadPlan(), loadProfile(),
+  const [subjects, topics, attempts, plan, profile, seen] = await Promise.all([
+    loadSubjects(), loadTopics(), loadAttempts(), loadPlan(), loadProfile(), loadSeen(),
   ]);
-  const streak = computeCheckinStreak(attempts);
+  // Badge thresholds use RHYTHM_DAYS (3) regardless of plan study days, so they mean the same for everyone.
+  const rhythm = computeWeeklyRhythm(attempts, new Date(), 7);
 
-  const earned = computeEarnedBadges(subjects, topics, attempts, plan, streak, profile);
+  const earned = computeEarnedBadges(subjects, topics, attempts, plan, rhythm, profile);
+  for (const id of STICKY_IDS) if (seen.includes(id)) earned.add(id);
 
   // Check progress_shared flag
   const shared = await getJson<boolean>(STORAGE_KEYS.progressShared, false);

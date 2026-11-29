@@ -101,9 +101,12 @@ src/
   utils/
     id.ts             # uuid()
     time.ts           # now()
-    streak.ts         # computeStreak(sessions) — shared by HomeScreen + PlanScreen
+    rhythm.ts         # 2.0 weekly rhythm (replaces the daily streak): computeWeeklyRhythm() → days this
+                      # Mon–Sun week / plan study days, cumulative rhythmWeeks (≥3 days) + revisionDays.
+                      # Home/Plan/Settings stat, Session popup, share cards, streak_3/7/30 badges
+                      # (ids kept, re-based, sticky once seen). No loss aversion: nothing resets on a missed day.
     weeklyCard.ts     # weekStartOf, weeklyCardWindow, computeWeeklyStats ("turned green" = latest 4–5 this week, <4 before)
-    reviewPrompt.ts   # maybePromptOnStreak(streak), maybePromptOnNailedIt(conf, total)
+    reviewPrompt.ts   # maybePromptOnRhythm(rhythmWeeks ≥ 2), maybePromptOnNailedIt(conf, total)
     catalog.ts        # getTopicWeight(name) → 1|2|3, getEstimatedMinutes(name) → number
     fastLane.ts       # computeFastLane(), getActiveFastLaneIds() — detects stuck topics
     balance.ts        # computeBalanceWarning() — neglected/skewed subject detection

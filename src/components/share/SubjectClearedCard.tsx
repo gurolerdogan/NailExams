@@ -11,10 +11,11 @@ type Props = {
   subjectName: string;
   topicCount: number;
   domainBars: DomainBar[];
-  streak: number;
+  /** Days checked in this week (weekly rhythm, 2.0). 0 = hidden. */
+  weekDays: number;
 };
 
-export default function SubjectClearedCard({ cardRef, subjectName, topicCount, domainBars, streak }: Props) {
+export default function SubjectClearedCard({ cardRef, subjectName, topicCount, domainBars, weekDays }: Props) {
   return (
     <View style={{ position: 'absolute', left: -9999, top: -9999 }}>
       <ViewShot ref={cardRef} options={{ format: 'png', quality: 1 }}>
@@ -46,7 +47,7 @@ export default function SubjectClearedCard({ cardRef, subjectName, topicCount, d
             })}
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 20 }}>
-            {streak > 0 && <Text style={{ color: '#EF9F27', fontSize: 13, fontWeight: '600' }}>🔥 {streak} day streak</Text>}
+            {weekDays > 0 && <Text style={{ color: '#EF9F27', fontSize: 13, fontWeight: '600' }}>📅 {weekDays} day{weekDays === 1 ? '' : 's'} this week</Text>}
             <Text style={{ color: '#444', fontSize: 10 }}>nailexams.com</Text>
           </View>
         </View>

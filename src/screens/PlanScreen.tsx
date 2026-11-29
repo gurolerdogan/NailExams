@@ -15,11 +15,11 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import type { Topic } from '../types/models';
 import type { WeeklyPlan } from '../types/plan';
-import { loadPlan } from '../services/storage/planStorage';
+import { loadPlan, loadPlanConfig } from '../services/storage/planStorage';
 import { ensureRolledPlan } from '../services/plan/rollingPlan';
 import { loadTopics } from '../services/storage/nailexamsStorage';
 import { loadAttempts } from '../services/storage/practiceStorage';
-import { computeCheckinStreak } from '../utils/streak';
+import { computeWeeklyRhythm, rhythmLabel, type WeeklyRhythm } from '../utils/rhythm';
 import { getTopicWeight, getEstimatedMinutes } from '../utils/catalog';
 import type { AppTabParamList } from '../navigation/TabNavigator';
 import EmptyState from '../components/EmptyState';
@@ -263,17 +263,17 @@ export default function PlanScreen() {
   const load = useCallback(async () => {
     // Auto plans roll forward once a day so weak / blurt-gap topics come back (manual: no-op).
     await ensureRolledPlan().catch(() => null);
-    const [p, t, attempts] = await Promise.all([loadPlan(), loadTopics(), loadAttempts()]);
+    const [p, t, attempts, config] = await Promise.all([loadPlan(), loadTopics(), loadAttempts(), loadPlanConfig()]);
     setPlan(p);
     setTopics(t);
-    setStreak(computeCheckinStreak(attempts));
+    setRhythm(computeWeeklyRhythm(attempts, new Date(), config.studyDays?.length ?? 5));
   }, []);
 
   useEffect(() => { void load(); }, [load]);
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   // ── Derived ──────────────────────────────────────────────────────────────────
-  const [streak, setStreak] = useState(0);
+  const [rhythm, setRhythm] = useState<WeeklyRhythm | null>(null);
 
   const totalCount = plan?.sessions.length ?? 0;
 
@@ -421,10 +421,10 @@ export default function PlanScreen() {
       </View>
       <View style={styles.summaryCard}>
         <Text style={[styles.summaryVal, { color: '#1D9E75' }]}>
-          {streak > 0 ? '↑' : '—'}
+          {rhythm ? `${rhythm.daysThisWeek}/${rhythm.target}` : '—'}
         </Text>
-        <Text style={styles.summaryLabel}>
-          {streak > 0 ? `Streak ${streak}d` : 'No streak'}
+        <Text style={styles.summaryLabel} accessibilityLabel={rhythm ? `This week: ${rhythmLabel(rhythm)}` : undefined}>
+          Days this week
         </Text>
       </View>
     </View>

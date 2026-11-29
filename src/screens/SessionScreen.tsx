@@ -33,8 +33,8 @@ import { logEvent } from '../services/logging/logEvent';
 import { getPastPaperLink } from '../data/pastPaperLinks';
 import { maybePromptOnNailedIt } from '../utils/reviewPrompt';
 import { getActiveFastLaneIds } from '../utils/fastLane';
-import { computeCheckinStreak } from '../utils/streak';
-import { loadPlan } from '../services/storage/planStorage';
+import { computeWeeklyRhythm, rhythmPopupCopy } from '../utils/rhythm';
+import { loadPlan, loadPlanConfig } from '../services/storage/planStorage';
 import { getEstimatedMinutes } from '../utils/catalog';
 import { getTipForSession } from '../notifications/revisionTips';
 import { getIntentionPlaceholder } from '../utils/intentionPlaceholders';
@@ -333,17 +333,18 @@ export default function SessionScreen() {
   const [badgeToast, setBadgeToast] = useState<BadgeId | null>(null);
   const badgeQueueRef = useRef<BadgeId[]>([]);
 
-  const [streakPopup, setStreakPopup] = useState<number | null>(null);
-  const streakAnim = useRef(new Animated.Value(0)).current;
-  const pendingStreakRef = useRef<number | null>(null);
-  const streakDismissRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Weekly rhythm popup (2.0, replaces the daily streak popup): days checked in this week.
+  const [rhythmPopup, setRhythmPopup] = useState<{ days: number; target: number } | null>(null);
+  const rhythmAnim = useRef(new Animated.Value(0)).current;
+  const pendingRhythmRef = useRef<{ days: number; target: number } | null>(null);
+  const rhythmDismissRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const topicNailedCardRef    = useRef<any>(null);
   const subjectClearedCardRef = useRef<any>(null);
   const badgeCardRef          = useRef<any>(null);
   const [shareCardData, setShareCardData] = useState<{
     type: 'topic_nailed' | 'subject_cleared';
-    topicName?: string; subjectName?: string; streak: number;
+    topicName?: string; subjectName?: string; weekDays: number;
     startConf?: number; sessionsToNail?: number;
     domainBars?: Array<{ label: string; avgConf: number }>; topicCount?: number;
   } | null>(null);
@@ -559,17 +560,17 @@ export default function SessionScreen() {
   }, [topicId]);
 
 
-  // Final step: dismisses streak popup (if showing) and navigates away.
+  // Final step: dismisses rhythm popup (if showing) and navigates away.
   const navigateAway = useCallback(() => {
-    if (streakDismissRef.current) { clearTimeout(streakDismissRef.current); streakDismissRef.current = null; }
-    setStreakPopup(null);
+    if (rhythmDismissRef.current) { clearTimeout(rhythmDismissRef.current); rhythmDismissRef.current = null; }
+    setRhythmPopup(null);
     navigation.goBack();
     if (returnTo) {
       navigation.getParent<BottomTabNavigationProp<AppTabParamList>>()?.navigate(returnTo);
     }
   }, [navigation, returnTo]);
 
-  // Closes celebration, then shows streak popup (if first check-in today), then navigates.
+  // Closes celebration, then shows weekly rhythm popup (if first check-in today), then navigates.
   const closeAndNavigate = useCallback(() => {
     if (autoDismissRef.current) { clearTimeout(autoDismissRef.current); autoDismissRef.current = null; }
     setCelebration(null);
@@ -577,17 +578,17 @@ export default function SessionScreen() {
       setBadgeToast(badgeQueueRef.current[0]);
       badgeQueueRef.current = badgeQueueRef.current.slice(1);
     }
-    if (pendingStreakRef.current !== null) {
-      const s = pendingStreakRef.current;
-      pendingStreakRef.current = null;
-      setStreakPopup(s);
-      streakAnim.setValue(0);
-      Animated.spring(streakAnim, { toValue: 1, useNativeDriver: true, damping: 14, stiffness: 160 }).start();
-      streakDismissRef.current = setTimeout(navigateAway, 2500);
+    if (pendingRhythmRef.current !== null) {
+      const s = pendingRhythmRef.current;
+      pendingRhythmRef.current = null;
+      setRhythmPopup(s);
+      rhythmAnim.setValue(0);
+      Animated.spring(rhythmAnim, { toValue: 1, useNativeDriver: true, damping: 14, stiffness: 160 }).start();
+      rhythmDismissRef.current = setTimeout(navigateAway, 2500);
       return;
     }
     navigateAway();
-  }, [navigateAway, streakAnim]);
+  }, [navigateAway, rhythmAnim]);
 
   const showCelebration = useCallback((
     payload: { emoji: string; title: string; sub: string; link?: string },
@@ -603,7 +604,7 @@ export default function SessionScreen() {
   // Clean up timer on unmount
   useEffect(() => () => {
     if (autoDismissRef.current) clearTimeout(autoDismissRef.current);
-    if (streakDismissRef.current) clearTimeout(streakDismissRef.current);
+    if (rhythmDismissRef.current) clearTimeout(rhythmDismissRef.current);
   }, []);
 
   const openPicker = async (source: PickSource) => {
@@ -709,13 +710,14 @@ export default function SessionScreen() {
       // Bring weak / blurt-gap topics back in the auto plan (never touches manual plans).
       void ensureRolledPlan({ force: true }).catch(() => {});
 
-      const [allAttempts, plan] = await Promise.all([loadAttempts(), loadPlan()]);
+      const [allAttempts, plan, planConfig] = await Promise.all([loadAttempts(), loadPlan(), loadPlanConfig()]);
       void maybePromptOnNailedIt(savedConf, allAttempts.length);
+      const rhythm = computeWeeklyRhythm(allAttempts, new Date(), planConfig.studyDays?.length ?? 5);
 
-      // Show streak popup if this is the first check-in of today.
+      // Show the weekly rhythm popup if this is the first check-in of today.
       const todayMidnight = new Date(); todayMidnight.setHours(0, 0, 0, 0);
       if (allAttempts.filter((a) => a.ts >= todayMidnight.getTime()).length === 1) {
-        pendingStreakRef.current = computeCheckinStreak(allAttempts);
+        pendingRhythmRef.current = { days: rhythm.daysThisWeek, target: rhythm.target };
       }
 
       const allSubjectTopics = nextAll.filter((t) => t.subjectId === subject.id);
@@ -731,7 +733,7 @@ export default function SessionScreen() {
         }
       });
 
-      const currentStreak = computeCheckinStreak(allAttempts);
+      const weekDays = rhythm.daysThisWeek;
 
       if (allNowHigh && allSubjectTopics.length > 0 && savedConf >= 4) {
         void logEvent('subject_completed', { subjectId: subject.id });
@@ -754,7 +756,7 @@ export default function SessionScreen() {
           subjectName: subject.name,
           topicCount: allSubjectTopics.length,
           domainBars,
-          streak: currentStreak,
+          weekDays,
         });
         showCelebration({ emoji: '🏆', title: `${subject.name} complete!`, sub: 'All topics at confident or above' });
       } else {
@@ -776,7 +778,7 @@ export default function SessionScreen() {
             type: 'topic_nailed',
             topicName: topic.name,
             subjectName: subject.name,
-            streak: currentStreak,
+            weekDays,
             startConf,
             sessionsToNail: topicAttempts.length,
           });
@@ -1251,15 +1253,15 @@ export default function SessionScreen() {
         </Animated.View>
       )}
 
-      {/* Streak popup */}
-      {streakPopup !== null && (
+      {/* Weekly rhythm popup (no loss aversion: celebrates the week so far, never "keep it going") */}
+      {rhythmPopup !== null && (
         <Animated.View
           style={{
             ...StyleSheet.absoluteFillObject,
             alignItems: 'center',
             justifyContent: 'center',
-            opacity: streakAnim,
-            transform: [{ scale: streakAnim.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }],
+            opacity: rhythmAnim,
+            transform: [{ scale: rhythmAnim.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }],
           }}
         >
           <Pressable style={StyleSheet.absoluteFillObject} onPress={navigateAway} />
@@ -1275,15 +1277,13 @@ export default function SessionScreen() {
             }}
             onPress={navigateAway}
           >
-            <Text style={{ fontSize: 64 }}>🔥</Text>
+            <Text style={{ fontSize: 64 }}>📅</Text>
             <Text style={{ fontSize: 34, fontWeight: '800', color: '#FAC775', letterSpacing: -0.5 }}>+1</Text>
             <Text style={{ fontSize: 22, fontWeight: '800', color: '#FFFFFF', textAlign: 'center', letterSpacing: -0.3 }}>
-              {streakPopup === 1 ? 'Streak started!' : `${streakPopup} day streak!`}
+              {rhythmPopupCopy(rhythmPopup.days, rhythmPopup.target).title}
             </Text>
             <Text style={{ fontSize: 13, color: 'rgba(255,255,255,0.55)', textAlign: 'center', lineHeight: 19 }}>
-              {streakPopup === 1
-                ? 'First check-in done. Come back tomorrow!'
-                : 'You checked in today. Keep it going!'}
+              {rhythmPopupCopy(rhythmPopup.days, rhythmPopup.target).body}
             </Text>
             <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.2)', marginTop: 4 }}>tap to dismiss</Text>
           </Pressable>
@@ -1296,7 +1296,7 @@ export default function SessionScreen() {
           cardRef={topicNailedCardRef}
           topicName={shareCardData.topicName ?? ''}
           subjectName={shareCardData.subjectName ?? ''}
-          streak={shareCardData.streak}
+          weekDays={shareCardData.weekDays}
           startConf={shareCardData.startConf ?? 1}
           sessionsToNail={shareCardData.sessionsToNail ?? 1}
         />
@@ -1307,14 +1307,14 @@ export default function SessionScreen() {
           subjectName={shareCardData.subjectName ?? ''}
           topicCount={shareCardData.topicCount ?? 0}
           domainBars={shareCardData.domainBars ?? []}
-          streak={shareCardData.streak}
+          weekDays={shareCardData.weekDays}
         />
       )}
       {badgeToast && BADGE_BY_ID.get(badgeToast) && (
         <BadgeUnlockCard
           cardRef={badgeCardRef}
           badge={BADGE_BY_ID.get(badgeToast)!}
-          streak={0}
+          weekDays={0}
         />
       )}
 

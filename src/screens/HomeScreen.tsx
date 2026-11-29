@@ -20,8 +20,8 @@ import { loadPlan } from '../services/storage/planStorage';
 import { loadTopics } from '../services/storage/nailexamsStorage';
 import { loadAttempts } from '../services/storage/practiceStorage';
 import { loadPlanConfig } from '../services/storage/planStorage';
-import { computeCheckinStreak } from '../utils/streak';
-import { maybePromptOnStreak } from '../utils/reviewPrompt';
+import { computeWeeklyRhythm, rhythmLabel, type WeeklyRhythm } from '../utils/rhythm';
+import { maybePromptOnRhythm } from '../utils/reviewPrompt';
 import { loadEarnedBadgeIds } from '../services/badges/badgeService';
 import { BADGE_CATALOG, BADGE_BY_ID } from '../types/badges';
 
@@ -328,7 +328,7 @@ export default function HomeScreen() {
   const [balanceWarning, setBalanceWarning] = useState<ReturnType<typeof computeBalanceWarning>>(null);
   const [warnDismissed, setWarnDismissed] = useState(false);
   const [earnedCount, setEarnedCount] = useState(0);
-  const [streak, setStreak] = useState(0);
+  const [rhythm, setRhythm] = useState<WeeklyRhythm | null>(null);
   const [attempts, setAttempts] = useState<PracticeAttempt[]>([]);
   const [attemptsLoaded, setAttemptsLoaded] = useState(false);
   const [weeklyCardOpen, setWeeklyCardOpen] = useState(false);
@@ -354,7 +354,7 @@ export default function HomeScreen() {
     setWeekCheckins(uniqueTopics.size);
     // Balance warning — reset dismiss on reload so fresh state is shown
     setWarnDismissed(false);
-    setStreak(computeCheckinStreak(attempts));
+    setRhythm(computeWeeklyRhythm(attempts, new Date(), config.studyDays?.length ?? 5));
     setBalanceWarning(computeBalanceWarning(subjects, t, attempts, p));
     const ids = await loadEarnedBadgeIds();
     setEarnedCount(ids.filter((id) => BADGE_BY_ID.get(id)?.tier !== 'Hidden').length);
@@ -364,8 +364,8 @@ export default function HomeScreen() {
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   useEffect(() => {
-    if (streak > 0) void maybePromptOnStreak(streak);
-  }, [streak]);
+    if (rhythm) void maybePromptOnRhythm(rhythm.rhythmWeeks);
+  }, [rhythm]);
 
   const email        = user?.email ?? '—';
   const avatarLetter = user?.email ? user.email[0].toUpperCase() : '?';
@@ -557,10 +557,15 @@ export default function HomeScreen() {
             <Text style={styles.statLabel}>Checked in</Text>
           </View>
           <View style={styles.statCell}>
-            <Text style={[styles.statVal, { color: streak > 0 ? '#EF9F27' : undefined }]}>
-              {streak > 0 ? `${streak}🔥` : '—'}
+            <Text style={[styles.statVal, { color: (rhythm?.daysThisWeek ?? 0) > 0 ? '#EF9F27' : undefined }]}>
+              {rhythm ? `${rhythm.daysThisWeek}/${rhythm.target}` : '—'}
             </Text>
-            <Text style={styles.statLabel}>Streak</Text>
+            <Text
+              style={styles.statLabel}
+              accessibilityLabel={rhythm ? `This week: ${rhythmLabel(rhythm)}` : undefined}
+            >
+              This week
+            </Text>
           </View>
           <Pressable
             style={styles.statCell}
