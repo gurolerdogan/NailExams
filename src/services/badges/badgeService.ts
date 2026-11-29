@@ -8,6 +8,7 @@ import { loadAttempts } from '../storage/practiceStorage';
 import { loadTopics, loadSubjects, loadProfile } from '../storage/nailexamsStorage';
 import { loadPlan } from '../storage/planStorage';
 import { computeWeeklyRhythm, type WeeklyRhythm } from '../../utils/rhythm';
+import { buildCheckinIndex, isSessionDone, type CheckinIndex } from '../../utils/sessionDone';
 
 /** Re-based in 2.0 (daily streak → weekly rhythm). Once seen they stay earned, so nobody loses one. */
 const STICKY_IDS: BadgeId[] = ['streak_3', 'streak_7', 'streak_30'];
@@ -27,9 +28,10 @@ function mondayOfWeek(d: Date): Date {
   return m;
 }
 
+/** Every session planned in the week was checked in on its own date (src/utils/sessionDone.ts). */
 function weekCheckedIn(
   plan: WeeklyPlan,
-  topics: Topic[],
+  checkins: CheckinIndex,
   weekStart: Date,
 ): boolean {
   const weekEnd = new Date(weekStart.getTime() + WEEK_MS);
@@ -38,8 +40,7 @@ function weekCheckedIn(
     return d >= weekStart && d < weekEnd;
   });
   if (weekSessions.length === 0) return false;
-  const confMap = new Map(topics.map((t) => [t.id, t.confidence ?? 0]));
-  return weekSessions.every((s) => (confMap.get(s.topicId) ?? 0) > 0);
+  return weekSessions.every((s) => isSessionDone(s, checkins));
 }
 
 // ── Core computation ─────────────────────────────────────────────────────────
@@ -73,18 +74,19 @@ export function computeEarnedBadges(
 
   // Week complete
   if (plan) {
+    const checkins = buildCheckinIndex(attempts);
     const today = new Date();
     // Check last 8 weeks
     for (let w = 0; w < 8; w++) {
       const weekStart = new Date(today.getTime() - w * WEEK_MS);
-      if (weekCheckedIn(plan, topics, mondayOfWeek(weekStart))) {
+      if (weekCheckedIn(plan, checkins, mondayOfWeek(weekStart))) {
         earned.add('week_complete');
         // Check 4-week run
         if (w === 0) {
           let consecutiveWeeks = 1;
           for (let prev = 1; prev <= 3; prev++) {
             const prevWeek = new Date(today.getTime() - prev * WEEK_MS);
-            if (weekCheckedIn(plan, topics, mondayOfWeek(prevWeek))) consecutiveWeeks++;
+            if (weekCheckedIn(plan, checkins, mondayOfWeek(prevWeek))) consecutiveWeeks++;
             else break;
           }
           if (consecutiveWeeks >= 4) earned.add('four_week_run');

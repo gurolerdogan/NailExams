@@ -26,6 +26,7 @@ import { loadEarnedBadgeIds } from '../services/badges/badgeService';
 import { BADGE_CATALOG, BADGE_BY_ID } from '../types/badges';
 
 import { computeBalanceWarning } from '../utils/balance';
+import { buildCheckinIndex, datesAllDone } from '../utils/sessionDone';
 import type { WeeklyPlan } from '../types/plan';
 import type { Topic } from '../types/models';
 import type { AppTabParamList } from '../navigation/TabNavigator';
@@ -474,23 +475,13 @@ export default function HomeScreen() {
     try { await Share.share({ message: lines.join('\n') }); } catch { /* dismissed */ }
   }, [plan, topicConfidenceMap]);
 
-  // Which dates have all their plan sessions' topics checked in
-  const daysAllDone = useMemo(() => {
-    if (!plan) return new Set<string>();
-    const done = new Set<string>();
-    const byDate = new Map<string, string[]>();
-    for (const s of plan.sessions) {
-      const arr = byDate.get(s.date) ?? [];
-      arr.push(s.topicId);
-      byDate.set(s.date, arr);
-    }
-    for (const [date, topicIds] of byDate) {
-      if (topicIds.every((id) => (topicConfidenceMap.get(id) ?? 0) > 0)) {
-        done.add(date);
-      }
-    }
-    return done;
-  }, [plan, topicConfidenceMap]);
+  // Dates where every plan session was checked in on that date (src/utils/sessionDone.ts).
+  // Not "the topic has a confidence": the rolling plan brings checked-in topics back.
+  const checkinIndex = useMemo(() => buildCheckinIndex(attempts), [attempts]);
+  const daysAllDone = useMemo(
+    () => (plan ? datesAllDone(plan.sessions, checkinIndex) : new Set<string>()),
+    [plan, checkinIndex],
+  );
 
   // ── Weekly "show someone" card ─────────────────────────────────────────────
   // Derived from local attempts each time Home loads; nothing is stored.
@@ -903,7 +894,7 @@ export default function HomeScreen() {
                           })}
                         >
                           <Text style={styles.sessionStartBtnText}>
-                            {checkedIn ? 'Mark again' : 'Start →'}
+                            {checkinIndex.get(item.topicId)?.has(item.date) ? 'Mark again' : 'Start →'}
                           </Text>
                         </Pressable>
                       )}

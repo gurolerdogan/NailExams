@@ -21,6 +21,7 @@ import { loadTopics } from '../services/storage/nailexamsStorage';
 import { loadAttempts } from '../services/storage/practiceStorage';
 import { computeWeeklyRhythm, rhythmLabel, type WeeklyRhythm } from '../utils/rhythm';
 import { getTopicWeight, getEstimatedMinutes } from '../utils/catalog';
+import { buildCheckinIndex, isSessionDone, type CheckinIndex } from '../utils/sessionDone';
 import type { AppTabParamList } from '../navigation/TabNavigator';
 import EmptyState from '../components/EmptyState';
 import { TILE_PALETTE } from '../constants/palette';
@@ -266,6 +267,7 @@ export default function PlanScreen() {
     const [p, t, attempts, config] = await Promise.all([loadPlan(), loadTopics(), loadAttempts(), loadPlanConfig()]);
     setPlan(p);
     setTopics(t);
+    setCheckins(buildCheckinIndex(attempts));
     setRhythm(computeWeeklyRhythm(attempts, new Date(), config.studyDays?.length ?? 5));
   }, []);
 
@@ -274,6 +276,8 @@ export default function PlanScreen() {
 
   // ── Derived ──────────────────────────────────────────────────────────────────
   const [rhythm, setRhythm] = useState<WeeklyRhythm | null>(null);
+  // Done = checked in on the session's own date (src/utils/sessionDone.ts), not "has a confidence".
+  const [checkins, setCheckins] = useState<CheckinIndex>(() => new Map());
 
   const totalCount = plan?.sessions.length ?? 0;
 
@@ -285,8 +289,8 @@ export default function PlanScreen() {
   }, [topics]);
 
   const checkedInCount = useMemo(
-    () => plan?.sessions.filter((s) => (topicConfidence.get(s.topicId) ?? 0) > 0).length ?? 0,
-    [plan, topicConfidence],
+    () => plan?.sessions.filter((s) => isSessionDone(s, checkins)).length ?? 0,
+    [plan, checkins],
   );
 
   // Sessions for the selected week (Mon–Sun)
@@ -525,7 +529,7 @@ export default function PlanScreen() {
               const d = isoToDate(date);
               const isToday = date === todayISO;
               const dayLabel = d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
-              const allDone = sessions.every((s) => (topicConfidence.get(s.topicId) ?? 0) > 0);
+              const allDone = sessions.every((s) => isSessionDone(s, checkins));
 
               return (
                 <View key={date}>
@@ -571,6 +575,7 @@ export default function PlanScreen() {
                     const palette = TILE_PALETTE[paletteIdx];
                     const conf = topicConfidence.get(session.topicId) ?? 0;
                     const checkedIn = conf > 0;
+                    const doneOnDay = isSessionDone(session, checkins);
                     const topicName = session.title.split(' — ')[1] ?? session.title;
                     const weight = getTopicWeight(topicName);
                     const mins = getEstimatedMinutes(topicName);
@@ -618,7 +623,7 @@ export default function PlanScreen() {
                           </View>
                         ) : (
                           <Pressable style={styles.startBtn} onPress={() => openPractice(session)}>
-                            <Text style={styles.startBtnText}>{checkedIn ? 'Mark again' : 'Start →'}</Text>
+                            <Text style={styles.startBtnText}>{doneOnDay ? 'Mark again' : 'Start →'}</Text>
                           </Pressable>
                         )}
                       </Pressable>
