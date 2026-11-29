@@ -1,20 +1,42 @@
 import 'dotenv/config';
+import fs from 'fs';
+import path from 'path';
 import type { ExpoConfig } from 'expo/config';
 
 const PROD_BUNDLE_ID = 'com.gurolerdogan.nailexams';
 const STAGING_BUNDLE_ID = 'com.gurolerdogan.nailexams.staging';
 
+/** Production Firebase identifiers, read from the committed production plist (the source of
+ * truth for the App Store build). Empty if the file can't be read. */
+function productionFirebaseIds(): { apiKey?: string; senderId?: string; appId?: string } {
+  try {
+    const plist = fs.readFileSync(path.join(__dirname, 'GoogleService-Info.plist'), 'utf8');
+    const get = (key: string) =>
+      plist.match(new RegExp(`<key>${key}</key>\\s*<string>([^<]*)</string>`))?.[1];
+    return { apiKey: get('API_KEY'), senderId: get('GCM_SENDER_ID'), appId: get('GOOGLE_APP_ID') };
+  } catch {
+    return {};
+  }
+}
+
 /**
  * Staging (eas.json `qa-simulator` profile) must talk to the separate `nailexams-staging`
  * Firebase project and never to production, and production must never point at staging.
+ * Firebase Auth routes by apiKey, not projectId, so every value is checked against the
+ * projectId, and staging also rejects the production apiKey / sender id / appId.
  * Fails the build/config loudly instead of shipping a mixed-up binary.
  */
 function assertFirebaseEnv(appEnv: string): void {
-  const projectId = process.env.FIREBASE_PROJECT_ID ?? '';
-  const values = [
-    process.env.FIREBASE_API_KEY, process.env.FIREBASE_AUTH_DOMAIN, projectId,
-    process.env.FIREBASE_STORAGE_BUCKET, process.env.FIREBASE_MESSAGING_SENDER_ID, process.env.FIREBASE_APP_ID,
-  ];
+  const env = {
+    apiKey: process.env.FIREBASE_API_KEY ?? '',
+    authDomain: process.env.FIREBASE_AUTH_DOMAIN ?? '',
+    projectId: process.env.FIREBASE_PROJECT_ID ?? '',
+    storageBucket: process.env.FIREBASE_STORAGE_BUCKET ?? '',
+    senderId: process.env.FIREBASE_MESSAGING_SENDER_ID ?? '',
+    appId: process.env.FIREBASE_APP_ID ?? '',
+  };
+  const values = Object.values(env);
+  const { projectId } = env;
   if (appEnv === 'staging') {
     if (values.some((v) => !v || v.startsWith('PASTE_'))) {
       throw new Error(
@@ -25,8 +47,28 @@ function assertFirebaseEnv(appEnv: string): void {
     if (!projectId.includes('staging')) {
       throw new Error(`APP_ENV=staging must use the staging Firebase project, got "${projectId}".`);
     }
-  } else if (projectId.includes('staging')) {
+    const prod = productionFirebaseIds();
+    if (
+      (prod.apiKey && env.apiKey === prod.apiKey) ||
+      (prod.senderId && env.senderId === prod.senderId) ||
+      (prod.appId && env.appId === prod.appId)
+    ) {
+      throw new Error('APP_ENV=staging is using the production Firebase apiKey / sender id / appId.');
+    }
+  } else if (values.some((v) => v.includes('staging'))) {
     throw new Error(`APP_ENV=${appEnv} must not use the staging Firebase project "${projectId}".`);
+  }
+
+  // Every value must belong to the same project. Production values may be EAS server vars that
+  // aren't visible when the config is resolved locally, so only check once all six are present.
+  if (values.every((v) => v)) {
+    const mismatch: string[] = [];
+    if (env.authDomain !== `${projectId}.firebaseapp.com`) mismatch.push('FIREBASE_AUTH_DOMAIN');
+    if (!env.storageBucket.startsWith(`${projectId}.`)) mismatch.push('FIREBASE_STORAGE_BUCKET');
+    if (!env.appId.includes(`:${env.senderId}:`)) mismatch.push('FIREBASE_APP_ID');
+    if (mismatch.length) {
+      throw new Error(`Firebase values don't match project "${projectId}": ${mismatch.join(', ')}.`);
+    }
   }
 }
 

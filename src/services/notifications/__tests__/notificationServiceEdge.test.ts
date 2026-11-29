@@ -19,7 +19,7 @@ jest.mock('expo-notifications', () => ({
 }));
 
 let mockSettings = { mainEnabled: true, extraEnabled: false, extraHour: 20, extraMinute: 0 };
-let mockState = { sent: [] as number[], pending: [] as number[] };
+let mockState = { sent: [] as number[], pending: [] as number[], extraSent: [] as number[], extraPending: [] as number[] };
 const mockSaveState = jest.fn(async (_s: unknown) => {});
 jest.mock('../../storage/notificationStorage', () => ({
   loadNotifSettings: jest.fn(async () => mockSettings),
@@ -51,7 +51,7 @@ beforeEach(() => {
   mockExisting = [];
   mockPermission = 'granted';
   mockSettings = { mainEnabled: true, extraEnabled: false, extraHour: 20, extraMinute: 0 };
-  mockState = { sent: [], pending: [] };
+  mockState = { sent: [], pending: [], extraSent: [], extraPending: [] };
   mockAttempts = [];
   mockProfile = null;
   mockUid = 'u1';
@@ -103,7 +103,7 @@ describe('delivered bookkeeping (back-off input)', () => {
   it('pending times now in the past are recorded as sent; new pending = what was just scheduled', async () => {
     const yesterday6pm = new Date(2026, 10, 30, 18, 0).getTime();
     const tomorrow6pm = new Date(2026, 11, 2, 18, 0).getTime();
-    mockState = { sent: [], pending: [yesterday6pm, tomorrow6pm] };
+    mockState = { sent: [], pending: [yesterday6pm, tomorrow6pm], extraSent: [], extraPending: [] };
     await scheduleStudyReminder();
     const saved = mockSaveState.mock.calls[0][0] as { sent: number[]; pending: number[] };
     expect(saved.sent).toEqual([yesterday6pm]);

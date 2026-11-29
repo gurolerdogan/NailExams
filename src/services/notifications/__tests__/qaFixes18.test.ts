@@ -23,10 +23,12 @@ jest.mock('expo-notifications', () => ({
 }));
 
 let mockSettings = { mainEnabled: true, extraEnabled: false, extraHour: 20, extraMinute: 0 };
+const emptyState = () => ({ sent: [] as number[], pending: [] as number[], extraSent: [] as number[], extraPending: [] as number[] });
+let mockState = emptyState();
 jest.mock('../../storage/notificationStorage', () => ({
   loadNotifSettings: jest.fn(async () => mockSettings),
-  loadReminderState: jest.fn(async () => ({ sent: [], pending: [] })),
-  saveReminderState: jest.fn(async () => {}),
+  loadReminderState: jest.fn(async () => mockState),
+  saveReminderState: jest.fn(async (s: typeof mockState) => { mockState = s; }),
 }));
 let mockPlan: WeeklyPlan | null = null;
 let mockAttempts: PracticeAttempt[] = [];
@@ -64,6 +66,7 @@ beforeEach(() => {
   mockAttempts = [];
   mockProfile = null;
   mockOnboarded = true;
+  mockState = emptyState();
 });
 
 afterEach(() => {
@@ -143,6 +146,36 @@ describe('bug 3: extra reminder follows the same rules (rolling one-shots)', () 
     expect(buildExtraSchedule({ ...base(), examDates: exams }, 20 * 60, EXTRA_REMINDERS[0], false)).toEqual([]);
     expect(buildExtraSchedule(base(), 18 * 60, EXTRA_REMINDERS[0], true)).toEqual([]); // 18:00 = default usual
     expect(buildExtraSchedule(base(), 18 * 60, EXTRA_REMINDERS[0], false).length).toBeGreaterThan(0);
+  });
+
+  it('main off, extra on: backs off across rebuilds (app opened daily, no check-in)', async () => {
+    mockSettings = { ...mockSettings, mainEnabled: false, extraEnabled: true, extraHour: 20, extraMinute: 0 };
+    const fired: string[] = [];
+    // Open the app at 10:00 every day for 8 days without checking in. Each rebuild replaces the
+    // schedule, so what actually reaches the student is the first extra still pending from the
+    // previous rebuild once its time has passed.
+    for (let d = 0; d < 8; d++) {
+      jest.setSystemTime(new Date(2026, 11, 1 + d, 10, 0));
+      mockSchedule.mockClear();
+      await scheduleStudyReminder();
+      const first = extraDays()[0];
+      if (first === isoOf(new Date(2026, 11, 1 + d))) fired.push(first);
+    }
+    // Same back-off as the main reminder: 2 daily, then every other day (not every day).
+    expect(fired).toEqual(['2026-12-01', '2026-12-02', '2026-12-04', '2026-12-06', '2026-12-08']);
+    expect(mockState.extraSent.length).toBe(4); // 1, 2, 4, 6 Dec delivered before the 8 Dec rebuild
+    expect(mockState.sent).toEqual([]); // main reminder off: nothing counted as main
+  });
+
+  it('main off, extra on: a check-in resets the extra back-off', async () => {
+    mockSettings = { ...mockSettings, mainEnabled: false, extraEnabled: true, extraHour: 20, extraMinute: 0 };
+    mockState = { ...emptyState(), extraSent: [new Date(2026, 10, 29, 20).getTime(), new Date(2026, 10, 30, 20).getTime()] };
+    await scheduleStudyReminder();
+    expect(extraDays()[0]).toBe('2026-12-02'); // 2 ignored → every other day: not tonight
+    mockSchedule.mockClear();
+    mockAttempts = [{ id: 'a1', subjectId: 's1', topicId: 't1', ts: new Date(2026, 11, 1, 9, 0).getTime(), confidence: 3 }];
+    await scheduleStudyReminder();
+    expect(extraDays().slice(0, 2)).toEqual(['2026-12-02', '2026-12-03']); // back to daily after the check-in
   });
 
   it('cancels the old repeating ne-extra-reminder from the 1.8 beta', async () => {
