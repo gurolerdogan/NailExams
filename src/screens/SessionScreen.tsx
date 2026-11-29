@@ -5,6 +5,8 @@ import {
   AppState,
   Easing,
   Image,
+  InputAccessoryView,
+  Keyboard,
   KeyboardAvoidingView,
   Linking,
   Platform,
@@ -59,6 +61,8 @@ import {
   computeReveal, revealCopy, compareToLastTime, lastTimeCopy, suggestedHelperCopy, type Reveal,
 } from '../utils/selfMark';
 
+/** Shared iOS keyboard accessory (Done bar) for the blurt-phase text inputs. */
+const BLURT_KEYBOARD_BAR_ID = 'blurt-keyboard-bar';
 const CONF_BAR_COLORS = ['#E24B4A', '#EF9F27', '#FAC775', '#97C459', '#1D9E75'];
 
 // Height of each digit row in the rolling-column timer display.
@@ -246,7 +250,22 @@ function createStyles(theme: Theme) {
       backgroundColor: theme.colors.inputBg,
       marginBottom: 12,
       minHeight: 170,
+      maxHeight: 260, // long blurts scroll inside the box so the CTA stays close
       textAlignVertical: 'top',
+    },
+    keyboardBar: {
+      flexDirection: 'row',
+      justifyContent: 'flex-end',
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      backgroundColor: theme.colors.inputBg,
+      borderTopWidth: 0.5,
+      borderTopColor: theme.colors.inputBorder,
+    },
+    keyboardBarDone: {
+      fontSize: 16,
+      fontWeight: '600',
+      color: theme.colors.buttonPrimaryBg,
     },
     photoRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
     photoBtn: {
@@ -833,6 +852,7 @@ export default function SessionScreen() {
         <ScrollView
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
         >
           {/* ── Session context tile ── */}
           <View style={styles.sessionTile}>
@@ -1075,6 +1095,7 @@ export default function SessionScreen() {
                 style={styles.blurtInput}
                 multiline
                 editable={!busy}
+                inputAccessoryViewID={BLURT_KEYBOARD_BAR_ID}
               />
 
               {blurtPhoto ? (
@@ -1115,6 +1136,7 @@ export default function SessionScreen() {
                   style={styles.noteInput}
                   multiline
                   editable={!busy}
+                  inputAccessoryViewID={BLURT_KEYBOARD_BAR_ID}
                 />
               )}
 
@@ -1234,6 +1256,23 @@ export default function SessionScreen() {
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
+
+      {/* iOS: multiline return inserts a newline, so give the blurt keyboard a Done bar
+          (QA 2.0 Stage 2: the keyboard could cover "Check it against my notes →"). */}
+      {Platform.OS === 'ios' && (
+        <InputAccessoryView nativeID={BLURT_KEYBOARD_BAR_ID}>
+          <View style={styles.keyboardBar}>
+            <Pressable
+              onPress={() => Keyboard.dismiss()}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Done, hide keyboard"
+            >
+              <Text style={styles.keyboardBarDone}>Done</Text>
+            </Pressable>
+          </View>
+        </InputAccessoryView>
+      )}
 
       {/* Celebration overlay */}
       {celebration && (
