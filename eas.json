@@ -54,7 +54,8 @@
   "submit": {
     "production": {
       "ios": {
-        "appleId": "gurolerdogan@gmail.com"
+        "appleId": "gurolerdogan@gmail.com",
+        "ascAppId": "6768341925"
       }
     }
   }
