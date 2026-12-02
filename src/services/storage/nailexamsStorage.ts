@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getJson, setJson, removeKey } from './storage';
 import { CURRENT_STORAGE_VERSION, STORAGE_KEYS } from './keys';
+import { getActiveUserId } from './userScope';
+import { deleteBlurtFolder } from '../blurt/blurtFiles';
 import type { Subject, Topic, UserProfile } from '../../types/models';
 
 export async function ensureStorageVersion(): Promise<number> {
@@ -65,10 +67,20 @@ export async function clearOnboardingDone(): Promise<void> {
 }
 
 // Wipe all NailExams local data for the current user (for Settings reset)
+// Also deletes this user's blurt photos (documentDirectory/blurts/<uid>/).
 export async function wipeAll(): Promise<void> {
-  await Promise.all(
-    Object.values(STORAGE_KEYS).map((key) => removeKey(key)),
-  );
+  await Promise.all([
+    ...Object.values(STORAGE_KEYS).map((key) => removeKey(key)),
+    deleteBlurtFolder(getActiveUserId()),
+  ]);
+}
+
+// Wipe a specific user's data by uid, independent of the currently active user scope.
+// Used on account deletion, where the auth listener may clear the active scope mid-flow.
+export async function wipeAllForUser(uid: string): Promise<void> {
+  const keys = Object.values(STORAGE_KEYS);
+  await AsyncStorage.multiRemove([...keys.map((key) => `${key}_${uid}`), ...keys]);
+  await deleteBlurtFolder(uid); // blurt photos (minors' handwriting) must not outlive the account
 }
 
 // One-time migration: move un-scoped keys → UID-scoped keys for existing users.

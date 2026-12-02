@@ -1,15 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Platform,
-  Pressable,
-  ScrollView,
-  Share,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import ViewShot, { type ViewShotRef } from 'react-native-view-shot';
+import ViewShot from 'react-native-view-shot';
 
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -87,15 +79,23 @@ function ConfidenceChart({
   return (
     <View style={{ gap: 6 }}>
       {weeks.map((w, i) => {
-        const conf     = Math.round(w.avgConf); // 1–5
+        const conf = Math.round(w.avgConf); // 1–5
         const barColor = CONF_COLORS[conf - 1] ?? accentColor;
-        const pct      = w.count / maxCount;
+        const pct = w.count / maxCount;
         return (
           <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Text style={{ fontSize: 10, color: textMuted, width: 36, textAlign: 'right' }}>
               {w.weekLabel}
             </Text>
-            <View style={{ flex: 1, height: 22, backgroundColor: cardBg, borderRadius: 6, overflow: 'hidden' }}>
+            <View
+              style={{
+                flex: 1,
+                height: 22,
+                backgroundColor: cardBg,
+                borderRadius: 6,
+                overflow: 'hidden',
+              }}
+            >
               <View
                 style={{
                   width: `${Math.max(pct * 100, 4)}%`,
@@ -121,19 +121,26 @@ function ConfidenceChart({
 function createStyles(theme: Theme) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: theme.colors.screenBg },
-    content:   { padding: 16, paddingBottom: 48 },
+    content: { padding: 16, paddingBottom: 48 },
 
     screenTitle: {
-      fontSize: 22, fontWeight: theme.fonts.headingWeight,
-      color: theme.colors.textPrimary, marginBottom: 4,
-      fontFamily: theme.fonts.heading, letterSpacing: theme.fonts.letterSpacingHeading,
+      fontSize: 22,
+      fontWeight: theme.fonts.headingWeight,
+      color: theme.colors.textPrimary,
+      marginBottom: 4,
+      fontFamily: theme.fonts.heading,
+      letterSpacing: theme.fonts.letterSpacingHeading,
     },
     screenSub: { fontSize: 13, color: theme.colors.textMuted, marginBottom: 20 },
 
     rangeRow: { flexDirection: 'row', gap: 8, marginBottom: 20 },
     rangeChip: {
-      flex: 1, paddingVertical: 8, borderRadius: theme.radii.button,
-      alignItems: 'center', borderWidth: 1, borderColor: theme.colors.cardBorder,
+      flex: 1,
+      paddingVertical: 8,
+      borderRadius: theme.radii.button,
+      alignItems: 'center',
+      borderWidth: 1,
+      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.cardBg,
     },
     rangeChipActive: {
@@ -144,50 +151,83 @@ function createStyles(theme: Theme) {
     rangeChipTextActive: { color: theme.colors.buttonPrimaryText },
 
     subjectPill: {
-      flexDirection: 'row', gap: 8, marginBottom: 20,
+      flexDirection: 'row',
+      gap: 8,
+      marginBottom: 20,
     },
     pill: {
-      paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20,
-      backgroundColor: theme.colors.cardBg, borderWidth: 1, borderColor: theme.colors.cardBorder,
+      paddingHorizontal: 14,
+      paddingVertical: 7,
+      borderRadius: 20,
+      backgroundColor: theme.colors.cardBg,
+      borderWidth: 1,
+      borderColor: theme.colors.cardBorder,
     },
-    pillActive: { backgroundColor: theme.colors.buttonPrimaryBg, borderColor: theme.colors.buttonPrimaryBg },
+    pillActive: {
+      backgroundColor: theme.colors.buttonPrimaryBg,
+      borderColor: theme.colors.buttonPrimaryBg,
+    },
     pillText: { fontSize: 12, fontWeight: '600', color: theme.colors.textPrimary },
     pillTextActive: { color: theme.colors.buttonPrimaryText },
 
     card: {
-      backgroundColor: theme.colors.cardBg, borderRadius: theme.radii.card,
-      padding: 14, marginBottom: 14,
+      backgroundColor: theme.colors.cardBg,
+      borderRadius: theme.radii.card,
+      padding: 14,
+      marginBottom: 14,
     },
-    cardTitle: { fontSize: 13, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 12 },
+    cardTitle: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: theme.colors.textPrimary,
+      marginBottom: 12,
+    },
 
     statsRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
     statCard: { flex: 1, backgroundColor: theme.colors.cardBg, borderRadius: 12, padding: 10 },
-    statVal:  { fontSize: 22, fontWeight: '700', color: theme.colors.textPrimary },
+    statVal: { fontSize: 22, fontWeight: '700', color: theme.colors.textPrimary },
     statLabel: { fontSize: 11, color: theme.colors.textMuted, marginTop: 1 },
 
     topicRow: {
-      flexDirection: 'row', alignItems: 'center', gap: 10,
-      paddingVertical: 9, borderBottomWidth: 0.5, borderBottomColor: theme.colors.divider,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingVertical: 9,
+      borderBottomWidth: 0.5,
+      borderBottomColor: theme.colors.divider,
     },
     topicDot: { width: 8, height: 8, borderRadius: 4, flexShrink: 0 },
     topicName: { flex: 1, fontSize: 13, color: theme.colors.textPrimary },
     topicConf: { fontSize: 12, fontWeight: '700' },
 
     shareBtn: {
-      backgroundColor: theme.colors.buttonPrimaryBg, borderRadius: theme.radii.button,
-      paddingVertical: 14, alignItems: 'center', marginTop: 4,
+      backgroundColor: theme.colors.buttonPrimaryBg,
+      borderRadius: theme.radii.button,
+      paddingVertical: 14,
+      alignItems: 'center',
+      marginTop: 4,
     },
     shareBtnText: { fontSize: 14, fontWeight: '600', color: theme.colors.buttonPrimaryText },
 
     lockedBanner: {
-      alignItems: 'center', padding: 40, gap: 12,
+      alignItems: 'center',
+      padding: 40,
+      gap: 12,
     },
     lockedEmoji: { fontSize: 40 },
     lockedTitle: { fontSize: 18, fontWeight: '700', color: theme.colors.textPrimary },
-    lockedSub:   { fontSize: 13, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 19 },
+    lockedSub: {
+      fontSize: 13,
+      color: theme.colors.textSecondary,
+      textAlign: 'center',
+      lineHeight: 19,
+    },
     lockedBtn: {
-      backgroundColor: theme.colors.buttonPrimaryBg, borderRadius: theme.radii.button,
-      paddingHorizontal: 24, paddingVertical: 12, marginTop: 4,
+      backgroundColor: theme.colors.buttonPrimaryBg,
+      borderRadius: theme.radii.button,
+      paddingHorizontal: 24,
+      paddingVertical: 12,
+      marginTop: 4,
     },
     lockedBtnText: { fontSize: 14, fontWeight: '600', color: theme.colors.buttonPrimaryText },
   });
@@ -195,17 +235,17 @@ function createStyles(theme: Theme) {
 
 export default function AnalyticsScreen() {
   const { subjects } = useAuth();
-  const { theme }    = useTheme();
-  const { isPlus }   = usePlus();
+  const { theme } = useTheme();
+  const { isPlus } = usePlus();
 
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const [attempts, setAttempts]       = useState<PracticeAttempt[]>([]);
-  const [topics, setTopics]           = useState<Topic[]>([]);
-  const [range, setRange]             = useState<Range>(30);
+  const [attempts, setAttempts] = useState<PracticeAttempt[]>([]);
+  const [topics, setTopics] = useState<Topic[]>([]);
+  const [range, setRange] = useState<Range>(30);
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(null);
-  const [sharing, setSharing]         = useState(false);
-  const cardRef = useRef<ViewShotRef>(null);
+  const [sharing, setSharing] = useState(false);
+  const cardRef = useRef<ViewShot>(null);
 
   const load = useCallback(async () => {
     const [a, t] = await Promise.all([loadAttempts(), loadTopics()]);
@@ -213,8 +253,14 @@ export default function AnalyticsScreen() {
     setTopics(t);
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
-  useFocusEffect(useCallback(() => { void load(); }, [load]));
+  useEffect(() => {
+    void load();
+  }, [load]);
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
 
   // Auto-select first subject
   useEffect(() => {
@@ -232,9 +278,10 @@ export default function AnalyticsScreen() {
   const cutoff = useMemo(() => Date.now() - range * 24 * 60 * 60 * 1000, [range]);
 
   const filteredAttempts = useMemo(
-    () => attempts.filter(
-      (a) => a.ts >= cutoff && (!selectedSubjectId || a.subjectId === selectedSubjectId),
-    ),
+    () =>
+      attempts.filter(
+        (a) => a.ts >= cutoff && (!selectedSubjectId || a.subjectId === selectedSubjectId),
+      ),
     [attempts, cutoff, selectedSubjectId],
   );
 
@@ -246,9 +293,10 @@ export default function AnalyticsScreen() {
   }, [attempts, selectedSubjectId, range]);
 
   const totalCheckIns = filteredAttempts.length;
-  const avgConfidence = totalCheckIns > 0
-    ? (filteredAttempts.reduce((s, a) => s + a.confidence, 0) / totalCheckIns).toFixed(1)
-    : '—';
+  const avgConfidence =
+    totalCheckIns > 0
+      ? (filteredAttempts.reduce((s, a) => s + a.confidence, 0) / totalCheckIns).toFixed(1)
+      : '—';
 
   // Most-improved topics in the range (last confidence vs first confidence)
   const topicTrend = useMemo(() => {
@@ -261,7 +309,7 @@ export default function AnalyticsScreen() {
     return Array.from(byTopic.entries())
       .map(([topicId, atts]) => {
         const sorted = [...atts].sort((a, b) => a.ts - b.ts);
-        const delta  = sorted[sorted.length - 1].confidence - sorted[0].confidence;
+        const delta = sorted[sorted.length - 1].confidence - sorted[0].confidence;
         const latest = sorted[sorted.length - 1].confidence;
         return { topicId, delta, latest, count: sorted.length };
       })
@@ -277,8 +325,13 @@ export default function AnalyticsScreen() {
     try {
       // Try image card first
       let uri: string | null = null;
-      if (cardRef.current?.capture) {
-        try { uri = await (cardRef.current as ViewShotRef).capture(); } catch { /* fall through */ }
+      const capture = cardRef.current?.capture;
+      if (capture) {
+        try {
+          uri = await capture.call(cardRef.current);
+        } catch {
+          /* fall through */
+        }
       }
 
       if (uri) {
@@ -307,8 +360,14 @@ export default function AnalyticsScreen() {
         lines.push(`\nGenerated with NailExams`);
         await Share.share({ message: lines.join('\n') });
       }
-      void logEvent('progress_shared', { range, subjectId: selectedSubjectId, format: uri ? 'image' : 'text' });
-    } catch { /* user dismissed */ }
+      void logEvent('progress_shared', {
+        range,
+        subjectId: selectedSubjectId,
+        format: uri ? 'image' : 'text',
+      });
+    } catch {
+      /* user dismissed */
+    }
     setSharing(false);
   };
 
@@ -318,8 +377,8 @@ export default function AnalyticsScreen() {
         <Text style={styles.lockedEmoji}>📊</Text>
         <Text style={styles.lockedTitle}>Analytics · Plus</Text>
         <Text style={styles.lockedSub}>
-          See your confidence trend over time, track your most improved topics,
-          and share your progress. Available on NailExams Plus.
+          See your confidence trend over time, track your most improved topics, and share your
+          progress. Available on NailExams Plus.
         </Text>
       </ScrollView>
     );
@@ -353,15 +412,20 @@ export default function AnalyticsScreen() {
               style={[styles.pill, !selectedSubjectId && styles.pillActive]}
               onPress={() => setSelectedSubjectId(null)}
             >
-              <Text style={[styles.pillText, !selectedSubjectId && styles.pillTextActive]}>All</Text>
+              <Text style={[styles.pillText, !selectedSubjectId && styles.pillTextActive]}>
+                All
+              </Text>
             </Pressable>
             {subjects.map((s) => {
               const palette = TILE_PALETTE[(subjectIdx.get(s.id) ?? 0) % TILE_PALETTE.length];
-              const active  = selectedSubjectId === s.id;
+              const active = selectedSubjectId === s.id;
               return (
                 <Pressable
                   key={s.id}
-                  style={[styles.pill, active && { backgroundColor: palette.bg, borderColor: palette.bg }]}
+                  style={[
+                    styles.pill,
+                    active && { backgroundColor: palette.bg, borderColor: palette.bg },
+                  ]}
                   onPress={() => setSelectedSubjectId(s.id)}
                 >
                   <Text style={[styles.pillText, active && { color: palette.text }]}>{s.name}</Text>
@@ -404,15 +468,17 @@ export default function AnalyticsScreen() {
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Most improved topics</Text>
           {topicTrend.map((t, i) => {
-            const topic   = topicMap.get(t.topicId);
+            const topic = topicMap.get(t.topicId);
             if (!topic) return null;
-            const color   = CONF_COLORS[t.latest - 1];
-            const arrow   = t.delta > 0 ? `↑${t.delta}` : t.delta < 0 ? `↓${Math.abs(t.delta)}` : '→';
-            const isLast  = i === topicTrend.length - 1;
+            const color = CONF_COLORS[t.latest - 1];
+            const arrow = t.delta > 0 ? `↑${t.delta}` : t.delta < 0 ? `↓${Math.abs(t.delta)}` : '→';
+            const isLast = i === topicTrend.length - 1;
             return (
               <View key={t.topicId} style={[styles.topicRow, isLast && { borderBottomWidth: 0 }]}>
                 <View style={[styles.topicDot, { backgroundColor: color }]} />
-                <Text style={styles.topicName} numberOfLines={1}>{topic.name}</Text>
+                <Text style={styles.topicName} numberOfLines={1}>
+                  {topic.name}
+                </Text>
                 <Text style={[styles.topicConf, { color }]}>{arrow}</Text>
                 <Text style={[styles.topicConf, { color, marginLeft: 4 }]}>{t.latest}/5</Text>
               </View>
@@ -422,23 +488,47 @@ export default function AnalyticsScreen() {
       )}
 
       {/* Share */}
-      <Pressable style={[styles.shareBtn, sharing && { opacity: 0.5 }]} onPress={onShare} disabled={sharing}>
+      <Pressable
+        style={[styles.shareBtn, sharing && { opacity: 0.5 }]}
+        onPress={onShare}
+        disabled={sharing}
+      >
         <Text style={styles.shareBtnText}>{sharing ? 'Sharing…' : 'Share progress report'}</Text>
       </Pressable>
 
       {/* Hidden branded card — captured by ViewShot when sharing */}
       <View style={{ position: 'absolute', left: -9999, top: -9999 }}>
         <ViewShot ref={cardRef} options={{ format: 'png', quality: 1 }}>
-          <View style={{
-            width: 360, backgroundColor: '#0A0A0C',
-            borderRadius: 20, padding: 24, gap: 16,
-          }}>
+          <View
+            style={{
+              width: 360,
+              backgroundColor: '#0A0A0C',
+              borderRadius: 20,
+              padding: 24,
+              gap: 16,
+            }}
+          >
             {/* Header */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '800', letterSpacing: -0.5 }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <Text
+                style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '800', letterSpacing: -0.5 }}
+              >
                 NailExams
               </Text>
-              <View style={{ backgroundColor: '#1C1C22', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 }}>
+              <View
+                style={{
+                  backgroundColor: '#1C1C22',
+                  borderRadius: 8,
+                  paddingHorizontal: 10,
+                  paddingVertical: 4,
+                }}
+              >
                 <Text style={{ color: '#888', fontSize: 11, fontWeight: '600' }}>
                   {range}-day report
                 </Text>
@@ -459,7 +549,10 @@ export default function AnalyticsScreen() {
                 { val: `${avgConfidence}/5`, label: 'Avg confidence' },
                 { val: String(weeks.length), label: 'Active weeks' },
               ].map(({ val, label }) => (
-                <View key={label} style={{ flex: 1, backgroundColor: '#1C1C22', borderRadius: 12, padding: 10 }}>
+                <View
+                  key={label}
+                  style={{ flex: 1, backgroundColor: '#1C1C22', borderRadius: 12, padding: 10 }}
+                >
                   <Text style={{ color: '#FFFFFF', fontSize: 20, fontWeight: '700' }}>{val}</Text>
                   <Text style={{ color: '#666', fontSize: 10, marginTop: 2 }}>{label}</Text>
                 </View>
@@ -470,16 +563,35 @@ export default function AnalyticsScreen() {
             {weeks.length > 0 && (
               <View style={{ gap: 5 }}>
                 {weeks.slice(-6).map((w, i) => {
-                  const conf  = Math.round(w.avgConf);
+                  const conf = Math.round(w.avgConf);
                   const color = CONF_COLORS[conf - 1] ?? '#888';
-                  const maxC  = Math.max(...weeks.map((x) => x.count), 1);
+                  const maxC = Math.max(...weeks.map((x) => x.count), 1);
                   return (
                     <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <Text style={{ color: '#555', fontSize: 9, width: 30, textAlign: 'right' }}>{w.weekLabel}</Text>
-                      <View style={{ flex: 1, height: 16, backgroundColor: '#1C1C22', borderRadius: 4, overflow: 'hidden' }}>
-                        <View style={{ width: `${Math.max((w.count / maxC) * 100, 4)}%`, height: '100%', backgroundColor: color, borderRadius: 4 }} />
+                      <Text style={{ color: '#555', fontSize: 9, width: 30, textAlign: 'right' }}>
+                        {w.weekLabel}
+                      </Text>
+                      <View
+                        style={{
+                          flex: 1,
+                          height: 16,
+                          backgroundColor: '#1C1C22',
+                          borderRadius: 4,
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <View
+                          style={{
+                            width: `${Math.max((w.count / maxC) * 100, 4)}%`,
+                            height: '100%',
+                            backgroundColor: color,
+                            borderRadius: 4,
+                          }}
+                        />
                       </View>
-                      <Text style={{ color, fontSize: 9, fontWeight: '700', width: 18 }}>{conf}/5</Text>
+                      <Text style={{ color, fontSize: 9, fontWeight: '700', width: 18 }}>
+                        {conf}/5
+                      </Text>
                     </View>
                   );
                 })}
@@ -489,7 +601,15 @@ export default function AnalyticsScreen() {
             {/* Top improved topics */}
             {topicTrend.slice(0, 3).length > 0 && (
               <View style={{ gap: 6 }}>
-                <Text style={{ color: '#555', fontSize: 10, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                <Text
+                  style={{
+                    color: '#555',
+                    fontSize: 10,
+                    fontWeight: '600',
+                    textTransform: 'uppercase',
+                    letterSpacing: 0.5,
+                  }}
+                >
                   Most improved
                 </Text>
                 {topicTrend.slice(0, 3).map((t) => {
@@ -498,9 +618,16 @@ export default function AnalyticsScreen() {
                   const color = CONF_COLORS[t.latest - 1];
                   const arrow = t.delta > 0 ? `↑${t.delta}` : '→';
                   return (
-                    <View key={t.topicId} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <Text style={{ color, fontWeight: '700', fontSize: 11, width: 24 }}>{arrow}</Text>
-                      <Text style={{ color: '#CCC', fontSize: 12, flex: 1 }} numberOfLines={1}>{topic.name}</Text>
+                    <View
+                      key={t.topicId}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+                    >
+                      <Text style={{ color, fontWeight: '700', fontSize: 11, width: 24 }}>
+                        {arrow}
+                      </Text>
+                      <Text style={{ color: '#CCC', fontSize: 12, flex: 1 }} numberOfLines={1}>
+                        {topic.name}
+                      </Text>
                       <Text style={{ color, fontSize: 11, fontWeight: '700' }}>{t.latest}/5</Text>
                     </View>
                   );
@@ -510,7 +637,7 @@ export default function AnalyticsScreen() {
 
             {/* Footer */}
             <Text style={{ color: '#333', fontSize: 10, textAlign: 'center', marginTop: 4 }}>
-              nailexams.app
+              nailexams.com
             </Text>
           </View>
         </ViewShot>

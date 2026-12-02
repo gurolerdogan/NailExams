@@ -24,7 +24,7 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
       setBusy(true);
       await requestPasswordReset(email);
 
-      await logEvent('password_reset_requested', { email: email.trim() });
+      await logEvent('password_reset_requested', {}); // no email: logEvent forwards to PostHog
       navigation.replace('PasswordResetConfirmation', { email: email.trim() });
     } catch (e) {
       Alert.alert('Reset failed', mapError(e));
@@ -46,7 +46,11 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
         autoCapitalize="none"
       />
 
-      <PrimaryButton title={busy ? 'Sending…' : 'Send reset email'} onPress={onReset} disabled={!canSubmit || busy} />
+      <PrimaryButton
+        title={busy ? 'Sending…' : 'Send reset email'}
+        onPress={onReset}
+        disabled={!canSubmit || busy}
+      />
     </View>
   );
 }

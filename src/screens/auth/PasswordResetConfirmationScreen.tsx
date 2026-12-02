@@ -13,9 +13,7 @@ export default function PasswordResetConfirmationScreen({ route, navigation }: P
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Check your email</Text>
-      <Text style={styles.body}>
-        We sent a password reset link to:
-      </Text>
+      <Text style={styles.body}>We sent a password reset link to:</Text>
       <Text style={styles.email}>{email}</Text>
 
       <PrimaryButton title="Back to login" onPress={() => navigation.navigate('Login')} />

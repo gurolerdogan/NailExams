@@ -11,9 +11,10 @@ import ErrorBoundary from './src/components/ErrorBoundary';
 import { configureGoogleSignIn } from './src/services/auth/authService';
 import {
   requestNotificationPermissions,
-  scheduleStudyReminder,
-  scheduleWeeklySummary,
+  rescheduleAll,
 } from './src/services/notifications/notificationService';
+import { rollAndReschedule } from './src/services/plan/rollAndReschedule';
+import { onAttemptSaved } from './src/services/storage/practiceStorage';
 import { capture, getPostHog } from './src/services/analytics/posthog';
 import {
   isRevenueCatConfigured,
@@ -46,7 +47,6 @@ if (isRevenueCatConfigured()) {
   configureRevenueCat();
 }
 
-
 export default function App() {
   // Request permissions + schedule on first launch; track first app open
   useEffect(() => {
@@ -54,24 +54,31 @@ export default function App() {
     // Force flush so the cold-start event isn't lost before the client warms up
     void getPostHog()?.flush();
 
+    // Scheduling is a no-op until a student is signed in (RootNavigator also triggers it then).
     void requestNotificationPermissions().then((granted) => {
-      if (granted) {
-        void scheduleStudyReminder();
-        void scheduleWeeklySummary();
-      }
+      if (granted) void rescheduleAll();
     });
   }, []);
 
-  // Reschedule + track every foreground resume
+  // Kind-rhythm reminders are rolling one-shots: rebuild on every foreground resume,
+  // on background (plan / exam-date / settings edits) and after every check-in.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         capture('app_open');
-        void scheduleStudyReminder();
-        void scheduleWeeklySummary();
+        // Roll the auto plan first (once a day), then rebuild reminders from the rolled plan.
+        void rollAndReschedule();
+      } else if (state === 'background') {
+        void rescheduleAll();
       }
     });
-    return () => sub.remove();
+    const unsubscribe = onAttemptSaved(() => {
+      void rescheduleAll();
+    });
+    return () => {
+      sub.remove();
+      unsubscribe();
+    };
   }, []);
 
   return (

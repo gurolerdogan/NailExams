@@ -9,7 +9,12 @@ import type { ExamLevel } from '../types/models';
 export type OnboardingStackParamList = {
   OnboardingExamLevel: undefined;
   OnboardingSubjects: { examLevel: ExamLevel };
-  OnboardingConfirm: { examLevel: ExamLevel; subjectNames: string[] };
+  OnboardingConfirm: {
+    examLevel: ExamLevel;
+    subjectNames: string[];
+    /** 2.0: subjects picked via "Not sure yet" (stored as boardUnconfirmed). */
+    unconfirmedNames?: string[];
+  };
 };
 
 const Stack = createNativeStackNavigator<OnboardingStackParamList>();

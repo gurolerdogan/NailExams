@@ -37,11 +37,11 @@ export function useAuth(): AuthState {
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser]                       = useState<User | null>(null);
-  const [initializing, setInitializing]       = useState(true);
+  const [user, setUser] = useState<User | null>(null);
+  const [initializing, setInitializing] = useState(true);
   const [onboardingComplete, setOnboardingComplete] = useState(false);
-  const [profile, setProfile]                 = useState<UserProfile | null>(null);
-  const [subjects, setSubjects]               = useState<Subject[]>([]);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [subjects, setSubjects] = useState<Subject[]>([]);
 
   // Stable callbacks — no deps means they never change reference, preventing
   // useEffect re-fires in screens that depend on them via useCallback.
@@ -71,7 +71,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (u) {
           setActiveUserId(u.uid);
           await migrateToUserScope(u.uid);
-          identifyUser(u.uid, u.email ?? undefined);
+          identifyUser(u.uid);
           await ensureStorageVersion();
           await Promise.all([refreshOnboarding(), refreshUserData()]);
         } else {
@@ -100,7 +100,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       refreshUserData,
       logout,
     }),
-    [user, initializing, onboardingComplete, refreshOnboarding, profile, subjects, refreshUserData, logout],
+    [
+      user,
+      initializing,
+      onboardingComplete,
+      refreshOnboarding,
+      profile,
+      subjects,
+      refreshUserData,
+      logout,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

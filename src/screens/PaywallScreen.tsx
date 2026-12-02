@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 
 const PRIVACY_POLICY_URL = 'https://gurolerdogan.github.io/NailExams/privacy';
-const TERMS_URL          = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
+const TERMS_URL = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
 import { useNavigation } from '@react-navigation/native';
 import type { PurchasesPackage } from 'react-native-purchases';
 import { PACKAGE_TYPE } from 'react-native-purchases';
@@ -33,13 +33,12 @@ const FEATURES = [
   { icon: '✏️', label: 'Manual planning mode', sub: 'Pick topics day-by-day' },
   { icon: '🎨', label: 'All themes', sub: 'Unlock every colour theme' },
   { icon: '📊', label: 'Analytics & progress', sub: 'Track trends and most improved' },
-  { icon: '📝', label: 'Topic notes', sub: 'Attach notes to any topic' },
 ];
 
 function createStyles(theme: Theme) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: theme.colors.screenBg },
-    content:   { padding: 20, paddingBottom: 48 },
+    content: { padding: 20, paddingBottom: 48 },
 
     header: { alignItems: 'center', marginBottom: 28, marginTop: 8 },
     badge: {
@@ -50,41 +49,69 @@ function createStyles(theme: Theme) {
       marginBottom: 12,
     },
     badgeText: { fontSize: 11, fontWeight: '700', color: '#633806', letterSpacing: 0.5 },
-    title:  { fontSize: 26, fontWeight: '700', color: theme.colors.textPrimary, textAlign: 'center', marginBottom: 6 },
-    subtitle: { fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 20 },
+    title: {
+      fontSize: 26,
+      fontWeight: '700',
+      color: theme.colors.textPrimary,
+      textAlign: 'center',
+      marginBottom: 6,
+    },
+    subtitle: {
+      fontSize: 14,
+      color: theme.colors.textSecondary,
+      textAlign: 'center',
+      lineHeight: 20,
+    },
 
     featureList: { marginBottom: 24 },
     featureRow: {
-      flexDirection: 'row', alignItems: 'center', gap: 12,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
       paddingVertical: 11,
-      borderBottomWidth: 0.5, borderBottomColor: theme.colors.divider,
+      borderBottomWidth: 0.5,
+      borderBottomColor: theme.colors.divider,
     },
     featureIcon: {
-      width: 36, height: 36, borderRadius: 10,
+      width: 36,
+      height: 36,
+      borderRadius: 10,
       backgroundColor: theme.colors.cardBg,
-      alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
     },
     featureIconText: { fontSize: 18 },
     featureLabel: { fontSize: 14, fontWeight: '600', color: theme.colors.textPrimary },
-    featureSub:   { fontSize: 12, color: theme.colors.textMuted, marginTop: 1 },
+    featureSub: { fontSize: 12, color: theme.colors.textMuted, marginTop: 1 },
 
     plansRow: { flexDirection: 'row', gap: 10, marginBottom: 20 },
     planCard: {
-      flex: 1, borderRadius: 14, padding: 14,
+      flex: 1,
+      borderRadius: 14,
+      padding: 14,
       backgroundColor: theme.colors.cardBg,
-      borderWidth: 2, borderColor: theme.colors.cardBorder,
+      borderWidth: 2,
+      borderColor: theme.colors.cardBorder,
       alignItems: 'center',
     },
     planCardActive: { borderColor: theme.colors.buttonPrimaryBg },
     planBestValue: {
       backgroundColor: theme.colors.buttonPrimaryBg,
-      borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2,
+      borderRadius: 8,
+      paddingHorizontal: 8,
+      paddingVertical: 2,
       marginBottom: 6,
     },
     planBestValueText: { fontSize: 10, fontWeight: '700', color: theme.colors.buttonPrimaryText },
-    planPeriod: { fontSize: 12, fontWeight: '600', color: theme.colors.textSecondary, marginBottom: 4 },
-    planPrice:  { fontSize: 22, fontWeight: '700', color: theme.colors.textPrimary },
-    planUnit:   { fontSize: 11, color: theme.colors.textMuted, marginTop: 2 },
+    planPeriod: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: theme.colors.textSecondary,
+      marginBottom: 4,
+    },
+    planPrice: { fontSize: 22, fontWeight: '700', color: theme.colors.textPrimary },
+    planUnit: { fontSize: 11, color: theme.colors.textMuted, marginTop: 2 },
 
     ctaBtn: {
       backgroundColor: theme.colors.buttonPrimaryBg,
@@ -113,8 +140,11 @@ function createStyles(theme: Theme) {
     },
 
     legal: {
-      textAlign: 'center', fontSize: 11, color: theme.colors.textMuted,
-      marginTop: 16, lineHeight: 16,
+      textAlign: 'center',
+      fontSize: 11,
+      color: theme.colors.textMuted,
+      marginTop: 16,
+      lineHeight: 16,
     },
 
     legalLinks: {
@@ -137,46 +167,57 @@ function createStyles(theme: Theme) {
     },
 
     alreadyPlus: {
-      alignItems: 'center', padding: 40, gap: 12,
+      alignItems: 'center',
+      padding: 40,
+      gap: 12,
     },
     alreadyPlusEmoji: { fontSize: 48 },
     alreadyPlusTitle: { fontSize: 20, fontWeight: '700', color: theme.colors.textPrimary },
-    alreadyPlusSub:   { fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center' },
+    alreadyPlusSub: { fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center' },
 
     notConfigured: {
-      alignItems: 'center', padding: 40, gap: 8,
+      alignItems: 'center',
+      padding: 40,
+      gap: 8,
     },
-    notConfiguredText: { fontSize: 14, color: theme.colors.textMuted, textAlign: 'center', lineHeight: 20 },
+    notConfiguredText: {
+      fontSize: 14,
+      color: theme.colors.textMuted,
+      textAlign: 'center',
+      lineHeight: 20,
+    },
   });
 }
 
 export default function PaywallScreen() {
   const navigation = useNavigation();
-  const { theme }  = useTheme();
+  const { theme } = useTheme();
   const { isPlus: userIsPlus, refreshPlus } = usePlus();
 
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const [offerings, setOfferings]           = useState<Awaited<ReturnType<typeof getOfferings>>>(null);
-  const [selectedPkg, setSelectedPkg]       = useState<PurchasesPackage | null>(null);
-  const [loading, setLoading]               = useState(true);
-  const [purchasing, setPurchasing]         = useState(false);
-  const [restoring, setRestoring]           = useState(false);
+  const [offerings, setOfferings] = useState<Awaited<ReturnType<typeof getOfferings>>>(null);
+  const [selectedPkg, setSelectedPkg] = useState<PurchasesPackage | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [purchasing, setPurchasing] = useState(false);
+  const [restoring, setRestoring] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     const o = await getOfferings();
     setOfferings(o);
     // Pre-select the annual package (best value) if available
-    const annual = o?.current?.annual ?? o?.current?.availablePackages.find(
-      (p) => p.packageType === PACKAGE_TYPE.ANNUAL,
-    );
+    const annual =
+      o?.current?.annual ??
+      o?.current?.availablePackages.find((p) => p.packageType === PACKAGE_TYPE.ANNUAL);
     setSelectedPkg(annual ?? o?.current?.availablePackages[0] ?? null);
     setLoading(false);
     void logEvent('paywall_viewed');
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const onPurchase = async () => {
     if (!selectedPkg || purchasing) return;
@@ -211,7 +252,9 @@ export default function PaywallScreen() {
       <ScrollView style={styles.container} contentContainerStyle={styles.alreadyPlus}>
         <Text style={styles.alreadyPlusEmoji}>🎉</Text>
         <Text style={styles.alreadyPlusTitle}>You're on Plus!</Text>
-        <Text style={styles.alreadyPlusSub}>All features are unlocked. Thanks for supporting NailExams.</Text>
+        <Text style={styles.alreadyPlusSub}>
+          All features are unlocked. Thanks for supporting NailExams.
+        </Text>
       </ScrollView>
     );
   }
@@ -229,12 +272,11 @@ export default function PaywallScreen() {
   }
 
   const packages = offerings?.current?.availablePackages ?? [];
-  const monthly  = packages.find((p) => p.packageType === PACKAGE_TYPE.MONTHLY);
-  const annual   = packages.find((p) => p.packageType === PACKAGE_TYPE.ANNUAL);
+  const monthly = packages.find((p) => p.packageType === PACKAGE_TYPE.MONTHLY);
+  const annual = packages.find((p) => p.packageType === PACKAGE_TYPE.ANNUAL);
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-
       {/* Header */}
       <View style={styles.header}>
         <View style={styles.badge}>
@@ -273,7 +315,10 @@ export default function PaywallScreen() {
         <View style={styles.plansRow}>
           {annual && (
             <Pressable
-              style={[styles.planCard, selectedPkg?.identifier === annual.identifier && styles.planCardActive]}
+              style={[
+                styles.planCard,
+                selectedPkg?.identifier === annual.identifier && styles.planCardActive,
+              ]}
               onPress={() => setSelectedPkg(annual)}
             >
               <View style={styles.planBestValue}>
@@ -286,7 +331,10 @@ export default function PaywallScreen() {
           )}
           {monthly && (
             <Pressable
-              style={[styles.planCard, selectedPkg?.identifier === monthly.identifier && styles.planCardActive]}
+              style={[
+                styles.planCard,
+                selectedPkg?.identifier === monthly.identifier && styles.planCardActive,
+              ]}
               onPress={() => setSelectedPkg(monthly)}
             >
               <Text style={styles.planPeriod}>Monthly</Text>
@@ -303,12 +351,13 @@ export default function PaywallScreen() {
         onPress={onPurchase}
         disabled={purchasing || loading || !selectedPkg}
       >
-        {purchasing
-          ? <ActivityIndicator color={theme.colors.buttonPrimaryText} />
-          : <Text style={styles.ctaText}>
-              {selectedPkg ? `Get Plus · ${selectedPkg.product.priceString}` : 'Get NailExams Plus'}
-            </Text>
-        }
+        {purchasing ? (
+          <ActivityIndicator color={theme.colors.buttonPrimaryText} />
+        ) : (
+          <Text style={styles.ctaText}>
+            {selectedPkg ? `Get Plus · ${selectedPkg.product.priceString}` : 'Get NailExams Plus'}
+          </Text>
+        )}
       </Pressable>
 
       {/* Restore */}
@@ -322,7 +371,9 @@ export default function PaywallScreen() {
           <Text style={styles.subscriptionDetailLine}>
             <Text style={{ fontWeight: '600' }}>NailExams Plus</Text>
             {' · '}
-            {selectedPkg.packageType === PACKAGE_TYPE.ANNUAL ? '1-year subscription' : '1-month subscription'}
+            {selectedPkg.packageType === PACKAGE_TYPE.ANNUAL
+              ? '1-year subscription'
+              : '1-month subscription'}
             {' · '}
             {selectedPkg.product.priceString}
             {selectedPkg.packageType === PACKAGE_TYPE.ANNUAL ? '/year' : '/month'}
@@ -332,8 +383,8 @@ export default function PaywallScreen() {
 
       <Text style={styles.legal}>
         Payment charged to your Apple ID at confirmation. Subscription renews automatically unless
-        cancelled at least 24 hours before the end of the current period.
-        Manage or cancel in your Apple ID Settings.
+        cancelled at least 24 hours before the end of the current period. Manage or cancel in your
+        Apple ID Settings.
       </Text>
 
       {/* Required links — Terms of Use and Privacy Policy */}

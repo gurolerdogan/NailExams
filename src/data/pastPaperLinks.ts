@@ -1,96 +1,277 @@
+import type { ExamLevel } from '../types/models';
+
 /**
- * Past paper links keyed by subject name (matches Subject.name).
- * All URLs point to the official exam board past-papers page for that subject —
- * stable, freely accessible, no IP issues.
- *
- * To add more subjects: add an entry here with the subject name as the key.
+ * Official exam-board past-papers page per subject, by exam level.
+ * Keyed by Subject.name. GCSE and A-Level share names (e.g. "AQA Physics"), so the level is required.
+ * URLs checked against the boards' sites on 2026-11-28.
  */
-export const PAST_PAPER_LINKS: Record<string, string> = {
-  // ── Edexcel GCSE ──────────────────────────────────────────────────────────────
-  'Edexcel Math':
-    'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/mathematics-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
-  'Edexcel English':
-    'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/english-language-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
-  'Edexcel Physics':
-    'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/physics-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
-  'Edexcel Chemistry':
-    'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/chemistry-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
-  'Edexcel Biology':
-    'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/biology-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
-  'Edexcel French':
-    'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/french-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
-  'Edexcel Business':
-    'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/business-2017.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
-
-  // ── AQA GCSE ─────────────────────────────────────────────────────────────────
-  'AQA Drama':
-    'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=8261&subject=Drama&year=&component=',
-  'AQA Math':
-    'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=8300&subject=Mathematics&year=&component=',
-  'AQA English Language':
-    'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=8700&subject=English+Language&year=&component=',
-  'AQA English Literature':
-    'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=8702&subject=English+Literature&year=&component=',
-  'AQA Physics':
-    'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=8463&subject=Physics&year=&component=',
-  'AQA Chemistry':
-    'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=8462&subject=Chemistry&year=&component=',
-  'AQA Biology':
-    'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=8461&subject=Biology&year=&component=',
-  'AQA Combined Science':
-    'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=8464&subject=Combined+Science&year=&component=',
-  'AQA French':
-    'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=8652&subject=French&year=&component=',
-  'AQA Spanish':
-    'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=8698&subject=Spanish&year=&component=',
-  'AQA German':
-    'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=8668&subject=German&year=&component=',
-  'AQA History':
-    'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=8145&subject=History&year=&component=',
-  'AQA Geography':
-    'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=8035&subject=Geography&year=&component=',
-  'AQA Computer Science':
-    'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=8525&subject=Computer+Science&year=&component=',
-  'AQA Business':
-    'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=8132&subject=Business&year=&component=',
-  'AQA Religious Studies':
-    'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=8062&subject=Religious+Studies&year=&component=',
-  'AQA Art and Design':
-    'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=8201&subject=Art+and+Design&year=&component=',
-
-  // ── OCR GCSE ─────────────────────────────────────────────────────────────────
-  'OCR Math':
-    'https://www.ocr.org.uk/qualifications/gcse/mathematics-j560-from-2015/assessment/',
-  'OCR Physics':
-    'https://www.ocr.org.uk/qualifications/gcse/physics-gateway-science-suite-j249-from-2016/assessment/',
-  'OCR Chemistry':
-    'https://www.ocr.org.uk/qualifications/gcse/chemistry-gateway-science-suite-j248-from-2016/assessment/',
-  'OCR Biology':
-    'https://www.ocr.org.uk/qualifications/gcse/biology-gateway-science-suite-j247-from-2016/assessment/',
-  'OCR Computer Science':
-    'https://www.ocr.org.uk/qualifications/gcse/computer-science-j277-from-2020/assessment/',
-  'OCR History':
-    'https://www.ocr.org.uk/qualifications/gcse/history-b-schools-history-project-j411-from-2016/assessment/',
-  'OCR Geography':
-    'https://www.ocr.org.uk/qualifications/gcse/geography-b-geography-for-enquiring-minds-j384-from-2016/assessment/',
-  'OCR English Language':
-    'https://www.ocr.org.uk/qualifications/gcse/english-language-j351-from-2015/assessment/',
-  'OCR English Literature':
-    'https://www.ocr.org.uk/qualifications/gcse/english-literature-j352-from-2015/assessment/',
-
-  // ── A-Level ───────────────────────────────────────────────────────────────────
-  'Math':
-    'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=7357&subject=Mathematics&year=&component=',
-  'Further Math':
-    'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=7367&subject=Further+Mathematics&year=&component=',
-  'Physics':
-    'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=7408&subject=Physics&year=&component=',
-  'Chemistry':
-    'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=7405&subject=Chemistry&year=&component=',
-  'Biology':
-    'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=7402&subject=Biology&year=&component=',
-  'Computer Science':
-    'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=7517&subject=Computer+Science&year=&component=',
-  'Economics':
-    'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=7136&subject=Economics&year=&component=',
+const PAST_PAPER_LINKS: Record<ExamLevel, Record<string, string>> = {
+  GCSE: {
+    'AQA Maths':
+      'https://www.aqa.org.uk/subjects/mathematics/gcse/mathematics-8300/assessment-resources',
+    'AQA English Language':
+      'https://www.aqa.org.uk/subjects/english/gcse/english-8700/assessment-resources',
+    'AQA English Literature':
+      'https://www.aqa.org.uk/subjects/english/gcse/english-8702/assessment-resources',
+    'AQA Biology': 'https://www.aqa.org.uk/subjects/biology/gcse/biology-8461/assessment-resources',
+    'AQA Chemistry':
+      'https://www.aqa.org.uk/subjects/chemistry/gcse/chemistry-8462/assessment-resources',
+    'AQA Physics': 'https://www.aqa.org.uk/subjects/physics/gcse/physics-8463/assessment-resources',
+    'AQA Combined Science':
+      'https://www.aqa.org.uk/subjects/science/gcse/science-8464/assessment-resources',
+    'AQA Computer Science':
+      'https://www.aqa.org.uk/subjects/computer-science/gcse/computer-science-8525/assessment-resources',
+    'AQA History': 'https://www.aqa.org.uk/subjects/history/gcse/history-8145/assessment-resources',
+    'AQA Geography':
+      'https://www.aqa.org.uk/subjects/geography/gcse/geography-8035/assessment-resources',
+    'AQA French': 'https://www.aqa.org.uk/subjects/french/gcse/french-8652/assessment-resources',
+    'AQA Spanish': 'https://www.aqa.org.uk/subjects/spanish/gcse/spanish-8692/assessment-resources',
+    'AQA German': 'https://www.aqa.org.uk/subjects/german/gcse/german-8662/assessment-resources',
+    'AQA Business':
+      'https://www.aqa.org.uk/subjects/business/gcse/business-8132/assessment-resources',
+    'AQA Psychology':
+      'https://www.aqa.org.uk/subjects/psychology/gcse/psychology-8182/assessment-resources',
+    'AQA Sociology':
+      'https://www.aqa.org.uk/subjects/sociology/gcse/sociology-8192/assessment-resources',
+    'AQA Religious Studies':
+      'https://www.aqa.org.uk/subjects/religious-studies/gcse/religious-studies-8062/assessment-resources',
+    'AQA Drama': 'https://www.aqa.org.uk/subjects/drama/gcse/drama-8261/assessment-resources',
+    'AQA Art and Design':
+      'https://www.aqa.org.uk/subjects/art-and-design/gcse/art-and-design-8201/assessment-resources',
+    'AQA Music': 'https://www.aqa.org.uk/subjects/music/gcse/music-8271/assessment-resources',
+    'AQA Physical Education':
+      'https://www.aqa.org.uk/subjects/physical-education/gcse/physical-education-8582/assessment-resources',
+    'AQA Media Studies':
+      'https://www.aqa.org.uk/subjects/media-studies/gcse/media-studies-8572/assessment-resources',
+    'AQA Food Preparation and Nutrition':
+      'https://www.aqa.org.uk/subjects/food-preparation-and-nutrition/gcse/food-preparation-and-nutrition-8585/assessment-resources',
+    'AQA Design and Technology':
+      'https://www.aqa.org.uk/subjects/design-and-technology/gcse/design-and-technology-8552/assessment-resources',
+    'AQA Statistics':
+      'https://www.aqa.org.uk/subjects/mathematics/gcse/mathematics-8382/assessment-resources',
+    'Edexcel Math':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/mathematics-2015.coursematerials.html',
+    'Edexcel English Language':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/english-language-2015.coursematerials.html',
+    'Edexcel English Literature':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/english-literature-2015.coursematerials.html',
+    'Edexcel Biology':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/sciences-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel Chemistry':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/sciences-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel Physics':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/sciences-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel Combined Science':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/sciences-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel Computer Science':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/computer-science-2020.coursematerials.html',
+    'Edexcel History':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/history-2016.coursematerials.html',
+    'Edexcel Geography':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/geography-b-2016.coursematerials.html',
+    'Edexcel French':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/french-2024.coursematerials.html',
+    'Edexcel Spanish':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/spanish-2024.coursematerials.html',
+    'Edexcel German':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/german-2024.coursematerials.html',
+    'Edexcel Business':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/business-2017.coursematerials.html',
+    'Edexcel Psychology':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/psychology-2017.coursematerials.html',
+    'Edexcel Religious Studies':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/religious-studies-b-2016.coursematerials.html',
+    'Edexcel Drama':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/drama-2016.coursematerials.html',
+    'Edexcel Music':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/music-2016.coursematerials.html',
+    'Edexcel Physical Education':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/physical-education-2016.coursematerials.html',
+    'Edexcel Statistics':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/statistics-2017.coursematerials.html',
+    'Edexcel Design and Technology':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/design-and-technology-9-1-from-2017.coursematerials.html',
+    'OCR Maths':
+      'https://www.ocr.org.uk/qualifications/gcse/mathematics-j560-from-2015/assessment/',
+    'OCR English Language':
+      'https://www.ocr.org.uk/qualifications/gcse/english-language-j351-from-2015/assessment/',
+    'OCR English Literature':
+      'https://www.ocr.org.uk/qualifications/gcse/english-literature-j352-from-2015/assessment/',
+    'OCR Biology':
+      'https://www.ocr.org.uk/qualifications/gcse/gateway-science-suite-biology-a-j247-from-2016/assessment/',
+    'OCR Chemistry':
+      'https://www.ocr.org.uk/qualifications/gcse/gateway-science-suite-chemistry-a-j248-from-2016/assessment/',
+    'OCR Physics':
+      'https://www.ocr.org.uk/qualifications/gcse/gateway-science-suite-physics-a-j249-from-2016/assessment/',
+    'OCR Combined Science':
+      'https://www.ocr.org.uk/qualifications/gcse/gateway-science-suite-combined-science-a-j250-from-2016/assessment/',
+    'OCR Computer Science':
+      'https://www.ocr.org.uk/qualifications/gcse/computer-science-j277-from-2020/assessment/',
+    'OCR History':
+      'https://www.ocr.org.uk/qualifications/gcse/history-b-schools-history-project-j411-from-2016/assessment/',
+    'OCR Geography':
+      'https://www.ocr.org.uk/qualifications/gcse/geography-b-geography-for-enquiring-minds-j384-from-2016/assessment/',
+    'OCR Religious Studies':
+      'https://www.ocr.org.uk/qualifications/gcse/religious-studies-j625-j125-from-2016/assessment/',
+  },
+  A_LEVEL: {
+    'AQA Maths':
+      'https://www.aqa.org.uk/subjects/mathematics/a-level/mathematics-7357/assessment-resources',
+    'AQA Further Maths':
+      'https://www.aqa.org.uk/subjects/mathematics/a-level/mathematics-7367/assessment-resources',
+    'AQA Physics':
+      'https://www.aqa.org.uk/subjects/physics/a-level/physics-7408/assessment-resources',
+    'AQA Chemistry':
+      'https://www.aqa.org.uk/subjects/chemistry/a-level/chemistry-7405/assessment-resources',
+    'AQA Biology':
+      'https://www.aqa.org.uk/subjects/biology/a-level/biology-7402/assessment-resources',
+    'AQA Computer Science':
+      'https://www.aqa.org.uk/subjects/computer-science/a-level/computer-science-7517/assessment-resources',
+    'AQA Economics':
+      'https://www.aqa.org.uk/subjects/economics/a-level/economics-7136/assessment-resources',
+    'AQA English Language':
+      'https://www.aqa.org.uk/subjects/english/a-level/english-7702/assessment-resources',
+    'AQA English Literature':
+      'https://www.aqa.org.uk/subjects/english/a-level/english-7712/assessment-resources',
+    'AQA History':
+      'https://www.aqa.org.uk/subjects/history/a-level/history-7042/assessment-resources',
+    'AQA Geography':
+      'https://www.aqa.org.uk/subjects/geography/a-level/geography-7037/assessment-resources',
+    'AQA Psychology':
+      'https://www.aqa.org.uk/subjects/psychology/a-level/psychology-7182/assessment-resources',
+    'AQA Sociology':
+      'https://www.aqa.org.uk/subjects/sociology/a-level/sociology-7192/assessment-resources',
+    'AQA Business':
+      'https://www.aqa.org.uk/subjects/business/a-level/business-7132/assessment-resources',
+    'AQA French': 'https://www.aqa.org.uk/subjects/french/a-level/french-7652/assessment-resources',
+    'AQA Spanish':
+      'https://www.aqa.org.uk/subjects/spanish/a-level/spanish-7692/assessment-resources',
+    'AQA German': 'https://www.aqa.org.uk/subjects/german/a-level/german-7662/assessment-resources',
+    'AQA Politics':
+      'https://www.aqa.org.uk/subjects/politics/a-level/politics-7152/assessment-resources',
+    'AQA Religious Studies':
+      'https://www.aqa.org.uk/subjects/religious-studies/a-level/religious-studies-7062/assessment-resources',
+    'AQA Art and Design':
+      'https://www.aqa.org.uk/subjects/art-and-design/a-level/art-and-design-7202/assessment-resources',
+    'AQA Music': 'https://www.aqa.org.uk/subjects/music/a-level/music-7272/assessment-resources',
+    'AQA Physical Education':
+      'https://www.aqa.org.uk/subjects/physical-education/a-level/physical-education-7582/assessment-resources',
+    'AQA Drama and Theatre':
+      'https://www.aqa.org.uk/subjects/drama/a-level/drama-7262/assessment-resources',
+    'AQA Design and Technology':
+      'https://www.aqa.org.uk/subjects/design-and-technology/a-level/design-and-technology-7552/assessment-resources',
+    'AQA Law': 'https://www.aqa.org.uk/subjects/law/a-level/law-7162/assessment-resources',
+    'Edexcel Maths':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/mathematics-2017.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel Further Maths':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/mathematics-2017.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel Physics':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/physics-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel Chemistry':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/chemistry-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel Biology':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/biology-b-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel Economics':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/economics-a-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel English Language':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/english-language-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel English Literature':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/english-literature-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel History':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/history-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel Geography':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/geography-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel Psychology':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/psychology-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel Business':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/business-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel French':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/french-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel Spanish':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/spanish-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel German':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/german-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel Politics':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/politics-2017.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel Religious Studies':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/religious-studies-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel Art and Design':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/art-and-design-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel Music':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/music-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel Physical Education':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/physical-education-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel Drama and Theatre':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/drama-and-theatre-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel Design and Technology':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/design-technology-product-design-2017.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'OCR Maths':
+      'https://www.ocr.org.uk/qualifications/as-and-a-level/mathematics-a-h230-h240-from-2017/assessment/',
+    'OCR Further Maths':
+      'https://www.ocr.org.uk/qualifications/as-and-a-level/further-mathematics-a-h235-h245-from-2017/assessment/',
+    'OCR Physics':
+      'https://www.ocr.org.uk/qualifications/as-and-a-level/physics-a-h156-h556-from-2015/assessment/',
+    'OCR Chemistry':
+      'https://www.ocr.org.uk/qualifications/as-and-a-level/chemistry-a-h032-h432-from-2015/assessment/',
+    'OCR Biology':
+      'https://www.ocr.org.uk/qualifications/as-and-a-level/biology-a-h020-h420-from-2015/assessment/',
+    'OCR Computer Science':
+      'https://www.ocr.org.uk/qualifications/as-and-a-level/computer-science-h046-h446-from-2015/assessment/',
+    'OCR Economics':
+      'https://www.ocr.org.uk/qualifications/as-and-a-level/economics-h060-h460-from-2019/assessment/',
+    'OCR English Language':
+      'https://www.ocr.org.uk/qualifications/as-and-a-level/english-language-h070-h470-from-2015/assessment/',
+    'OCR English Literature':
+      'https://www.ocr.org.uk/qualifications/as-and-a-level/english-literature-h072-h472-from-2015/assessment/',
+    'OCR History':
+      'https://www.ocr.org.uk/qualifications/as-and-a-level/history-a-h105-h505-from-2015/assessment/',
+    'OCR Geography':
+      'https://www.ocr.org.uk/qualifications/as-and-a-level/geography-h081-h481-from-2016/assessment/',
+    'OCR Psychology':
+      'https://www.ocr.org.uk/qualifications/as-and-a-level/psychology-h167-h567-from-2015/assessment/',
+    'OCR Sociology':
+      'https://www.ocr.org.uk/qualifications/as-and-a-level/sociology-h180-h580-from-2015/assessment/',
+    'OCR Business':
+      'https://www.ocr.org.uk/qualifications/as-and-a-level/business-h031-h431-from-2015/assessment/',
+    'OCR Religious Studies':
+      'https://www.ocr.org.uk/qualifications/as-and-a-level/religious-studies-h173-h573-from-2016/assessment/',
+    'OCR Law':
+      'https://www.ocr.org.uk/qualifications/as-and-a-level/law-h018-h418-from-2020/assessment/',
+    Math: 'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=7357&subject=Mathematics&year=&component=',
+    'Further Math':
+      'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=7367&subject=Further+Mathematics&year=&component=',
+    Physics:
+      'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=7408&subject=Physics&year=&component=',
+    Chemistry:
+      'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=7405&subject=Chemistry&year=&component=',
+    Biology:
+      'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=7402&subject=Biology&year=&component=',
+    'Computer Science':
+      'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=7517&subject=Computer+Science&year=&component=',
+    Economics:
+      'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=7136&subject=Economics&year=&component=',
+    // Pearson Edexcel International (IAL): qualification pages, past-papers filter
+    'Edexcel International Maths':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/mathematics-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel International Further Maths':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/mathematics-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel International Physics':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/physics-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel International Chemistry':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/chemistry-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel International Biology':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/biology-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel International Economics':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/economics-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel International Business':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/business-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel International Accounting':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/accounting-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel International Psychology':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/psychology-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+  },
 };
+
+export function getPastPaperLink(examLevel: ExamLevel, subjectName: string): string | undefined {
+  return PAST_PAPER_LINKS[examLevel]?.[subjectName];
+}

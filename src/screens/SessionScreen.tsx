@@ -4,6 +4,8 @@ import {
   Animated,
   AppState,
   Easing,
+  Image,
+  Keyboard,
   KeyboardAvoidingView,
   Linking,
   Platform,
@@ -22,7 +24,6 @@ import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { usePlus } from '../context/PlusContext';
 import type { Topic } from '../types/models';
 import { loadTopics, saveTopics } from '../services/storage/nailexamsStorage';
 import { appendAttempt, loadAttempts } from '../services/storage/practiceStorage';
@@ -30,11 +31,11 @@ import type { PracticeAttempt } from '../types/practice';
 import { uuid } from '../utils/id';
 import { now } from '../utils/time';
 import { logEvent } from '../services/logging/logEvent';
-import { PAST_PAPER_LINKS } from '../data/pastPaperLinks';
+import { getPastPaperLink } from '../data/pastPaperLinks';
 import { maybePromptOnNailedIt } from '../utils/reviewPrompt';
 import { getActiveFastLaneIds } from '../utils/fastLane';
-import { computeCheckinStreak } from '../utils/streak';
-import { loadPlan } from '../services/storage/planStorage';
+import { computeWeeklyRhythm, rhythmPopupCopy } from '../utils/rhythm';
+import { loadPlan, loadPlanConfig } from '../services/storage/planStorage';
 import { getEstimatedMinutes } from '../utils/catalog';
 import { getTipForSession } from '../notifications/revisionTips';
 import { getIntentionPlaceholder } from '../utils/intentionPlaceholders';
@@ -47,13 +48,29 @@ import { shareCardImage } from '../components/share/shareCard';
 import type { AppTabParamList } from '../navigation/TabNavigator';
 import type { PracticeStackParamList } from '../navigation/PracticeNavigator';
 import type { Theme } from '../themes';
+import type { Blurt, CheckinMethod, Confidence, SelfMark } from '../types/blurt';
+import { useBlurtEnabled } from '../services/analytics/featureFlags';
+import { buildCheckinPayload } from '../services/blurt/checkinEvent';
+import { recordBlurt, checkinMethodFor } from '../services/blurt/blurtService';
+import { pickBlurtPhoto, discardTempPhoto, type PickSource } from '../services/blurt/blurtPhoto';
+import { photoUri } from '../services/blurt/blurtFiles';
+import { loadBlurts, latestBlurtByTopic } from '../services/storage/blurtStorage';
+import { rollAndReschedule } from '../services/plan/rollAndReschedule';
+import {
+  computeReveal,
+  revealCopy,
+  compareToLastTime,
+  lastTimeCopy,
+  suggestedHelperCopy,
+  type Reveal,
+} from '../utils/selfMark';
 
+/** Shared iOS keyboard accessory (Done bar) for the blurt-phase text inputs. */
 const CONF_BAR_COLORS = ['#E24B4A', '#EF9F27', '#FAC775', '#97C459', '#1D9E75'];
 
 // Height of each digit row in the rolling-column timer display.
 // Must match the lineHeight set on digit Text elements.
 const DIGIT_H = 34;
-
 
 type SessionRoute = RouteProp<PracticeStackParamList, 'Session'>;
 type SessionNav = NativeStackNavigationProp<PracticeStackParamList, 'Session'>;
@@ -81,36 +98,62 @@ function createStyles(theme: Theme) {
       gap: 5,
     },
     sessionTileIconWrap: {
-      width: 72, height: 72, borderRadius: 36,
+      width: 72,
+      height: 72,
+      borderRadius: 36,
       backgroundColor: 'rgba(255,255,255,0.12)',
-      alignItems: 'center' as const, justifyContent: 'center' as const,
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
       marginBottom: 10,
     },
     sessionTileTag: {
-      fontSize: 10, color: 'rgba(255,255,255,0.45)',
-      fontWeight: '700' as const, letterSpacing: 1.4,
+      fontSize: 10,
+      color: 'rgba(255,255,255,0.45)',
+      fontWeight: '700' as const,
+      letterSpacing: 1.4,
       textTransform: 'uppercase' as const,
     },
     sessionTileSubject: {
-      fontSize: 13, color: 'rgba(255,255,255,0.6)', fontWeight: '500' as const,
+      fontSize: 13,
+      color: 'rgba(255,255,255,0.6)',
+      fontWeight: '500' as const,
     },
     sessionTileTopic: {
-      fontSize: 20, color: '#FFFFFF', fontWeight: '800' as const,
-      textAlign: 'center' as const, lineHeight: 26, marginTop: 2,
+      fontSize: 20,
+      color: '#FFFFFF',
+      fontWeight: '800' as const,
+      textAlign: 'center' as const,
+      lineHeight: 26,
+      marginTop: 2,
     },
     sessionTileProgressRow: {
-      marginTop: 16, width: '100%' as const, gap: 5,
+      marginTop: 16,
+      width: '100%' as const,
+      gap: 5,
     },
     sessionTileTrack: {
-      height: 5, backgroundColor: 'rgba(255,255,255,0.18)',
-      borderRadius: 3, overflow: 'hidden' as const,
+      height: 5,
+      backgroundColor: 'rgba(255,255,255,0.18)',
+      borderRadius: 3,
+      overflow: 'hidden' as const,
     },
-    sessionTileFill: { height: '100%' as const, backgroundColor: 'rgba(255,255,255,0.75)', borderRadius: 3 },
+    sessionTileFill: {
+      height: '100%' as const,
+      backgroundColor: 'rgba(255,255,255,0.75)',
+      borderRadius: 3,
+    },
     sessionTileProgressLabel: {
-      fontSize: 10, color: 'rgba(255,255,255,0.4)', textAlign: 'right' as const,
+      fontSize: 10,
+      color: 'rgba(255,255,255,0.4)',
+      textAlign: 'right' as const,
     },
 
-    lastCheckin: { fontSize: 11, color: theme.colors.textMuted, marginBottom: 18, fontStyle: 'italic' },
+    lastCheckin: {
+      fontSize: 11,
+      color: theme.colors.textMuted,
+      marginBottom: 18,
+      fontStyle: 'italic',
+    },
     label: { fontSize: 12, color: theme.colors.textSecondary, marginBottom: 8 },
 
     intentionInput: {
@@ -143,29 +186,53 @@ function createStyles(theme: Theme) {
     },
     skipBtnText: { fontSize: 14, fontWeight: '600', color: '#085041' },
 
-    intentionDisplay: { fontSize: 11, color: theme.colors.textMuted, marginBottom: 10, fontStyle: 'italic' },
+    intentionDisplay: {
+      fontSize: 11,
+      color: theme.colors.textMuted,
+      marginBottom: 10,
+      fontStyle: 'italic',
+    },
 
     timerBlock: {
-      backgroundColor: '#E1F5EE', borderRadius: 12,
-      padding: 14, marginBottom: 10,
-      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+      backgroundColor: '#E1F5EE',
+      borderRadius: 12,
+      padding: 14,
+      marginBottom: 10,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
     },
     timerDigits: { flexDirection: 'row', alignItems: 'baseline' },
     timerNumber: { fontFamily: 'monospace', fontSize: 28, fontWeight: '500', color: '#085041' },
     timerStatus: { fontSize: 10, color: '#085041', opacity: 0.7 },
     timerPauseBtn: {
-      width: 36, height: 36, borderRadius: 10,
-      backgroundColor: '#1D9E75', alignItems: 'center', justifyContent: 'center',
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      backgroundColor: '#1D9E75',
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     timerPauseBtnText: { color: '#FFF', fontSize: 14 },
 
-    tipBlock: { backgroundColor: '#FAEEDA', borderRadius: 10, padding: 12, marginBottom: 12, flexDirection: 'row', gap: 8 },
+    tipBlock: {
+      backgroundColor: '#FAEEDA',
+      borderRadius: 10,
+      padding: 12,
+      marginBottom: 12,
+      flexDirection: 'row',
+      gap: 8,
+    },
     tipText: { fontSize: 12, color: '#633806', lineHeight: 18, flex: 1 },
 
     bgHint: { fontSize: 10, color: theme.colors.textMuted, textAlign: 'center', marginBottom: 8 },
 
     finishLink: { alignItems: 'center', paddingVertical: 8 },
-    finishLinkText: { fontSize: 12, color: theme.colors.textMuted, textDecorationLine: 'underline' },
+    finishLinkText: {
+      fontSize: 12,
+      color: theme.colors.textMuted,
+      textDecorationLine: 'underline',
+    },
 
     confSelector: { flexDirection: 'row', gap: 8, marginBottom: 18 },
     confBtn: {
@@ -194,8 +261,12 @@ function createStyles(theme: Theme) {
     },
 
     pastPaperLink: {
-      flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-      gap: 6, paddingVertical: 10, marginBottom: 8,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 10,
+      marginBottom: 8,
     },
     pastPaperLinkText: { fontSize: 13, color: theme.colors.accent, fontWeight: '600' },
 
@@ -218,13 +289,153 @@ function createStyles(theme: Theme) {
       borderColor: theme.colors.cardBorder,
     },
     exitBtnText: { fontSize: 14, fontWeight: '500' as const, color: theme.colors.textSecondary },
+
+    // ── Prove it (blurt) ──
+    proveHint: {
+      textAlign: 'center',
+      fontSize: 11,
+      color: theme.colors.textMuted,
+      marginTop: 6,
+      marginBottom: 2,
+    },
+    tapPathBtn: { alignItems: 'center', paddingVertical: 12, marginTop: 6 },
+    tapPathBtnText: {
+      fontSize: 13,
+      color: theme.colors.textSecondary,
+      fontWeight: '600',
+      textDecorationLine: 'underline',
+    },
+    stepTitle: {
+      fontSize: 17,
+      fontWeight: '800',
+      color: theme.colors.textPrimary,
+      marginBottom: 6,
+    },
+    stepSub: { fontSize: 12, color: theme.colors.textSecondary, lineHeight: 18, marginBottom: 14 },
+    blurtInput: {
+      borderWidth: 0.5,
+      borderColor: theme.colors.inputBorder,
+      borderRadius: theme.radii.input,
+      padding: 12,
+      fontSize: 14,
+      color: theme.colors.inputText,
+      backgroundColor: theme.colors.inputBg,
+      marginBottom: 12,
+      minHeight: 170,
+      maxHeight: 260, // long blurts scroll inside the box so the CTA stays close
+      textAlignVertical: 'top',
+    },
+    // While typing, the box shrinks so more of the page stays visible above the keyboard.
+    blurtInputTyping: { minHeight: 110, maxHeight: 140 },
+    keyboardBar: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      backgroundColor: theme.colors.inputBg,
+      borderTopWidth: 0.5,
+      borderTopColor: theme.colors.inputBorder,
+    },
+    keyboardBarDone: {
+      fontSize: 16,
+      fontWeight: '600',
+      color: theme.colors.buttonPrimaryBg,
+    },
+    photoRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
+    photoBtn: {
+      flex: 1,
+      borderRadius: 12,
+      paddingVertical: 12,
+      alignItems: 'center',
+      borderWidth: 1,
+      borderColor: theme.colors.cardBorder,
+      backgroundColor: theme.colors.cardBg,
+    },
+    photoBtnText: { fontSize: 13, fontWeight: '600', color: theme.colors.textPrimary },
+    photoPreview: {
+      width: '100%',
+      height: 220,
+      borderRadius: 12,
+      marginBottom: 8,
+      backgroundColor: '#00000010',
+    },
+    photoActions: { flexDirection: 'row', justifyContent: 'center', gap: 24, marginBottom: 14 },
+    photoActionText: { fontSize: 12, color: theme.colors.accent, fontWeight: '600' },
+    markBtn: {
+      borderRadius: 14,
+      paddingVertical: 16,
+      alignItems: 'center',
+      marginBottom: 10,
+      borderWidth: 1.5,
+      borderColor: theme.colors.cardBorder,
+      backgroundColor: theme.colors.cardBg,
+    },
+    markBtnText: { fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary },
+    revealCard: {
+      backgroundColor: '#085041',
+      borderRadius: 18,
+      padding: 20,
+      marginBottom: 18,
+      gap: 6,
+    },
+    revealTitle: { fontSize: 20, fontWeight: '800', color: '#FFFFFF', lineHeight: 26 },
+    revealSub: { fontSize: 13, color: 'rgba(255,255,255,0.75)', lineHeight: 19 },
+    revealLastTime: { fontSize: 12, color: '#FAC775', fontWeight: '600', marginTop: 4 },
+    revealPills: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4 },
+    revealPillCol: { alignItems: 'center', gap: 4 },
+    revealPill: {
+      minWidth: 44,
+      borderRadius: 22,
+      paddingVertical: 8,
+      paddingHorizontal: 14,
+      alignItems: 'center',
+    },
+    revealPillNum: { fontSize: 20, fontWeight: '800', color: '#FFFFFF' },
+    revealPillLabel: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: 'rgba(255,255,255,0.75)',
+      textTransform: 'uppercase',
+      letterSpacing: 0.6,
+    },
+    revealArrow: { fontSize: 18, color: 'rgba(255,255,255,0.75)', marginBottom: 16 },
+    suggestHelper: {
+      fontSize: 12,
+      color: theme.colors.textSecondary,
+      marginTop: -6,
+      marginBottom: 14,
+    },
+    noteToggle: { paddingVertical: 8, marginBottom: 6 },
+    noteToggleText: { fontSize: 13, fontWeight: '600', color: theme.colors.accent },
+    compareRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
+    compareCol: {
+      flex: 1,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: theme.colors.cardBorder,
+      padding: 8,
+      backgroundColor: theme.colors.cardBg,
+    },
+    compareLabel: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: theme.colors.textMuted,
+      textTransform: 'uppercase',
+      letterSpacing: 0.6,
+      marginBottom: 6,
+    },
+    compareImg: { width: '100%', height: 110, borderRadius: 8, backgroundColor: '#00000010' },
+    compareText: { fontSize: 11, color: theme.colors.textSecondary, lineHeight: 15 },
   });
 }
 
 export default function SessionScreen() {
   const { subjects } = useAuth();
   const { theme } = useTheme();
-  const { isPlus } = usePlus();
   const navigation = useNavigation<SessionNav>();
   const route = useRoute<SessionRoute>();
 
@@ -232,7 +443,10 @@ export default function SessionScreen() {
 
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const subject = useMemo(() => subjects.find((s) => s.id === subjectId) ?? null, [subjects, subjectId]);
+  const subject = useMemo(
+    () => subjects.find((s) => s.id === subjectId) ?? null,
+    [subjects, subjectId],
+  );
 
   const [topic, setTopic] = useState<Topic | null>(null);
   const [allTopics, setAllTopics] = useState<Topic[]>([]);
@@ -240,93 +454,192 @@ export default function SessionScreen() {
 
   const [confidence, setConfidence] = useState<1 | 2 | 3 | 4 | 5 | null>(null);
   const [note, setNote] = useState('');
+  // Blurt path: the free note field stays available, collapsed under the blurt (founder decision 2.0).
+  const [noteOpen, setNoteOpen] = useState(false);
   const [intention, setIntention] = useState('');
   const [busy, setBusy] = useState(false);
-  const [phase, setPhase] = useState<'idle' | 'running' | 'paused' | 'checkin'>('idle');
+  // 'checkin' = rate (1–5). 'blurt' → 'mark' → 'reveal' is the "Prove it" path (2.0); the
+  // one-tap save stays available from 'checkin' and 'blurt'. No second countdown: the blurt
+  // phases never touch the timer below.
+  const [phase, setPhase] = useState<
+    'idle' | 'running' | 'paused' | 'checkin' | 'blurt' | 'mark' | 'reveal'
+  >('idle');
+
+  const blurtEnabled = useBlurtEnabled();
+  const [blurtText, setBlurtText] = useState('');
+  // Blurt inputs are multiline (Return = newline). A bar pinned to the top edge of the keyboard
+  // closes it. InputAccessoryView doesn't render on RN 0.81 / Fabric (QA 2.0 Session C), and an
+  // in-scroll button ended up under the keyboard (Session D), so the bar is positioned from the
+  // keyboard's real screen position instead of relying on scrolling.
+  const [keyboardUp, setKeyboardUp] = useState(false);
+  const [keyboardOverlap, setKeyboardOverlap] = useState(0); // pt of this screen covered by the keyboard
+  const screenRef = useRef<View>(null);
+  useEffect(() => {
+    const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvt = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const show = Keyboard.addListener(showEvt, (e) => {
+      const kb = e?.endCoordinates;
+      setKeyboardOverlap(kb?.height ?? 0);
+      setKeyboardUp(true);
+      const node = screenRef.current as unknown as {
+        measureInWindow?: (cb: (x: number, y: number, w: number, h: number) => void) => void;
+      } | null;
+      if (kb && node?.measureInWindow) {
+        node.measureInWindow((_x, y, _w, h) => {
+          if (h > 0) setKeyboardOverlap(Math.max(0, y + h - kb.screenY));
+        });
+      }
+    });
+    const hide = Keyboard.addListener(hideEvt, () => setKeyboardUp(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  const [blurtPhoto, setBlurtPhoto] = useState<string | null>(null); // processed temp URI
+  const [selfMark, setSelfMark] = useState<SelfMark | null>(null);
+  const [reveal, setReveal] = useState<Reveal | null>(null);
+  const [finalConfidence, setFinalConfidence] = useState<Confidence | null>(null);
+  const [prevBlurt, setPrevBlurt] = useState<Blurt | null>(null);
+  const [picking, setPicking] = useState(false);
+  // True while the camera / photo sheet is up: it makes the app go 'inactive' and back, which
+  // the timer's AppState background-compensation must ignore.
+  const pickerOpenRef = useRef(false);
+  // Unsaved temp photo (cache dir) to delete if the student leaves without saving.
+  const tempPhotoRef = useRef<string | null>(null);
+  useEffect(() => {
+    tempPhotoRef.current = blurtPhoto;
+  }, [blurtPhoto]);
+  useEffect(
+    () => () => {
+      void discardTempPhoto(tempPhotoRef.current);
+    },
+    [],
+  );
 
   // Synchronous reset when topicId changes — avoids the one-frame flash that
   // useEffect would cause (it fires after the first render with the new topicId).
   const [prevTopicId, setPrevTopicId] = useState(topicId);
 
   const [celebration, setCelebration] = useState<{
-    emoji: string; title: string; sub: string; link?: string;
+    emoji: string;
+    title: string;
+    sub: string;
+    link?: string;
   } | null>(null);
   const celebrationAnim = useRef(new Animated.Value(0)).current;
 
   const [badgeToast, setBadgeToast] = useState<BadgeId | null>(null);
   const badgeQueueRef = useRef<BadgeId[]>([]);
 
-  const [streakPopup, setStreakPopup] = useState<number | null>(null);
-  const streakAnim = useRef(new Animated.Value(0)).current;
-  const pendingStreakRef = useRef<number | null>(null);
-  const streakDismissRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Weekly rhythm popup (2.0, replaces the daily streak popup): days checked in this week.
+  const [rhythmPopup, setRhythmPopup] = useState<{
+    days: number;
+    target: number;
+    rhythmDays: number;
+  } | null>(null);
+  const rhythmAnim = useRef(new Animated.Value(0)).current;
+  const pendingRhythmRef = useRef<{ days: number; target: number; rhythmDays: number } | null>(
+    null,
+  );
+  const rhythmDismissRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const topicNailedCardRef    = useRef<any>(null);
+  const topicNailedCardRef = useRef<any>(null);
   const subjectClearedCardRef = useRef<any>(null);
-  const badgeCardRef          = useRef<any>(null);
+  const badgeCardRef = useRef<any>(null);
   const [shareCardData, setShareCardData] = useState<{
     type: 'topic_nailed' | 'subject_cleared';
-    topicName?: string; subjectName?: string; streak: number;
-    startConf?: number; sessionsToNail?: number;
-    domainBars?: Array<{ label: string; avgConf: number }>; topicCount?: number;
+    topicName?: string;
+    subjectName?: string;
+    weekDays: number;
+    startConf?: number;
+    sessionsToNail?: number;
+    domainBars?: Array<{ label: string; avgConf: number }>;
+    topicCount?: number;
   } | null>(null);
 
   // Single Animated.Value that counts from timerDuration down to 0 in real time.
   // Started ONCE per session via Animated.timing — runs entirely on the native/UI thread.
   // Derived digit-column translateY values use Animated math ops (also native-thread),
   // so the display updates at 60 fps with zero JS involvement after start.
-  const timerAnim     = useRef(new Animated.Value(25 * 60)).current;
+  const timerAnim = useRef(new Animated.Value(25 * 60)).current;
   const timerAnimComp = useRef<Animated.CompositeAnimation | null>(null);
 
   // Derived translateY for each digit column.
   // Each column holds a stable digit for its full period, then rolls for exactly 1 second
   // *after* the ones-column wrap (matching how a mechanical odometer works).
-  const digitYs = useRef((() => {
-    const w10  = Animated.modulo(timerAnim, 10);
-    const w60  = Animated.modulo(timerAnim, 60);
-    const w600 = Animated.modulo(timerAnim, 600);
+  const digitYs = useRef(
+    (() => {
+      const w10 = Animated.modulo(timerAnim, 10);
+      const w60 = Animated.modulo(timerAnim, 60);
+      const w600 = Animated.modulo(timerAnim, 600);
 
-    // Roll fractions: 0 while stable, ramps 1→0 in the FIRST second after each wrap.
-    // The wrap fires when the modulo value jumps from ~0 back to ~period-1 (countdown).
-    // So we activate when within is near period-1 and deactivate as it counts down to period-2.
-    const roll10  = w10.interpolate({ inputRange: [0, 9, 9.999],   outputRange: [0, 0, 1], extrapolate: 'clamp' });
-    const roll60  = w60.interpolate({ inputRange: [0, 59, 59.999],  outputRange: [0, 0, 1], extrapolate: 'clamp' });
-    const roll600 = w600.interpolate({ inputRange: [0, 599, 599.999], outputRange: [0, 0, 1], extrapolate: 'clamp' });
+      // Roll fractions: 0 while stable, ramps 1→0 in the FIRST second after each wrap.
+      // The wrap fires when the modulo value jumps from ~0 back to ~period-1 (countdown).
+      // So we activate when within is near period-1 and deactivate as it counts down to period-2.
+      const roll10 = w10.interpolate({
+        inputRange: [0, 9, 9.999],
+        outputRange: [0, 0, 1],
+        extrapolate: 'clamp',
+      });
+      const roll60 = w60.interpolate({
+        inputRange: [0, 59, 59.999],
+        outputRange: [0, 0, 1],
+        extrapolate: 'clamp',
+      });
+      const roll600 = w600.interpolate({
+        inputRange: [0, 599, 599.999],
+        outputRange: [0, 0, 1],
+        extrapolate: 'clamp',
+      });
 
-    // floor(x) = x - (x % 1)
-    const floorOf = (v: Animated.Animated) =>
-      Animated.subtract(v as Animated.Value, Animated.modulo(v as Animated.Value, 1));
+      // floor(x) = x - (x % 1)
+      const floorOf = (v: Animated.Animated) =>
+        Animated.subtract(v as Animated.Value, Animated.modulo(v as Animated.Value, 1));
 
-    // Seconds tens: floor((timerAnim%60)/10)
-    // ADD roll so the column starts at oldDigit (floor+1) and animates to newDigit (floor).
-    // Clamp to [0,5] to absorb the off-range value at minute boundaries.
-    const sTensFloor = floorOf(Animated.divide(w60, 10));
-    const sTensRaw   = Animated.add(sTensFloor, roll10);
-    const sTens = sTensRaw.interpolate({ inputRange: [0, 5], outputRange: [0, 5], extrapolate: 'clamp' });
+      // Seconds tens: floor((timerAnim%60)/10)
+      // ADD roll so the column starts at oldDigit (floor+1) and animates to newDigit (floor).
+      // Clamp to [0,5] to absorb the off-range value at minute boundaries.
+      const sTensFloor = floorOf(Animated.divide(w60, 10));
+      const sTensRaw = Animated.add(sTensFloor, roll10);
+      const sTens = sTensRaw.interpolate({
+        inputRange: [0, 5],
+        outputRange: [0, 5],
+        extrapolate: 'clamp',
+      });
 
-    // Minutes ones: floor(timerAnim/60) % 10
-    const mOnesFloor = Animated.modulo(floorOf(Animated.divide(timerAnim, 60)), 10);
-    const mOnesRaw   = Animated.add(mOnesFloor, roll60);
-    const mOnes = mOnesRaw.interpolate({ inputRange: [0, 9], outputRange: [0, 9], extrapolate: 'clamp' });
+      // Minutes ones: floor(timerAnim/60) % 10
+      const mOnesFloor = Animated.modulo(floorOf(Animated.divide(timerAnim, 60)), 10);
+      const mOnesRaw = Animated.add(mOnesFloor, roll60);
+      const mOnes = mOnesRaw.interpolate({
+        inputRange: [0, 9],
+        outputRange: [0, 9],
+        extrapolate: 'clamp',
+      });
 
-    // Minutes tens: floor(timerAnim/600) % 10
-    const mTensFloor = Animated.modulo(floorOf(Animated.divide(timerAnim, 600)), 10);
-    const mTensRaw   = Animated.add(mTensFloor, roll600);
-    const mTens = mTensRaw.interpolate({ inputRange: [0, 9], outputRange: [0, 9], extrapolate: 'clamp' });
+      // Minutes tens: floor(timerAnim/600) % 10
+      const mTensFloor = Animated.modulo(floorOf(Animated.divide(timerAnim, 600)), 10);
+      const mTensRaw = Animated.add(mTensFloor, roll600);
+      const mTens = mTensRaw.interpolate({
+        inputRange: [0, 9],
+        outputRange: [0, 9],
+        extrapolate: 'clamp',
+      });
 
-    // Seconds ones: direct modulo, natural 1-second scroll
-    const sOnes = Animated.modulo(timerAnim, 10);
+      // Seconds ones: direct modulo, natural 1-second scroll
+      const sOnes = Animated.modulo(timerAnim, 10);
 
-    return [
-      Animated.multiply(mTens,  -DIGIT_H as unknown as Animated.Value),
-      Animated.multiply(mOnes,  -DIGIT_H as unknown as Animated.Value),
-      Animated.multiply(sTens,  -DIGIT_H as unknown as Animated.Value),
-      Animated.multiply(sOnes,  -DIGIT_H as unknown as Animated.Value),
-    ];
-  })()).current;
+      return [
+        Animated.multiply(mTens, -DIGIT_H as unknown as Animated.Value),
+        Animated.multiply(mOnes, -DIGIT_H as unknown as Animated.Value),
+        Animated.multiply(sTens, -DIGIT_H as unknown as Animated.Value),
+        Animated.multiply(sOnes, -DIGIT_H as unknown as Animated.Value),
+      ];
+    })(),
+  ).current;
 
   // phaseRef / bgTimeRef: let the AppState handler read current phase without stale closures.
-  const phaseRef  = useRef<typeof phase>('idle');
+  const phaseRef = useRef<typeof phase>('idle');
   const bgTimeRef = useRef<number | null>(null);
 
   // Colon opacity: looping native animation while running, static 1 otherwise.
@@ -335,11 +648,11 @@ export default function SessionScreen() {
   const autoDismissRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ── Inline timer ──────────────────────────────────────────────────────────
-  const timerDuration   = topic ? getEstimatedMinutes(topic.name) * 60 : 25 * 60;
-  const startTimeRef    = useRef<number | null>(null);
+  const timerDuration = topic ? getEstimatedMinutes(topic.name) * 60 : 25 * 60;
+  const startTimeRef = useRef<number | null>(null);
   const pausedRemaining = useRef<number>(0);
-  const currentRemaining = useRef<number>(25 * 60);  // always accurate regardless of React batching
-  const tickRef         = useRef<ReturnType<typeof setInterval> | null>(null);
+  const currentRemaining = useRef<number>(25 * 60); // always accurate regardless of React batching
+  const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Synchronous reset — must come after refs so we can mutate them during render.
   if (prevTopicId !== topicId) {
@@ -347,8 +660,15 @@ export default function SessionScreen() {
     setPhase('idle');
     setConfidence(null);
     setNote('');
+    setNoteOpen(false);
     setIntention('');
-    pausedRemaining.current  = 0;
+    setBlurtText('');
+    setBlurtPhoto(null);
+    setSelfMark(null);
+    setReveal(null);
+    setFinalConfidence(null);
+    setPrevBlurt(null);
+    pausedRemaining.current = 0;
     currentRemaining.current = 25 * 60;
   }
 
@@ -358,17 +678,23 @@ export default function SessionScreen() {
   }
 
   function stopTick() {
-    if (tickRef.current !== null) { clearInterval(tickRef.current); tickRef.current = null; }
+    if (tickRef.current !== null) {
+      clearInterval(tickRef.current);
+      tickRef.current = null;
+    }
     startTimeRef.current = null;
     // Stop the native Animated.timing so the digit columns freeze.
-    if (timerAnimComp.current !== null) { timerAnimComp.current.stop(); timerAnimComp.current = null; }
+    if (timerAnimComp.current !== null) {
+      timerAnimComp.current.stop();
+      timerAnimComp.current = null;
+    }
   }
 
   function startTickFrom(initialSecs: number) {
     stopTick();
-    pausedRemaining.current  = initialSecs;
+    pausedRemaining.current = initialSecs;
     currentRemaining.current = initialSecs;
-    startTimeRef.current     = Date.now();
+    startTimeRef.current = Date.now();
 
     // One continuous native animation drives the digit display for the full duration.
     // It starts once and runs entirely on the UI thread — no JS ticks needed for display.
@@ -384,15 +710,23 @@ export default function SessionScreen() {
     // Interval only tracks wall-clock remaining for background catch-up and done detection.
     tickRef.current = setInterval(() => {
       if (startTimeRef.current === null) return;
-      const elapsed   = Math.floor((Date.now() - startTimeRef.current) / 1000);
+      const elapsed = Math.floor((Date.now() - startTimeRef.current) / 1000);
       const remaining = Math.max(0, pausedRemaining.current - elapsed);
       currentRemaining.current = remaining;
-      if (remaining <= 0) { stopTick(); setPhase('checkin'); }
+      if (remaining <= 0) {
+        stopTick();
+        setPhase('checkin');
+      }
     }, 1000);
   }
 
   // Clean up on unmount
-  useEffect(() => () => { stopTick(); }, []);
+  useEffect(
+    () => () => {
+      stopTick();
+    },
+    [],
+  );
 
   // Side-effects when topicId changes: stop any running tick and reset the display.
   // State is already reset synchronously above (prevTopicId pattern).
@@ -402,32 +736,61 @@ export default function SessionScreen() {
   }, [topicId]);
 
   // Keep phaseRef current so the AppState handler below never has a stale closure.
-  useEffect(() => { phaseRef.current = phase; }, [phase]);
+  // Leaving 'running' also drops any pending background timestamp, so a stale one can never
+  // compensate a later session (e.g. the timer hit 0 while the app was inactive).
+  useEffect(() => {
+    phaseRef.current = phase;
+    if (phase !== 'running') bgTimeRef.current = null;
+  }, [phase]);
 
   // When returning from background, stop the native animation and restart it from
   // the wall-clock-accurate remaining time so display stays in sync.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (nextState) => {
+      if (pickerOpenRef.current) return; // camera / photo sheet: not a real background trip
       if (nextState !== 'active') {
         if (phaseRef.current === 'running') bgTimeRef.current = Date.now();
       } else if (bgTimeRef.current !== null && phaseRef.current === 'running') {
         const elapsed = Math.floor((Date.now() - bgTimeRef.current) / 1000);
         bgTimeRef.current = null;
         if (elapsed > 0) {
-          const remaining = Math.max(0, currentRemaining.current - elapsed);
-          if (remaining <= 0) { stopTick(); setPhase('checkin'); }
-          else startTickFrom(remaining);
+          // Wall-clock anchored: while merely 'inactive' (Control Center, notification shade)
+          // JS keeps ticking and currentRemaining already includes that time, so subtracting
+          // `elapsed` from it would count it twice. startTimeRef/pausedRemaining are the anchor
+          // of the running countdown and are right after both inactive and background trips.
+          const remaining =
+            startTimeRef.current !== null
+              ? Math.max(
+                  0,
+                  pausedRemaining.current - Math.floor((Date.now() - startTimeRef.current) / 1000),
+                )
+              : Math.max(0, currentRemaining.current - elapsed);
+          if (remaining <= 0) {
+            stopTick();
+            setPhase('checkin');
+          } else startTickFrom(remaining);
         }
       }
     });
     return () => sub.remove();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // ──────────────────────────────────────────────────────────────────────────
 
-  const subjectTopics   = useMemo(() => allTopics.filter((t) => t.subjectId === subjectId), [allTopics, subjectId]);
-  const subjectTotal    = subjectTopics.length;
-  const subjectCheckedIn = useMemo(() => subjectTopics.filter((t) => (t.confidence ?? 0) > 0).length, [subjectTopics]);
+  const subjectTopics = useMemo(
+    () => allTopics.filter((t) => t.subjectId === subjectId),
+    [allTopics, subjectId],
+  );
+  const subjectTotal = subjectTopics.length;
+  const subjectCheckedIn = useMemo(
+    () => subjectTopics.filter((t) => (t.confidence ?? 0) > 0).length,
+    [subjectTopics],
+  );
+
+  const blurtReady = checkinMethodFor(blurtText, blurtPhoto) !== 'tap';
+  const vsLastTime = selfMark
+    ? lastTimeCopy(compareToLastTime(prevBlurt?.selfMark, selfMark))
+    : null;
 
   useEffect(() => {
     if (phase !== 'running') {
@@ -437,8 +800,8 @@ export default function SessionScreen() {
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(colonAnim, { toValue: 0.15, duration: 500, useNativeDriver: true }),
-        Animated.timing(colonAnim, { toValue: 1,    duration: 500, useNativeDriver: true }),
-      ])
+        Animated.timing(colonAnim, { toValue: 1, duration: 500, useNativeDriver: true }),
+      ]),
     );
     loop.start();
     return () => loop.stop();
@@ -447,8 +810,13 @@ export default function SessionScreen() {
   // Load topic, allTopics, attempts on mount
   useEffect(() => {
     void (async () => {
-      const [topics, attempts] = await Promise.all([loadTopics(), loadAttempts()]);
+      const [topics, attempts, blurts] = await Promise.all([
+        loadTopics(),
+        loadAttempts(),
+        loadBlurts(),
+      ]);
       const found = topics.find((t) => t.id === topicId) ?? null;
+      setPrevBlurt(latestBlurtByTopic(blurts).get(topicId) ?? null);
       setTopic(found);
       setAllTopics(topics);
       setFastLaneIds(getActiveFastLaneIds(topics, attempts));
@@ -465,56 +833,117 @@ export default function SessionScreen() {
     })();
   }, [topicId]);
 
-
-  // Final step: dismisses streak popup (if showing) and navigates away.
+  // Final step: dismisses rhythm popup (if showing) and navigates away.
   const navigateAway = useCallback(() => {
-    if (streakDismissRef.current) { clearTimeout(streakDismissRef.current); streakDismissRef.current = null; }
-    setStreakPopup(null);
+    if (rhythmDismissRef.current) {
+      clearTimeout(rhythmDismissRef.current);
+      rhythmDismissRef.current = null;
+    }
+    setRhythmPopup(null);
     navigation.goBack();
     if (returnTo) {
       navigation.getParent<BottomTabNavigationProp<AppTabParamList>>()?.navigate(returnTo);
     }
   }, [navigation, returnTo]);
 
-  // Closes celebration, then shows streak popup (if first check-in today), then navigates.
+  // Closes celebration, then shows weekly rhythm popup (if first check-in today), then navigates.
   const closeAndNavigate = useCallback(() => {
-    if (autoDismissRef.current) { clearTimeout(autoDismissRef.current); autoDismissRef.current = null; }
+    if (autoDismissRef.current) {
+      clearTimeout(autoDismissRef.current);
+      autoDismissRef.current = null;
+    }
     setCelebration(null);
     if (badgeQueueRef.current.length > 0) {
       setBadgeToast(badgeQueueRef.current[0]);
       badgeQueueRef.current = badgeQueueRef.current.slice(1);
     }
-    if (pendingStreakRef.current !== null) {
-      const s = pendingStreakRef.current;
-      pendingStreakRef.current = null;
-      setStreakPopup(s);
-      streakAnim.setValue(0);
-      Animated.spring(streakAnim, { toValue: 1, useNativeDriver: true, damping: 14, stiffness: 160 }).start();
-      streakDismissRef.current = setTimeout(navigateAway, 2500);
+    if (pendingRhythmRef.current !== null) {
+      const s = pendingRhythmRef.current;
+      pendingRhythmRef.current = null;
+      setRhythmPopup(s);
+      rhythmAnim.setValue(0);
+      Animated.spring(rhythmAnim, {
+        toValue: 1,
+        useNativeDriver: true,
+        damping: 14,
+        stiffness: 160,
+      }).start();
+      rhythmDismissRef.current = setTimeout(navigateAway, 2500);
       return;
     }
     navigateAway();
-  }, [navigateAway, streakAnim]);
+  }, [navigateAway, rhythmAnim]);
 
-  const showCelebration = useCallback((
-    payload: { emoji: string; title: string; sub: string; link?: string },
-  ) => {
-    setCelebration(payload);
-    celebrationAnim.setValue(0);
-    Animated.spring(celebrationAnim, { toValue: 1, useNativeDriver: true, damping: 14, stiffness: 160 }).start();
-    // Auto-navigate after 3.5 s — setTimeout is reliable; animation callback is not.
-    if (autoDismissRef.current) clearTimeout(autoDismissRef.current);
-    autoDismissRef.current = setTimeout(closeAndNavigate, 3500);
-  }, [celebrationAnim, closeAndNavigate]);
+  const showCelebration = useCallback(
+    (payload: { emoji: string; title: string; sub: string; link?: string }) => {
+      setCelebration(payload);
+      celebrationAnim.setValue(0);
+      Animated.spring(celebrationAnim, {
+        toValue: 1,
+        useNativeDriver: true,
+        damping: 14,
+        stiffness: 160,
+      }).start();
+      // Auto-navigate after 3.5 s — setTimeout is reliable; animation callback is not.
+      if (autoDismissRef.current) clearTimeout(autoDismissRef.current);
+      autoDismissRef.current = setTimeout(closeAndNavigate, 3500);
+    },
+    [celebrationAnim, closeAndNavigate],
+  );
 
   // Clean up timer on unmount
-  useEffect(() => () => {
-    if (autoDismissRef.current) clearTimeout(autoDismissRef.current);
-    if (streakDismissRef.current) clearTimeout(streakDismissRef.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (autoDismissRef.current) clearTimeout(autoDismissRef.current);
+      if (rhythmDismissRef.current) clearTimeout(rhythmDismissRef.current);
+    },
+    [],
+  );
 
-  const submit = async () => {
+  const openPicker = async (source: PickSource) => {
+    if (picking) return;
+    setPicking(true);
+    pickerOpenRef.current = true;
+    try {
+      const res = await pickBlurtPhoto(source);
+      if (res.status === 'ok') {
+        void discardTempPhoto(blurtPhoto); // replaced by a retake
+        setBlurtPhoto(res.tempUri);
+      } else if (res.status === 'denied') {
+        Alert.alert(
+          'Camera is off for NailExams',
+          'Turn it on in Settings, or type your blurt instead.',
+          [
+            { text: 'Not now', style: 'cancel' },
+            { text: 'Open Settings', onPress: () => void Linking.openSettings() },
+          ],
+        );
+      }
+    } catch {
+      Alert.alert('That photo didn’t work', 'Try again, or type it instead.');
+    } finally {
+      // The sheet's 'active' event can arrive just after the picker promise resolves.
+      setTimeout(() => {
+        pickerOpenRef.current = false;
+      }, 800);
+      setPicking(false);
+    }
+  };
+
+  const chooseSelfMark = (mark: SelfMark) => {
+    if (confidence === null) return;
+    const r = computeReveal(confidence, mark);
+    setSelfMark(mark);
+    setReveal(r);
+    setFinalConfidence(r.suggested);
+    setPhase('reveal');
+  };
+
+  /** method 'tap' = one-tap save of the felt rating; otherwise saves the blurt as well. */
+  const submit = async (method: CheckinMethod = 'tap') => {
     if (busy || !subject || !topic || confidence === null) return;
+    const isBlurt = method !== 'tap' && selfMark !== null;
+    const savedConf: Confidence = isBlurt ? (finalConfidence ?? confidence) : confidence;
 
     try {
       setBusy(true);
@@ -525,7 +954,7 @@ export default function SessionScreen() {
         subjectId: subject.id,
         topicId: topic.id,
         ts,
-        confidence,
+        confidence: savedConf,
         note: note.trim() || undefined,
       };
 
@@ -536,7 +965,7 @@ export default function SessionScreen() {
       if (idx >= 0) {
         const updated: Topic = {
           ...allTopics[idx],
-          confidence,
+          confidence: savedConf,
           lastPracticedAt: ts,
           updatedAt: ts,
         };
@@ -546,43 +975,86 @@ export default function SessionScreen() {
         await saveTopics(nextAll);
       }
 
-      await logEvent('practice_checkin_saved', {
-        subjectId: subject.id,
-        topicId: topic.id,
-        confidence,
-        noteLen: note.trim().length,
-      });
+      if (isBlurt) {
+        try {
+          await recordBlurt({
+            topicId: topic.id,
+            subjectId: subject.id,
+            attemptId: attempt.id,
+            text: blurtText,
+            tempPhotoUri: blurtPhoto,
+            selfMark: selfMark!,
+            felt: confidence,
+            saved: savedConf,
+          });
+        } catch {
+          Alert.alert(
+            'Page not saved',
+            'Your rating is saved, but we couldn’t keep this page. Sorry about that.',
+          );
+        }
+      }
 
-      const [allAttempts, plan] = await Promise.all([loadAttempts(), loadPlan()]);
-      void maybePromptOnNailedIt(confidence, allAttempts.length);
+      // Allow-listed payload: blurt text/photos never reach logEvent/PostHog.
+      await logEvent(
+        'practice_checkin_saved',
+        buildCheckinPayload({
+          subjectId: subject.id,
+          topicId: topic.id,
+          confidence: savedConf,
+          noteLen: note.trim().length,
+          method: isBlurt ? method : 'tap',
+          selfMark: isBlurt ? selfMark! : undefined,
+        }),
+      );
+      // Bring weak / blurt-gap topics back in the auto plan (never touches manual plans),
+      // then rebuild reminders so tomorrow's named reminder matches the rolled plan.
+      void rollAndReschedule({ force: true });
 
-      // Show streak popup if this is the first check-in of today.
-      const todayMidnight = new Date(); todayMidnight.setHours(0, 0, 0, 0);
+      const [allAttempts, plan, planConfig] = await Promise.all([
+        loadAttempts(),
+        loadPlan(),
+        loadPlanConfig(),
+      ]);
+      void maybePromptOnNailedIt(savedConf, allAttempts.length);
+      const rhythm = computeWeeklyRhythm(
+        allAttempts,
+        new Date(),
+        planConfig.studyDays?.length ?? 5,
+      );
+
+      // Show the weekly rhythm popup if this is the first check-in of today.
+      const todayMidnight = new Date();
+      todayMidnight.setHours(0, 0, 0, 0);
       if (allAttempts.filter((a) => a.ts >= todayMidnight.getTime()).length === 1) {
-        pendingStreakRef.current = computeCheckinStreak(allAttempts);
+        pendingRhythmRef.current = {
+          days: rhythm.daysThisWeek,
+          target: rhythm.target,
+          rhythmDays: rhythm.rhythmDays,
+        };
       }
 
       const allSubjectTopics = nextAll.filter((t) => t.subjectId === subject.id);
       const allNowHigh = allSubjectTopics.every((t) =>
-        t.id === topic.id ? confidence >= 4 : (t.confidence ?? 0) >= 4,
+        t.id === topic.id ? savedConf >= 4 : (t.confidence ?? 0) >= 4,
       );
-      const pastPaperLink = PAST_PAPER_LINKS[subject.name];
+      const pastPaperLink = getPastPaperLink(subject.examLevel, subject.name);
 
-      void checkForNewBadges().then((newBadges) => {
+      const badgesChecked = checkForNewBadges().then((newBadges) => {
         if (newBadges.length > 0) {
           void markBadgesSeen(newBadges);
           badgeQueueRef.current = newBadges;
         }
       });
 
-      const currentStreak = computeCheckinStreak(allAttempts);
+      const weekDays = rhythm.daysThisWeek;
 
-      if (allNowHigh && allSubjectTopics.length > 0 && confidence >= 4) {
+      if (allNowHigh && allSubjectTopics.length > 0 && savedConf >= 4) {
         void logEvent('subject_completed', { subjectId: subject.id });
         const domainBars = (() => {
           const map = new Map<string, number[]>();
           for (const t of allSubjectTopics) {
-            const ci = t.id === topic.id ? confidence : (t.confidence ?? 0);
+            const ci = t.id === topic.id ? savedConf : (t.confidence ?? 0);
             const prefix = t.name.includes(': ') ? t.name.split(': ')[0] : 'General';
             const arr = map.get(prefix) ?? [];
             arr.push(ci);
@@ -598,34 +1070,68 @@ export default function SessionScreen() {
           subjectName: subject.name,
           topicCount: allSubjectTopics.length,
           domainBars,
-          streak: currentStreak,
+          weekDays,
         });
-        showCelebration({ emoji: '🏆', title: `${subject.name} complete!`, sub: 'All topics at confident or above' });
+        showCelebration({
+          emoji: '🏆',
+          title: `${subject.name} complete!`,
+          sub: 'All topics at confident or above',
+        });
       } else {
         const LEVEL_CONTENT: Record<number, { emoji: string; titles: string[]; sub: string }> = {
-          1: { emoji: '💪', titles: ["Keep going!", "You've got this!", "Don't give up!"],       sub: "This one needs work — keep revisiting it." },
-          2: { emoji: '📖', titles: ["Getting there!", "Keep at it!", "A bit more to go!"],      sub: "A few more practice sessions will help."    },
-          3: { emoji: '👍', titles: ["Way to go!", "Keep revising!", "Good progress!"],          sub: "You're building solid understanding."         },
-          4: { emoji: '⭐', titles: ["Almost nailed it!", "So close!", "Nearly there!"],         sub: "One more push and you'll have this."          },
-          5: { emoji: '🎯', titles: ["Nailed it!", "Outstanding!", "Brilliant work!"],           sub: topic.name                                    },
+          1: {
+            emoji: '💪',
+            titles: ['Keep going!', "You've got this!", "Don't give up!"],
+            sub: 'This one needs work — keep revisiting it.',
+          },
+          2: {
+            emoji: '📖',
+            titles: ['Getting there!', 'Keep at it!', 'A bit more to go!'],
+            sub: 'A few more practice sessions will help.',
+          },
+          3: {
+            emoji: '👍',
+            titles: ['Way to go!', 'Keep revising!', 'Good progress!'],
+            sub: "You're building solid understanding.",
+          },
+          4: {
+            emoji: '⭐',
+            titles: ['Almost nailed it!', 'So close!', 'Nearly there!'],
+            sub: "One more push and you'll have this.",
+          },
+          5: {
+            emoji: '🎯',
+            titles: ['Nailed it!', 'Outstanding!', 'Brilliant work!'],
+            sub: topic.name,
+          },
         };
-        const lvl = LEVEL_CONTENT[confidence]!;
+        const lvl = LEVEL_CONTENT[savedConf]!;
         const title = lvl.titles[Math.floor(Math.random() * lvl.titles.length)];
-        const link = (confidence <= 2 && pastPaperLink) ? pastPaperLink : undefined;
-        if (confidence === 5) {
+        const link = savedConf <= 2 && pastPaperLink ? pastPaperLink : undefined;
+        if (savedConf === 5) {
           void logEvent('topic_nailed', { topicId: topic.id, subjectId: subject.id });
-          const topicAttempts = allAttempts.filter((a) => a.topicId === topic.id).sort((a, b) => a.ts - b.ts);
+          const topicAttempts = allAttempts
+            .filter((a) => a.topicId === topic.id)
+            .sort((a, b) => a.ts - b.ts);
           const startConf = topicAttempts.length > 0 ? topicAttempts[0].confidence : 1;
           setShareCardData({
             type: 'topic_nailed',
             topicName: topic.name,
             subjectName: subject.name,
-            streak: currentStreak,
+            weekDays,
             startConf,
             sessionsToNail: topicAttempts.length,
           });
         }
-        showCelebration({ emoji: lvl.emoji, title, sub: lvl.sub, link });
+        if (isBlurt && savedConf !== 5) {
+          // Blurt path (product review F1): the reveal is the celebration. Skip the level
+          // overlay so its copy can't undo the reveal; level 5 and subject cleared keep theirs
+          // (they carry Share). Wait for badges so the toast still shows, then rhythm popup.
+          await badgesChecked;
+          closeAndNavigate();
+        } else {
+          showCelebration({ emoji: lvl.emoji, title, sub: lvl.sub, link });
+        }
       }
     } catch {
       Alert.alert('Save failed', 'Your check-in could not be saved. Please try again.');
@@ -640,211 +1146,552 @@ export default function SessionScreen() {
 
   return (
     <>
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} ref={screenRef}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={{ flex: 1 }}
         >
           <View style={styles.frame}>
-        <ScrollView
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-        >
-          {/* ── Session context tile ── */}
-          <View style={styles.sessionTile}>
-            <View style={styles.sessionTileIconWrap}>
-              <Text style={{ fontSize: 32 }}>🎯</Text>
-            </View>
-            <Text style={styles.sessionTileTag}>Study Session</Text>
-            {subject && (
-              <Text style={styles.sessionTileSubject} numberOfLines={1}>{subject.name}</Text>
-            )}
-            <Text style={styles.sessionTileTopic} numberOfLines={3}>{topic.name}</Text>
-            {subjectTotal > 0 && (
-              <View style={styles.sessionTileProgressRow}>
-                <View style={styles.sessionTileTrack}>
-                  <View style={[styles.sessionTileFill, { width: `${(subjectCheckedIn / subjectTotal) * 100}%` }]} />
+            <ScrollView
+              contentContainerStyle={styles.content}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+            >
+              {/* ── Session context tile ── */}
+              <View style={styles.sessionTile}>
+                <View style={styles.sessionTileIconWrap}>
+                  <Text style={{ fontSize: 32 }}>🎯</Text>
                 </View>
-                <Text style={styles.sessionTileProgressLabel}>
-                  {subjectCheckedIn}/{subjectTotal} topics checked in
-                </Text>
-              </View>
-            )}
-          </View>
-
-          {/* Phase: idle — intention + start timer */}
-          {phase === 'idle' && (
-            <>
-              {topic.lastPracticedAt ? (
-                <Text style={styles.lastCheckin}>
-                  Last checked in: {new Date(topic.lastPracticedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
-                </Text>
-              ) : (
-                <Text style={styles.lastCheckin}>Not checked in yet</Text>
-              )}
-
-              <Text style={styles.label}>What's your goal for this session?</Text>
-              <TextInput
-                value={intention}
-                onChangeText={setIntention}
-                placeholder={getIntentionPlaceholder(topic.name)}
-                placeholderTextColor={theme.colors.textMuted}
-                style={styles.intentionInput}
-                multiline
-              />
-
-              <Pressable
-                style={styles.startBtn}
-                onPress={() => {
-                  if (intention.trim()) setNote(`Goal: ${intention.trim()}`);
-                  setPhase('running');
-                  startTickFrom(Math.max(0, timerDuration - 1));
-                }}
-              >
-                <Text style={styles.startBtnText}>
-                  Start {Math.round(timerDuration / 60)}-min session
-                </Text>
-              </Pressable>
-
-              <Pressable onPress={() => setPhase('checkin')} style={styles.skipBtn}>
-                <Text style={styles.skipBtnText}>Skip timer and check in now</Text>
-              </Pressable>
-            </>
-          )}
-
-          {/* Phase: running / paused — timer block */}
-          {(phase === 'running' || phase === 'paused') && (
-            <>
-              {intention.trim() ? (
-                <Text style={styles.intentionDisplay}>"{intention}"</Text>
-              ) : null}
-
-              <View style={styles.timerBlock}>
-                <View>
-                  <View style={styles.timerDigits}>
-                    {digitYs.map((yAnim, i) => (
-                      <React.Fragment key={i}>
-                        {i === 2 && (
-                          <Animated.Text style={[styles.timerNumber, { opacity: colonAnim }]}>:</Animated.Text>
-                        )}
-                        <View style={{ height: DIGIT_H, overflow: 'hidden' }}>
-                          <Animated.View style={{ transform: [{ translateY: yAnim }] }}>
-                            {[0,1,2,3,4,5,6,7,8,9].map(d => (
-                              <Text key={d} style={[styles.timerNumber, { lineHeight: DIGIT_H, height: DIGIT_H }]}>{d}</Text>
-                            ))}
-                          </Animated.View>
-                        </View>
-                      </React.Fragment>
-                    ))}
-                  </View>
-                  <Text style={styles.timerStatus}>
-                    {phase === 'paused' ? 'paused' : 'remaining'}
+                <Text style={styles.sessionTileTag}>Study Session</Text>
+                {subject && (
+                  <Text style={styles.sessionTileSubject} numberOfLines={1}>
+                    {subject.name}
                   </Text>
-                </View>
-                <Pressable
-                  onPress={() => {
-                    if (phase === 'running') {
-                      const elapsed = startTimeRef.current !== null
-                        ? Math.floor((Date.now() - startTimeRef.current) / 1000)
-                        : 0;
-                      const remaining = Math.max(0, pausedRemaining.current - elapsed);
-                      stopTick();
-                      currentRemaining.current = remaining;
-                      setPhase('paused');
-                    } else {
-                      setPhase('running');
-                      startTickFrom(currentRemaining.current);
-                    }
-                  }}
-                  style={styles.timerPauseBtn}
-                >
-                  <Text style={styles.timerPauseBtnText}>{phase === 'running' ? '⏸' : '▶'}</Text>
-                </Pressable>
-              </View>
-
-              <View style={styles.tipBlock}>
-                <Text style={{ fontSize: 14, flexShrink: 0 }}>💡</Text>
-                <Text style={styles.tipText}>
-                  {getTipForSession(topic.confidence ?? 0, fastLaneIds.has(topic.id), topic.id)}
+                )}
+                <Text style={styles.sessionTileTopic} numberOfLines={3}>
+                  {topic.name}
                 </Text>
+                {subjectTotal > 0 && (
+                  <View style={styles.sessionTileProgressRow}>
+                    <View style={styles.sessionTileTrack}>
+                      <View
+                        style={[
+                          styles.sessionTileFill,
+                          { width: `${(subjectCheckedIn / subjectTotal) * 100}%` },
+                        ]}
+                      />
+                    </View>
+                    <Text style={styles.sessionTileProgressLabel}>
+                      {subjectCheckedIn}/{subjectTotal} topics checked in
+                    </Text>
+                  </View>
+                )}
               </View>
 
-              <Text style={styles.bgHint}>Timer keeps running in the background</Text>
-
-              {subject && PAST_PAPER_LINKS[subject.name] && (
-                <Pressable
-                  onPress={() => void Linking.openURL(PAST_PAPER_LINKS[subject!.name])}
-                  style={styles.pastPaperLink}
-                >
-                  <Text style={styles.pastPaperLinkText}>Find past questions →</Text>
-                </Pressable>
-              )}
-
-              <Pressable
-                onPress={() => { stopTick(); setPhase('checkin'); }}
-                style={styles.exitBtn}
-              >
-                <Text style={styles.exitBtnText}>Finish session and check-in</Text>
-              </Pressable>
-            </>
-          )}
-
-          {/* Phase: checkin — confidence selector */}
-          {phase === 'checkin' && (
-            <>
-              <Text style={styles.label}>How confident are you?</Text>
-              <View style={styles.confSelector}>
-                {([1, 2, 3, 4, 5] as const).map((v) => {
-                  const selected = confidence === v;
-                  return (
+              {/* Phase: idle — intention + start timer */}
+              {phase === 'idle' && (
+                <>
+                  {topic.lastPracticedAt ? (
+                    <Text style={styles.lastCheckin}>
+                      Last checked in:{' '}
+                      {new Date(topic.lastPracticedAt).toLocaleDateString(undefined, {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                      })}
+                    </Text>
+                  ) : (
+                    <Text style={styles.lastCheckin}>Not checked in yet</Text>
+                  )}
+                  {prevBlurt && (
                     <Pressable
-                      key={v}
-                      style={[
-                        styles.confBtn,
-                        selected && { backgroundColor: CONF_BAR_COLORS[v - 1], borderColor: CONF_BAR_COLORS[v - 1] },
-                      ]}
-                      onPress={() => setConfidence(v)}
+                      onPress={() => navigation.navigate('Blurts', { topicId })}
+                      style={{ marginTop: -10, marginBottom: 16 }}
                     >
-                      <Text style={[styles.confBtnText, selected && { color: '#FFF' }]}>{v}</Text>
+                      <Text style={styles.pastPaperLinkText}>Your pages for this topic ›</Text>
                     </Pressable>
-                  );
-                })}
-              </View>
+                  )}
 
-              <Text style={styles.label}>Note (optional)</Text>
-              <TextInput
-                value={note}
-                onChangeText={setNote}
-                placeholder="What did you struggle with?"
-                placeholderTextColor={theme.colors.textMuted}
-                style={styles.noteInput}
-                multiline
-                editable={!busy}
-              />
+                  <Text style={styles.label}>What's your goal for this session?</Text>
+                  <TextInput
+                    value={intention}
+                    onChangeText={setIntention}
+                    placeholder={getIntentionPlaceholder(topic.name)}
+                    placeholderTextColor={theme.colors.textMuted}
+                    style={styles.intentionInput}
+                    multiline
+                  />
 
-              <Pressable
-                style={[styles.saveBtn, (busy || confidence === null) && { opacity: 0.4 }]}
-                onPress={submit}
-                disabled={busy || confidence === null}
-              >
-                <Text style={styles.saveBtnText}>{busy ? 'Saving…' : 'Save check-in'}</Text>
-              </Pressable>
-              {confidence === null && (
-                <Text style={styles.saveHint}>Pick a confidence level to save</Text>
+                  <Pressable
+                    style={styles.startBtn}
+                    onPress={() => {
+                      if (intention.trim()) setNote(`Goal: ${intention.trim()}`);
+                      setPhase('running');
+                      startTickFrom(Math.max(0, timerDuration - 1));
+                    }}
+                  >
+                    <Text style={styles.startBtnText}>
+                      Start {Math.round(timerDuration / 60)}-min session
+                    </Text>
+                  </Pressable>
+
+                  <Pressable onPress={() => setPhase('checkin')} style={styles.skipBtn}>
+                    <Text style={styles.skipBtnText}>
+                      {blurtEnabled ? 'Prove it now (about 3 min)' : 'Skip timer and check in now'}
+                    </Text>
+                  </Pressable>
+                </>
               )}
-              <Pressable
-                style={styles.exitBtn}
-                onPress={closeAndNavigate}
-                disabled={busy}
-              >
-                <Text style={styles.exitBtnText}>Exit without check-in</Text>
-              </Pressable>
-            </>
-          )}
-        </ScrollView>
+
+              {/* Phase: running / paused — timer block */}
+              {(phase === 'running' || phase === 'paused') && (
+                <>
+                  {intention.trim() ? (
+                    <Text style={styles.intentionDisplay}>"{intention}"</Text>
+                  ) : null}
+
+                  <View style={styles.timerBlock}>
+                    <View>
+                      <View style={styles.timerDigits}>
+                        {digitYs.map((yAnim, i) => (
+                          <React.Fragment key={i}>
+                            {i === 2 && (
+                              <Animated.Text style={[styles.timerNumber, { opacity: colonAnim }]}>
+                                :
+                              </Animated.Text>
+                            )}
+                            <View style={{ height: DIGIT_H, overflow: 'hidden' }}>
+                              <Animated.View style={{ transform: [{ translateY: yAnim }] }}>
+                                {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => (
+                                  <Text
+                                    key={d}
+                                    style={[
+                                      styles.timerNumber,
+                                      { lineHeight: DIGIT_H, height: DIGIT_H },
+                                    ]}
+                                  >
+                                    {d}
+                                  </Text>
+                                ))}
+                              </Animated.View>
+                            </View>
+                          </React.Fragment>
+                        ))}
+                      </View>
+                      <Text style={styles.timerStatus}>
+                        {phase === 'paused' ? 'paused' : 'remaining'}
+                      </Text>
+                    </View>
+                    <Pressable
+                      onPress={() => {
+                        if (phase === 'running') {
+                          const elapsed =
+                            startTimeRef.current !== null
+                              ? Math.floor((Date.now() - startTimeRef.current) / 1000)
+                              : 0;
+                          const remaining = Math.max(0, pausedRemaining.current - elapsed);
+                          stopTick();
+                          currentRemaining.current = remaining;
+                          // Settle the odometer on the whole second resume will start from, so a pause
+                          // mid-roll doesn't freeze a half-scrolled digit (same snap resume does).
+                          updateTimerDisplay(remaining);
+                          setPhase('paused');
+                        } else {
+                          setPhase('running');
+                          startTickFrom(currentRemaining.current);
+                        }
+                      }}
+                      style={styles.timerPauseBtn}
+                    >
+                      <Text style={styles.timerPauseBtnText}>
+                        {phase === 'running' ? '⏸' : '▶'}
+                      </Text>
+                    </Pressable>
+                  </View>
+
+                  <View style={styles.tipBlock}>
+                    <Text style={{ fontSize: 14, flexShrink: 0 }}>💡</Text>
+                    <Text style={styles.tipText}>
+                      {getTipForSession(topic.confidence ?? 0, fastLaneIds.has(topic.id), topic.id)}
+                    </Text>
+                  </View>
+
+                  <Text style={styles.bgHint}>Timer keeps running in the background</Text>
+
+                  {subject && getPastPaperLink(subject.examLevel, subject.name) && (
+                    <Pressable
+                      onPress={() =>
+                        void Linking.openURL(getPastPaperLink(subject.examLevel, subject.name)!)
+                      }
+                      style={styles.pastPaperLink}
+                    >
+                      <Text style={styles.pastPaperLinkText}>Find past questions →</Text>
+                    </Pressable>
+                  )}
+
+                  <Pressable
+                    onPress={() => {
+                      stopTick();
+                      setPhase('checkin');
+                    }}
+                    style={styles.exitBtn}
+                  >
+                    <Text style={styles.exitBtnText}>Finish session and check-in</Text>
+                  </Pressable>
+                </>
+              )}
+
+              {/* Phase: checkin — confidence selector */}
+              {phase === 'checkin' && (
+                <>
+                  <Text style={styles.label}>How confident are you?</Text>
+                  <View style={styles.confSelector}>
+                    {([1, 2, 3, 4, 5] as const).map((v) => {
+                      const selected = confidence === v;
+                      return (
+                        <Pressable
+                          key={v}
+                          style={[
+                            styles.confBtn,
+                            selected && {
+                              backgroundColor: CONF_BAR_COLORS[v - 1],
+                              borderColor: CONF_BAR_COLORS[v - 1],
+                            },
+                          ]}
+                          onPress={() => setConfidence(v)}
+                        >
+                          <Text style={[styles.confBtnText, selected && { color: '#FFF' }]}>
+                            {v}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+
+                  {!blurtEnabled && (
+                    <>
+                      <Text style={styles.label}>Note (optional)</Text>
+                      <TextInput
+                        value={note}
+                        onChangeText={setNote}
+                        placeholder="What did you struggle with?"
+                        placeholderTextColor={theme.colors.textMuted}
+                        style={styles.noteInput}
+                        multiline
+                        editable={!busy}
+                      />
+                    </>
+                  )}
+
+                  {blurtEnabled ? (
+                    <>
+                      <Pressable
+                        style={[styles.saveBtn, (busy || confidence === null) && { opacity: 0.4 }]}
+                        onPress={() => setPhase('blurt')}
+                        disabled={busy || confidence === null}
+                      >
+                        <Text style={styles.saveBtnText}>Prove it</Text>
+                      </Pressable>
+                      <Text style={styles.proveHint}>
+                        Write what you remember, then check your notes. About 3 minutes.
+                      </Text>
+                      <Pressable
+                        style={[
+                          styles.tapPathBtn,
+                          (busy || confidence === null) && { opacity: 0.4 },
+                        ]}
+                        onPress={() => void submit('tap')}
+                        disabled={busy || confidence === null}
+                      >
+                        <Text style={styles.tapPathBtnText}>
+                          {busy ? 'Saving…' : 'Just save my rating'}
+                        </Text>
+                      </Pressable>
+                    </>
+                  ) : (
+                    <Pressable
+                      style={[styles.saveBtn, (busy || confidence === null) && { opacity: 0.4 }]}
+                      onPress={() => void submit('tap')}
+                      disabled={busy || confidence === null}
+                    >
+                      <Text style={styles.saveBtnText}>{busy ? 'Saving…' : 'Save check-in'}</Text>
+                    </Pressable>
+                  )}
+                  {confidence === null && (
+                    <Text style={styles.saveHint}>Pick a confidence level to save</Text>
+                  )}
+                  <Pressable style={styles.exitBtn} onPress={closeAndNavigate} disabled={busy}>
+                    <Text style={styles.exitBtnText}>Exit without check-in</Text>
+                  </Pressable>
+                </>
+              )}
+
+              {/* Phase: blurt — write or photograph everything from memory (no timer) */}
+              {phase === 'blurt' && confidence !== null && (
+                <>
+                  <Text style={styles.stepTitle}>Notes away. What do you remember?</Text>
+                  <Text style={styles.stepSub}>
+                    Type it here, or write it on paper and snap it. About 3 minutes. No peeking.
+                  </Text>
+
+                  <TextInput
+                    value={blurtText}
+                    onChangeText={setBlurtText}
+                    placeholder="Keywords, definitions, equations, steps…"
+                    placeholderTextColor={theme.colors.textMuted}
+                    style={[styles.blurtInput, keyboardUp && styles.blurtInputTyping]}
+                    multiline
+                    editable={!busy}
+                  />
+
+                  {blurtPhoto ? (
+                    <>
+                      <Image
+                        source={{ uri: blurtPhoto }}
+                        style={styles.photoPreview}
+                        resizeMode="contain"
+                      />
+                      <View style={styles.photoActions}>
+                        <Pressable onPress={() => void openPicker('camera')} disabled={picking}>
+                          <Text style={styles.photoActionText}>Retake</Text>
+                        </Pressable>
+                        <Pressable
+                          onPress={() => {
+                            void discardTempPhoto(blurtPhoto);
+                            setBlurtPhoto(null);
+                          }}
+                        >
+                          <Text style={styles.photoActionText}>Remove photo</Text>
+                        </Pressable>
+                      </View>
+                    </>
+                  ) : (
+                    <View style={styles.photoRow}>
+                      <Pressable
+                        style={styles.photoBtn}
+                        onPress={() => void openPicker('camera')}
+                        disabled={picking}
+                      >
+                        <Text style={styles.photoBtnText}>📷 Photo of my page</Text>
+                      </Pressable>
+                      <Pressable
+                        style={styles.photoBtn}
+                        onPress={() => void openPicker('library')}
+                        disabled={picking}
+                      >
+                        <Text style={styles.photoBtnText}>Choose a photo</Text>
+                      </Pressable>
+                    </View>
+                  )}
+
+                  {/* Notes are a free 1.x feature: kept on the blurt path, collapsed under the blurt. */}
+                  <Pressable
+                    style={styles.noteToggle}
+                    onPress={() => setNoteOpen((o) => !o)}
+                    disabled={busy}
+                  >
+                    <Text style={styles.noteToggleText}>
+                      {noteOpen
+                        ? 'Note (optional) ▾'
+                        : note.trim()
+                          ? 'Note (optional) · edit ›'
+                          : 'Note (optional) ›'}
+                    </Text>
+                  </Pressable>
+                  {noteOpen && (
+                    <TextInput
+                      value={note}
+                      onChangeText={setNote}
+                      placeholder="What did you struggle with?"
+                      placeholderTextColor={theme.colors.textMuted}
+                      style={styles.noteInput}
+                      multiline
+                      editable={!busy}
+                    />
+                  )}
+
+                  <Pressable
+                    style={[styles.saveBtn, (!blurtReady || picking) && { opacity: 0.4 }]}
+                    onPress={() => setPhase('mark')}
+                    disabled={!blurtReady || picking}
+                  >
+                    <Text style={styles.saveBtnText}>Check it against my notes →</Text>
+                  </Pressable>
+                  <Text style={styles.saveHint}>Your page stays on your phone.</Text>
+
+                  <Pressable
+                    style={styles.tapPathBtn}
+                    onPress={() => void submit('tap')}
+                    disabled={busy || picking}
+                  >
+                    <Text style={styles.tapPathBtnText}>
+                      {busy ? 'Saving…' : `Skip, just save my rating (${confidence})`}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    style={styles.finishLink}
+                    onPress={() => setPhase('checkin')}
+                    disabled={busy || picking}
+                  >
+                    <Text style={styles.finishLinkText}>Change my rating</Text>
+                  </Pressable>
+                </>
+              )}
+
+              {/* Phase: mark — self-mark against their own notes */}
+              {phase === 'mark' && confidence !== null && (
+                <>
+                  <Text style={styles.stepTitle}>Notes out. How much did you get?</Text>
+                  <Text style={styles.stepSub}>
+                    Compare with your notes or the spec. Be honest: your page stays on your phone.
+                  </Text>
+                  {(['most', 'some', 'not_much'] as const).map((m) => (
+                    <Pressable key={m} style={styles.markBtn} onPress={() => chooseSelfMark(m)}>
+                      <Text style={styles.markBtnText}>
+                        {m === 'most' ? 'Most of it' : m === 'some' ? 'Some of it' : 'Not much'}
+                      </Text>
+                    </Pressable>
+                  ))}
+                  <Pressable style={styles.finishLink} onPress={() => setPhase('blurt')}>
+                    <Text style={styles.finishLinkText}>Back to my blurt</Text>
+                  </Pressable>
+                </>
+              )}
+
+              {/* Phase: reveal — you felt X, you knew Y */}
+              {phase === 'reveal' && reveal && selfMark && (
+                <>
+                  <View style={styles.revealCard}>
+                    <View style={styles.revealPills}>
+                      <View style={styles.revealPillCol}>
+                        <View
+                          style={[
+                            styles.revealPill,
+                            { backgroundColor: CONF_BAR_COLORS[reveal.felt - 1] },
+                          ]}
+                        >
+                          <Text style={styles.revealPillNum}>{reveal.felt}</Text>
+                        </View>
+                        <Text style={styles.revealPillLabel}>You said</Text>
+                      </View>
+                      <Text style={styles.revealArrow}>→</Text>
+                      <View style={styles.revealPillCol}>
+                        <View
+                          style={[
+                            styles.revealPill,
+                            { backgroundColor: CONF_BAR_COLORS[reveal.suggested - 1] },
+                          ]}
+                        >
+                          <Text style={styles.revealPillNum}>{reveal.suggested}</Text>
+                        </View>
+                        <Text style={styles.revealPillLabel}>Your page</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.revealTitle}>{revealCopy(reveal).title}</Text>
+                    <Text style={styles.revealSub}>{revealCopy(reveal).sub}</Text>
+                    {vsLastTime && <Text style={styles.revealLastTime}>{vsLastTime}</Text>}
+                  </View>
+
+                  {prevBlurt && (
+                    <View style={styles.compareRow}>
+                      {[
+                        {
+                          label: 'Last time',
+                          text: prevBlurt.text,
+                          uri: prevBlurt.photoFile ? photoUri(prevBlurt.photoFile) : null,
+                        },
+                        { label: 'Today', text: blurtText.trim(), uri: blurtPhoto },
+                      ].map((c) => (
+                        <View key={c.label} style={styles.compareCol}>
+                          <Text style={styles.compareLabel}>{c.label}</Text>
+                          {c.uri ? (
+                            <Image
+                              source={{ uri: c.uri }}
+                              style={styles.compareImg}
+                              resizeMode="cover"
+                            />
+                          ) : (
+                            <Text style={styles.compareText} numberOfLines={7}>
+                              {c.text || '—'}
+                            </Text>
+                          )}
+                        </View>
+                      ))}
+                    </View>
+                  )}
+
+                  <Text style={styles.label}>Save as</Text>
+                  <View style={styles.confSelector}>
+                    {([1, 2, 3, 4, 5] as const).map((v) => {
+                      const selected = finalConfidence === v;
+                      return (
+                        <Pressable
+                          key={v}
+                          style={[
+                            styles.confBtn,
+                            selected && {
+                              backgroundColor: CONF_BAR_COLORS[v - 1],
+                              borderColor: CONF_BAR_COLORS[v - 1],
+                            },
+                          ]}
+                          onPress={() => setFinalConfidence(v)}
+                        >
+                          <Text style={[styles.confBtnText, selected && { color: '#FFF' }]}>
+                            {v}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  <Text style={styles.suggestHelper}>{suggestedHelperCopy(reveal.suggested)}</Text>
+
+                  <Pressable
+                    style={[styles.saveBtn, busy && { opacity: 0.4 }]}
+                    onPress={() => void submit(checkinMethodFor(blurtText, blurtPhoto))}
+                    disabled={busy}
+                  >
+                    <Text style={styles.saveBtnText}>{busy ? 'Saving…' : 'Save check-in'}</Text>
+                  </Pressable>
+                  <Pressable
+                    style={styles.finishLink}
+                    onPress={() => setPhase('mark')}
+                    disabled={busy}
+                  >
+                    <Text style={styles.finishLinkText}>Change my mark</Text>
+                  </Pressable>
+                </>
+              )}
+            </ScrollView>
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
+
+      {/* Keyboard bar for the blurt phase: sits on the keyboard's top edge (see keyboardOverlap). */}
+      {keyboardUp && phase === 'blurt' && (
+        <View style={[styles.keyboardBar, { bottom: keyboardOverlap }]}>
+          <Pressable
+            onPress={() => Keyboard.dismiss()}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Done, hide keyboard"
+          >
+            <Text style={styles.keyboardBarDone}>Done</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              Keyboard.dismiss();
+              setPhase('mark');
+            }}
+            disabled={!blurtReady || picking}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Check it against my notes"
+            style={(!blurtReady || picking) && { opacity: 0.4 }}
+          >
+            <Text style={styles.keyboardBarDone}>Check it →</Text>
+          </Pressable>
+        </View>
+      )}
 
       {/* Celebration overlay */}
       {celebration && (
@@ -854,7 +1701,9 @@ export default function SessionScreen() {
             alignItems: 'center',
             justifyContent: 'center',
             opacity: celebrationAnim,
-            transform: [{ scale: celebrationAnim.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }],
+            transform: [
+              { scale: celebrationAnim.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) },
+            ],
           }}
         >
           <Pressable style={StyleSheet.absoluteFillObject} onPress={closeAndNavigate} />
@@ -871,10 +1720,25 @@ export default function SessionScreen() {
             onPress={closeAndNavigate}
           >
             <Text style={{ fontSize: 64 }}>{celebration.emoji}</Text>
-            <Text style={{ fontSize: 22, fontWeight: '800', color: '#FFFFFF', textAlign: 'center', letterSpacing: -0.3 }}>
+            <Text
+              style={{
+                fontSize: 22,
+                fontWeight: '800',
+                color: '#FFFFFF',
+                textAlign: 'center',
+                letterSpacing: -0.3,
+              }}
+            >
               {celebration.title}
             </Text>
-            <Text style={{ fontSize: 13, color: 'rgba(255,255,255,0.55)', textAlign: 'center', lineHeight: 19 }}>
+            <Text
+              style={{
+                fontSize: 13,
+                color: 'rgba(255,255,255,0.55)',
+                textAlign: 'center',
+                lineHeight: 19,
+              }}
+            >
               {celebration.sub}
             </Text>
             {celebration.link && (
@@ -893,24 +1757,40 @@ export default function SessionScreen() {
                   borderColor: 'rgba(255,255,255,0.2)',
                 }}
               >
-                <Text style={{ fontSize: 13, fontWeight: '600', color: '#FAC775', textAlign: 'center' }}>
+                <Text
+                  style={{ fontSize: 13, fontWeight: '600', color: '#FAC775', textAlign: 'center' }}
+                >
                   Need more help? Find past questions →
                 </Text>
               </Pressable>
             )}
-            <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.2)', marginTop: 4 }}>tap to dismiss</Text>
+            <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.2)', marginTop: 4 }}>
+              tap to dismiss
+            </Text>
 
-            {isPlus && shareCardData && (
+            {shareCardData && (
               <Pressable
                 onPress={() => {
-                  const ref = shareCardData.type === 'topic_nailed' ? topicNailedCardRef : subjectClearedCardRef;
-                  void shareCardImage(ref, `I just ${shareCardData.type === 'topic_nailed' ? 'nailed' : 'cleared'} ${shareCardData.subjectName ?? shareCardData.topicName} on NailExams!`, 'share_card', { type: shareCardData.type });
+                  const ref =
+                    shareCardData.type === 'topic_nailed'
+                      ? topicNailedCardRef
+                      : subjectClearedCardRef;
+                  void shareCardImage(
+                    ref,
+                    `I just ${shareCardData.type === 'topic_nailed' ? 'nailed' : 'cleared'} ${shareCardData.subjectName ?? shareCardData.topicName} on NailExams!`,
+                    'share_card',
+                    { type: shareCardData.type },
+                  );
                 }}
                 style={{
                   marginTop: 10,
-                  flexDirection: 'row', alignItems: 'center', gap: 6,
-                  backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 10,
-                  paddingHorizontal: 16, paddingVertical: 8,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  backgroundColor: 'rgba(255,255,255,0.12)',
+                  borderRadius: 10,
+                  paddingHorizontal: 16,
+                  paddingVertical: 8,
                 }}
               >
                 <Text style={{ fontSize: 14 }}>📤</Text>
@@ -921,15 +1801,17 @@ export default function SessionScreen() {
         </Animated.View>
       )}
 
-      {/* Streak popup */}
-      {streakPopup !== null && (
+      {/* Weekly rhythm popup (no loss aversion: celebrates the week so far, never "keep it going") */}
+      {rhythmPopup !== null && (
         <Animated.View
           style={{
             ...StyleSheet.absoluteFillObject,
             alignItems: 'center',
             justifyContent: 'center',
-            opacity: streakAnim,
-            transform: [{ scale: streakAnim.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }],
+            opacity: rhythmAnim,
+            transform: [
+              { scale: rhythmAnim.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) },
+            ],
           }}
         >
           <Pressable style={StyleSheet.absoluteFillObject} onPress={navigateAway} />
@@ -945,17 +1827,36 @@ export default function SessionScreen() {
             }}
             onPress={navigateAway}
           >
-            <Text style={{ fontSize: 64 }}>🔥</Text>
-            <Text style={{ fontSize: 34, fontWeight: '800', color: '#FAC775', letterSpacing: -0.5 }}>+1</Text>
-            <Text style={{ fontSize: 22, fontWeight: '800', color: '#FFFFFF', textAlign: 'center', letterSpacing: -0.3 }}>
-              {streakPopup === 1 ? 'Streak started!' : `${streakPopup} day streak!`}
+            <Text style={{ fontSize: 64 }}>📅</Text>
+            <Text
+              style={{ fontSize: 34, fontWeight: '800', color: '#FAC775', letterSpacing: -0.5 }}
+            >
+              +1
             </Text>
-            <Text style={{ fontSize: 13, color: 'rgba(255,255,255,0.55)', textAlign: 'center', lineHeight: 19 }}>
-              {streakPopup === 1
-                ? 'First check-in done. Come back tomorrow!'
-                : 'You checked in today. Keep it going!'}
+            <Text
+              style={{
+                fontSize: 22,
+                fontWeight: '800',
+                color: '#FFFFFF',
+                textAlign: 'center',
+                letterSpacing: -0.3,
+              }}
+            >
+              {rhythmPopupCopy(rhythmPopup.days, rhythmPopup.target, rhythmPopup.rhythmDays).title}
             </Text>
-            <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.2)', marginTop: 4 }}>tap to dismiss</Text>
+            <Text
+              style={{
+                fontSize: 13,
+                color: 'rgba(255,255,255,0.55)',
+                textAlign: 'center',
+                lineHeight: 19,
+              }}
+            >
+              {rhythmPopupCopy(rhythmPopup.days, rhythmPopup.target, rhythmPopup.rhythmDays).body}
+            </Text>
+            <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.2)', marginTop: 4 }}>
+              tap to dismiss
+            </Text>
           </Pressable>
         </Animated.View>
       )}
@@ -966,7 +1867,7 @@ export default function SessionScreen() {
           cardRef={topicNailedCardRef}
           topicName={shareCardData.topicName ?? ''}
           subjectName={shareCardData.subjectName ?? ''}
-          streak={shareCardData.streak}
+          weekDays={shareCardData.weekDays}
           startConf={shareCardData.startConf ?? 1}
           sessionsToNail={shareCardData.sessionsToNail ?? 1}
         />
@@ -977,61 +1878,94 @@ export default function SessionScreen() {
           subjectName={shareCardData.subjectName ?? ''}
           topicCount={shareCardData.topicCount ?? 0}
           domainBars={shareCardData.domainBars ?? []}
-          streak={shareCardData.streak}
+          weekDays={shareCardData.weekDays}
         />
       )}
       {badgeToast && BADGE_BY_ID.get(badgeToast) && (
-        <BadgeUnlockCard
-          cardRef={badgeCardRef}
-          badge={BADGE_BY_ID.get(badgeToast)!}
-          streak={0}
-        />
+        <BadgeUnlockCard cardRef={badgeCardRef} badge={BADGE_BY_ID.get(badgeToast)!} weekDays={0} />
       )}
 
       {/* Badge toast */}
-      {badgeToast && (() => {
-        const def = BADGE_BY_ID.get(badgeToast);
-        if (!def) return null;
-        return (
-          <Pressable
-            onPress={() => setBadgeToast(null)}
-            style={{
-              position: 'absolute', bottom: 32, left: 16, right: 16,
-              backgroundColor: theme.colors.cardBg,
-              borderRadius: 16, padding: 16,
-              flexDirection: 'row', alignItems: 'center', gap: 12,
-              shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 16,
-              shadowOffset: { width: 0, height: 4 }, elevation: 8,
-              borderWidth: 1, borderColor: theme.colors.cardBorder,
-            }}
-          >
-            <View style={{
-              width: 44, height: 44, borderRadius: 12,
-              backgroundColor: '#EEEDFE', alignItems: 'center', justifyContent: 'center',
-            }}>
-              <Text style={{ fontSize: 22 }}>{def.emoji}</Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 10, fontWeight: '600', color: '#7F77DD', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 2 }}>
-                Badge unlocked
-              </Text>
-              <Text style={{ fontSize: 14, fontWeight: '700', color: theme.colors.textPrimary }}>{def.name}</Text>
-              <Text style={{ fontSize: 11, color: theme.colors.textMuted, marginTop: 1 }}>{def.description}</Text>
-              {isPlus && (
+      {badgeToast &&
+        (() => {
+          const def = BADGE_BY_ID.get(badgeToast);
+          if (!def) return null;
+          return (
+            <Pressable
+              onPress={() => setBadgeToast(null)}
+              style={{
+                position: 'absolute',
+                bottom: 32,
+                left: 16,
+                right: 16,
+                backgroundColor: theme.colors.cardBg,
+                borderRadius: 16,
+                padding: 16,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+                shadowColor: '#000',
+                shadowOpacity: 0.12,
+                shadowRadius: 16,
+                shadowOffset: { width: 0, height: 4 },
+                elevation: 8,
+                borderWidth: 1,
+                borderColor: theme.colors.cardBorder,
+              }}
+            >
+              <View
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 12,
+                  backgroundColor: '#EEEDFE',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text style={{ fontSize: 22 }}>{def.emoji}</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={{
+                    fontSize: 10,
+                    fontWeight: '600',
+                    color: '#7F77DD',
+                    textTransform: 'uppercase',
+                    letterSpacing: 0.4,
+                    marginBottom: 2,
+                  }}
+                >
+                  Badge unlocked
+                </Text>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: theme.colors.textPrimary }}>
+                  {def.name}
+                </Text>
+                <Text style={{ fontSize: 11, color: theme.colors.textMuted, marginTop: 1 }}>
+                  {def.description}
+                </Text>
                 <Pressable
-                  onPress={() => void shareCardImage(badgeCardRef, `I just unlocked the "${def.name}" badge on NailExams! ${def.emoji}`, 'share_badge', { badgeId: badgeToast })}
+                  onPress={() =>
+                    void shareCardImage(
+                      badgeCardRef,
+                      `I just unlocked the "${def.name}" badge on NailExams! ${def.emoji}`,
+                      'share_badge',
+                      { badgeId: badgeToast },
+                    )
+                  }
                   style={{ marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 4 }}
                 >
-                  <Text style={{ fontSize: 11, color: '#7F77DD', fontWeight: '600' }}>📤 Share badge</Text>
+                  <Text style={{ fontSize: 11, color: '#7F77DD', fontWeight: '600' }}>
+                    📤 Share badge
+                  </Text>
                 </Pressable>
-              )}
-            </View>
-            <Pressable onPress={() => setBadgeToast(null)}>
-              <Text style={{ color: theme.colors.textMuted, fontSize: 18 }}>×</Text>
+              </View>
+              <Pressable onPress={() => setBadgeToast(null)}>
+                <Text style={{ color: theme.colors.textMuted, fontSize: 18 }}>×</Text>
+              </Pressable>
             </Pressable>
-          </Pressable>
-        );
-      })()}
+          );
+        })()}
     </>
   );
 }

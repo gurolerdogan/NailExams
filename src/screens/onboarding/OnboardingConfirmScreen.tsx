@@ -3,7 +3,11 @@ import { Alert, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } fr
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { useAuth } from '../../context/AuthContext';
-import { saveProfile, saveSubjects, setOnboardingDone } from '../../services/storage/nailexamsStorage';
+import {
+  saveProfile,
+  saveSubjects,
+  setOnboardingDone,
+} from '../../services/storage/nailexamsStorage';
 import type { OnboardingStackParamList } from '../../navigation/OnboardingNavigator';
 import type { Subject, UserProfile } from '../../types/models';
 import { now } from '../../utils/time';
@@ -15,7 +19,7 @@ import { TILE_PALETTE } from '../../constants/palette';
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'OnboardingConfirm'>;
 
 export default function OnboardingConfirmScreen({ route, navigation }: Props) {
-  const { examLevel, subjectNames } = route.params;
+  const { examLevel, subjectNames, unconfirmedNames } = route.params;
   const { refreshOnboarding, refreshUserData } = useAuth();
   const [busy, setBusy] = useState(false);
 
@@ -27,8 +31,14 @@ export default function OnboardingConfirmScreen({ route, navigation }: Props) {
       setBusy(true);
       const timestamp = now();
       const profile: UserProfile = { examLevel, createdAt: timestamp, updatedAt: timestamp };
+      const unconfirmed = new Set(unconfirmedNames ?? []);
       const subjects: Subject[] = subjectNames.map((name) => ({
-        id: uuid(), name, examLevel, createdAt: timestamp, updatedAt: timestamp,
+        id: uuid(),
+        name,
+        examLevel,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+        ...(unconfirmed.has(name) ? { boardUnconfirmed: true } : {}),
       }));
       await saveProfile(profile);
       await saveSubjects(subjects);
@@ -47,7 +57,6 @@ export default function OnboardingConfirmScreen({ route, navigation }: Props) {
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-
         {/* Header */}
         <View style={styles.header}>
           <Text style={styles.title}>You're all set!</Text>
@@ -68,10 +77,7 @@ export default function OnboardingConfirmScreen({ route, navigation }: Props) {
           {subjectNames.map((name, idx) => {
             const palette = TILE_PALETTE[idx % TILE_PALETTE.length];
             return (
-              <View
-                key={name}
-                style={[styles.tile, { backgroundColor: palette.bg }]}
-              >
+              <View key={name} style={[styles.tile, { backgroundColor: palette.bg }]}>
                 <View style={styles.checkCircle}>
                   <Text style={styles.checkMark}>✓</Text>
                 </View>
@@ -85,7 +91,8 @@ export default function OnboardingConfirmScreen({ route, navigation }: Props) {
 
         <View style={styles.infoBox}>
           <Text style={styles.infoText}>
-            Topics will be preloaded for your subjects. You can always add or remove subjects later in Settings.
+            Topics will be preloaded for your subjects. You can always add or remove subjects later
+            in Settings.
           </Text>
         </View>
 
@@ -99,9 +106,7 @@ export default function OnboardingConfirmScreen({ route, navigation }: Props) {
           onPress={onFinish}
           disabled={busy}
         >
-          <Text style={styles.finishBtnText}>
-            {busy ? 'Setting up…' : 'Start NailExams →'}
-          </Text>
+          <Text style={styles.finishBtnText}>{busy ? 'Setting up…' : 'Start NailExams →'}</Text>
         </Pressable>
         <Pressable onPress={() => navigation.goBack()} style={styles.backLink}>
           <Text style={styles.backLinkText}>← Change subjects</Text>
