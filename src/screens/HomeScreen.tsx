@@ -346,6 +346,7 @@ export default function HomeScreen() {
               anyCheckedIn={s.anyCheckedIn}
               theme={theme}
               onPressBar={(r) => stackNav.navigate('ExamDetail', { subjectId: r.subjectId, paperId: r.paper.id })}
+              onPressBoard={() => tabNav.navigate('Settings', { screen: 'EditSubjects' })}
               onPressHeader={() =>
                 tabNav.navigate('Practice', { screen: 'PracticeHome', params: { subjectId: s.subject.id } })}
             />

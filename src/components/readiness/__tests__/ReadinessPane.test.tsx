@@ -104,3 +104,25 @@ describe('ReadinessPane', () => {
     expect(texts(r)).toEqual(expect.arrayContaining(['Further Maths', 'Edexcel Intl']));
   });
 });
+
+describe('QA R6-8: "board?" for a subject added with "Not sure yet"', () => {
+  it('shows "AQA · board?" and opens Edit subjects on tap; confirmed boards show plain', () => {
+    const onPressBoard = jest.fn();
+    let r!: ReactTestRenderer;
+    act(() => {
+      r = TestRenderer.create(
+        <ReadinessPane
+          subject={{ ...subject, boardUnconfirmed: true }} paletteIdx={0} rows={[row('p1'), row('p2')]} anyCheckedIn
+          theme={defaultTheme} onPressBar={jest.fn()} onPressHeader={jest.fn()} onPressBoard={onPressBoard}
+        />,
+      );
+    });
+    expect(texts(r)).toContain('AQA · board?');
+    act(() => {
+      r.root.findByProps({ accessibilityLabel: 'Maths: board AQA not confirmed yet. Double tap to check it in Edit subjects.' })
+        .props.onPress();
+    });
+    expect(onPressBoard).toHaveBeenCalled();
+    expect(texts(render([row('p1'), row('p2')]).r)).not.toContain('AQA · board?');
+  });
+});

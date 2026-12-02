@@ -19,6 +19,8 @@ type Props = {
   theme: Theme;
   onPressBar: (row: PaperReadiness) => void;
   onPressHeader: () => void;
+  /** "board?" caption tapped (subject added with "Not sure yet"): opens Edit subjects. */
+  onPressBoard?: () => void;
 };
 
 /**
@@ -29,7 +31,7 @@ type Props = {
  * - Hidden papers sit behind "n hidden · Show"; if every paper is hidden: "All papers hidden · Show".
  */
 export default function ReadinessPane({
-  subject, paletteIdx, rows, anyCheckedIn, theme, onPressBar, onPressHeader,
+  subject, paletteIdx, rows, anyCheckedIn, theme, onPressBar, onPressHeader, onPressBoard,
 }: Props) {
   const palette = TILE_PALETTE[paletteIdx % TILE_PALETTE.length];
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -55,7 +57,21 @@ export default function ReadinessPane({
       >
         <View style={styles.headerText}>
           <Text style={[styles.subjectName, { color: palette.text }]} numberOfLines={1}>{name}</Text>
-          {board && <Text style={[styles.board, { color: palette.text }]}>{board}</Text>}
+          {board && !subject.boardUnconfirmed && (
+            <Text style={[styles.board, { color: palette.text }]}>{board}</Text>
+          )}
+          {board && subject.boardUnconfirmed && (
+            <Pressable
+              onPress={onPressBoard}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={COPY.boardUnconfirmedA11y(name, board)}
+            >
+              <Text style={[styles.board, styles.boardUnconfirmed, { color: palette.text }]}>
+                {COPY.boardUnconfirmed(board)}
+              </Text>
+            </Pressable>
+          )}
         </View>
         <Text style={[styles.topicsLink, { color: palette.text }]}>{COPY.topics}</Text>
       </Pressable>
@@ -162,6 +178,7 @@ function createStyles(theme: Theme) {
     headerText: { flex: 1, minWidth: 0 },
     subjectName: { fontSize: 15, fontWeight: '700', fontFamily: theme.fonts.body },
     board: { fontSize: 11, fontWeight: '600', opacity: 0.65, marginTop: 1 },
+    boardUnconfirmed: { opacity: 0.9, textDecorationLine: 'underline' },
     topicsLink: { fontSize: 12, fontWeight: '600', opacity: 0.75, flexShrink: 0 },
 
     bars: { flexDirection: 'row', gap: 8, alignItems: 'flex-end' },

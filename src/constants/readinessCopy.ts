@@ -29,6 +29,10 @@ export const READY_COPY = {
         : `Next exam: ${named(subject, short)} in ${days} days`,
 
   topics: 'Topics ›',
+  /** Pane caption for a subject added with "Not sure yet" (2.0-readiness-copy.md, pane table). */
+  boardUnconfirmed: (board: string) => `${board} · board?`,
+  boardUnconfirmedA11y: (subject: string, board: string) =>
+    `${subject}: board ${board} not confirmed yet. Double tap to check it in Edit subjects.`,
   /** Line 2 under a bar. */
   barWhen: (days: number | null) => (days == null ? 'no date' : days < 0 ? 'done' : days === 0 ? 'today' : `${days}d`),
   barA11y: (subject: string, paperName: string, pct: number, days: number | null) =>
