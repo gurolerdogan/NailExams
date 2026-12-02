@@ -15,7 +15,7 @@ import { TILE_PALETTE } from '../../constants/palette';
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'OnboardingConfirm'>;
 
 export default function OnboardingConfirmScreen({ route, navigation }: Props) {
-  const { examLevel, subjectNames } = route.params;
+  const { examLevel, subjectNames, unconfirmedNames } = route.params;
   const { refreshOnboarding, refreshUserData } = useAuth();
   const [busy, setBusy] = useState(false);
 
@@ -27,8 +27,10 @@ export default function OnboardingConfirmScreen({ route, navigation }: Props) {
       setBusy(true);
       const timestamp = now();
       const profile: UserProfile = { examLevel, createdAt: timestamp, updatedAt: timestamp };
+      const unconfirmed = new Set(unconfirmedNames ?? []);
       const subjects: Subject[] = subjectNames.map((name) => ({
         id: uuid(), name, examLevel, createdAt: timestamp, updatedAt: timestamp,
+        ...(unconfirmed.has(name) ? { boardUnconfirmed: true } : {}),
       }));
       await saveProfile(profile);
       await saveSubjects(subjects);

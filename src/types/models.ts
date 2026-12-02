@@ -32,6 +32,8 @@ export type Subject = {
   id: UUID;
   name: string;
   examLevel: ExamLevel;
+  /** 2.0: picked via "Not sure yet" (default board). Absent = confirmed, so no migration. */
+  boardUnconfirmed?: boolean;
   createdAt: number;
   updatedAt: number;
 };

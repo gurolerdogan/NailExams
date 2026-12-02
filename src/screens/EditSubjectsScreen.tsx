@@ -1,140 +1,50 @@
 import React, { useMemo, useState } from 'react';
-import {
-  Alert,
-  Pressable,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Alert, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import {
-  MAX_SUBJECTS_GCSE,
-  MAX_SUBJECTS_ALEVEL,
-  WARN_SUBJECTS_GCSE,
-} from '../context/PlusContext';
-import type { ExamLevel, Subject } from '../types/models';
-import { saveSubjects } from '../services/storage/nailexamsStorage';
-import { loadPlan } from '../services/storage/planStorage';
+import { loadTopics, saveSubjects } from '../services/storage/nailexamsStorage';
+import { loadPlan, loadPlanConfig, savePlan, savePlanConfig } from '../services/storage/planStorage';
+import { loadAttempts } from '../services/storage/practiceStorage';
 import { uuid } from '../utils/id';
 import { now } from '../utils/time';
 import { logEvent } from '../services/logging/logEvent';
 import { preloadGcseTopicsForSubjects } from '../services/seed/preloadGcseTopics';
-import { GCSE_SUBJECT_PRESETS, ALEVEL_SUBJECT_PRESETS } from '../data/gcseTopicCatalog';
 import type { SettingsStackParamList } from '../navigation/SettingsNavigator';
-import { TILE_PALETTE } from '../constants/palette';
 import type { Theme } from '../themes';
+import SubjectBoardPicker from '../components/subjects/SubjectBoardPicker';
+import { pickerColorsFromTheme } from '../components/subjects/pickerColors';
+import {
+  diffSubjects,
+  dropSubjectsFromConfig,
+  dropSubjectsFromPlan,
+  picksFromSubjects,
+  planHasSubject,
+  switchConfirmCopy,
+  type SubjectPick,
+} from '../components/subjects/subjectPicks';
 
 type Props = NativeStackScreenProps<SettingsStackParamList, 'EditSubjects'>;
 
-function presetsFor(level: ExamLevel) {
-  return level === 'GCSE' ? GCSE_SUBJECT_PRESETS : ALEVEL_SUBJECT_PRESETS;
+function confirmAsync(title: string, body: string, confirm: string, cancel: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    Alert.alert(
+      title,
+      body || undefined,
+      [
+        { text: cancel, style: 'cancel', onPress: () => resolve(false) },
+        { text: confirm, style: 'destructive', onPress: () => resolve(true) },
+      ],
+      { cancelable: true, onDismiss: () => resolve(false) },
+    );
+  });
 }
 
 function createStyles(theme: Theme) {
   return StyleSheet.create({
     safe: { flex: 1, backgroundColor: theme.colors.screenBg },
-    scroll: { flex: 1 },
-    content: { padding: 16, paddingBottom: 8 },
-
-    hint: {
-      fontSize: 12,
-      color: theme.colors.sectionLabel,
-      marginBottom: 14,
-      fontWeight: '500',
-    },
-
-    grid: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 10,
-    },
-    tile: {
-      width: '30.5%',
-      borderRadius: 16,
-      padding: 10,
-      paddingBottom: 12,
-      alignItems: 'center',
-      borderWidth: 2,
-      borderColor: 'transparent',
-      minHeight: 80,
-      justifyContent: 'flex-start',
-      gap: 6,
-    },
-    tileSelected: {
-      borderColor: theme.colors.buttonPrimaryBg,
-    },
-    indicator: {
-      width: 18,
-      height: 18,
-      borderRadius: 9,
-      borderWidth: 1.5,
-      borderColor: theme.colors.cardBorder,
-      backgroundColor: theme.colors.cardBg,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    indicatorSelected: {
-      borderColor: theme.colors.buttonPrimaryBg,
-      backgroundColor: theme.colors.buttonPrimaryBg,
-    },
-    indicatorDot: {
-      width: 7,
-      height: 7,
-      borderRadius: 3.5,
-      backgroundColor: theme.colors.buttonPrimaryText,
-    },
-    tileName: {
-      fontSize: 11,
-      fontWeight: '600',
-      textAlign: 'center',
-      lineHeight: 15,
-    },
-
-    customSection: {
-      marginTop: 24,
-      marginBottom: 8,
-    },
-    customLabel: {
-      fontSize: 12,
-      fontWeight: '500',
-      color: theme.colors.sectionLabel,
-      textTransform: 'uppercase',
-      letterSpacing: 0.5,
-      marginBottom: 8,
-    },
-    customRow: {
-      flexDirection: 'row',
-      gap: 8,
-    },
-    customInput: {
-      flex: 1,
-      backgroundColor: theme.colors.inputBg,
-      borderRadius: theme.radii.input,
-      borderWidth: 0.5,
-      borderColor: theme.colors.inputBorder,
-      paddingHorizontal: 14,
-      paddingVertical: 11,
-      fontSize: 14,
-      color: theme.colors.inputText,
-    },
-    addBtn: {
-      backgroundColor: theme.colors.buttonPrimaryBg,
-      borderRadius: theme.radii.button,
-      paddingHorizontal: 18,
-      justifyContent: 'center',
-    },
-    addBtnText: {
-      color: theme.colors.buttonPrimaryText,
-      fontSize: 14,
-      fontWeight: '600',
-    },
-
+    hint: { fontSize: 13, color: theme.colors.sectionLabel, fontWeight: '500', lineHeight: 18 },
     footer: {
       padding: 16,
       paddingBottom: 24,
@@ -144,42 +54,27 @@ function createStyles(theme: Theme) {
     },
     saveBtn: {
       backgroundColor: theme.colors.buttonPrimaryBg,
-      borderRadius: 16,
+      borderRadius: theme.radii.button,
       paddingVertical: 15,
       alignItems: 'center',
     },
-    saveBtnText: {
-      color: theme.colors.buttonPrimaryText,
-      fontSize: 15,
-      fontWeight: '600',
-    },
-
+    saveBtnText: { color: theme.colors.buttonPrimaryText, fontSize: 15, fontWeight: '600' },
+    disabled: { opacity: 0.5 },
     emptyText: { flex: 1, textAlign: 'center', marginTop: 40, color: theme.colors.textMuted },
     container: { flex: 1, padding: 16 },
   });
 }
 
+/** Settings → Subjects. Same subject-first picker as onboarding; nothing changes until Save. */
 export default function EditSubjectsScreen({ navigation }: Props) {
   const { profile, subjects, refreshUserData } = useAuth();
   const { theme } = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  const colors = useMemo(() => pickerColorsFromTheme(theme), [theme]);
 
   const level = profile?.examLevel;
-  const presets = useMemo(() => (level ? presetsFor(level) : []), [level]);
-
-  const styles = useMemo(() => createStyles(theme), [theme]);
-
-  const [selected, setSelected] = useState<Set<string>>(
-    new Set(subjects.map((s) => s.name)),
-  );
-  const [customInput, setCustomInput] = useState('');
-  const [customExtras, setCustomExtras] = useState<string[]>([]);
+  const [picks, setPicks] = useState<SubjectPick[]>(() => (level ? picksFromSubjects(level, subjects) : []));
   const [busy, setBusy] = useState(false);
-
-  // Existing subjects first, so ones no longer in the catalogue (legacy or withdrawn) can still be deselected
-  const allOptions = useMemo(() => {
-    const set = new Set<string>([...subjects.map((s) => s.name), ...presets, ...customExtras]);
-    return Array.from(set);
-  }, [subjects, presets, customExtras]);
 
   if (!level) {
     return (
@@ -189,98 +84,56 @@ export default function EditSubjectsScreen({ navigation }: Props) {
     );
   }
 
-  const isGCSE    = level === 'GCSE';
-  const hardCap = isGCSE ? MAX_SUBJECTS_GCSE : MAX_SUBJECTS_ALEVEL;
-
-  const toggle = (name: string) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(name)) {
-        next.delete(name);
-        return next;
-      }
-
-      // Hard cap
-      if (next.size >= hardCap) {
-        Alert.alert(
-          `Maximum ${hardCap} subjects`,
-          isGCSE
-            ? `You can't add more than ${hardCap} GCSE subjects.`
-            : `A Level students typically take up to ${hardCap} subjects.`,
-          [{ text: 'OK' }],
-        );
-        return prev;
-      }
-
-      // GCSE soft warning at 12
-      if (isGCSE && next.size + 1 === WARN_SUBJECTS_GCSE) {
-        Alert.alert(
-          'That\'s a lot of subjects!',
-          `Most students study 8–12 GCSEs. Selecting more than ${WARN_SUBJECTS_GCSE} is highly unusual — make sure these are all exams you're actually sitting.`,
-          [{ text: 'Got it' }],
-        );
-      }
-
-      next.add(name);
-      return next;
-    });
-  };
-
-  const addCustom = () => {
-    const name = customInput.trim();
-    if (!name) return;
-    if (!customExtras.includes(name) && !presets.includes(name)) {
-      setCustomExtras((prev) => [...prev, name]);
-    }
-    setSelected((prev) => new Set([...prev, name]));
-    setCustomInput('');
-  };
-
   const onSave = async () => {
-    if (busy) return;
-    if (selected.size === 0) {
-      Alert.alert('Select at least 1 subject');
-      return;
-    }
-    // Block removal of any subject that has sessions in the active plan
-    const removedSubjects = subjects.filter((s) => !selected.has(s.name));
-    if (removedSubjects.length > 0) {
+    if (busy || picks.length === 0) return;
+    const ts = now();
+    const diff = diffSubjects({ level, original: subjects, picks, ts, newId: uuid });
+
+    setBusy(true);
+    try {
       const plan = await loadPlan();
-      if (plan && plan.sessions.length > 0) {
-        const planSubjectIds = new Set(plan.sessions.map((s) => s.subjectId));
-        const blocked = removedSubjects.filter((s) => planSubjectIds.has(s.id));
-        if (blocked.length > 0) {
-          const names = blocked.map((s) => s.name).join(', ');
-          const plural = blocked.length > 1;
-          Alert.alert(
-            'Clear your plan first',
-            `${names} ${plural ? 'are' : 'is'} included in your active study plan.\n\nGo to the Plan tab and clear it before removing ${plural ? 'these subjects' : 'this subject'}.`,
-          );
-          return;
+
+      // Removing a subject outright keeps the 1.x rule: blocked while it is in the active plan.
+      const blocked = diff.removed.filter((s) => planHasSubject(plan, s.id));
+      if (blocked.length > 0) {
+        const names = blocked.map((s) => s.name).join(', ');
+        const plural = blocked.length > 1;
+        Alert.alert(
+          'Clear your plan first',
+          `${names} ${plural ? 'are' : 'is'} included in your active study plan.\n\nGo to the Plan tab and clear it before removing ${plural ? 'these subjects' : 'this subject'}.`,
+        );
+        return;
+      }
+
+      // A board switch is remove + add. Confirm only when there is something to lose.
+      const dropFromPlan: string[] = [];
+      if (diff.switches.length > 0) {
+        const [attempts, topics] = await Promise.all([loadAttempts(), loadTopics()]);
+        for (const sw of diff.switches) {
+          const id = sw.from.id;
+          const hasData =
+            attempts.some((a) => a.subjectId === id) ||
+            topics.some((t) => t.subjectId === id && (t.confidence ?? 0) > 0);
+          const inPlan = planHasSubject(plan, id);
+          if (hasData || inPlan) {
+            const copy = switchConfirmCopy(sw, { hasData, inPlan });
+            const ok = await confirmAsync(copy.title, copy.body, copy.confirm, copy.cancel);
+            if (!ok) return;
+          }
+          if (inPlan) dropFromPlan.push(id);
         }
       }
-    }
 
-    try {
-      setBusy(true);
-      const ts = now();
-      // Keep existing subjects (and their ids) so their topics and check-ins stay attached
-      const existingByName = new Map(subjects.map((s) => [s.name, s]));
-      const nextSubjects: Subject[] = Array.from(selected).map(
-        (name) =>
-          existingByName.get(name) ?? {
-            id: uuid(),
-            name,
-            examLevel: level,
-            createdAt: ts,
-            updatedAt: ts,
-          },
-      );
-      const addedSubjects = nextSubjects.filter((s) => !existingByName.has(s.name));
-      await saveSubjects(nextSubjects);
-      await preloadGcseTopicsForSubjects({ examLevel: level, subjects: addedSubjects });
+      if (plan && dropFromPlan.length > 0) {
+        await savePlan(dropSubjectsFromPlan(plan, dropFromPlan, ts));
+        const config = await loadPlanConfig();
+        await savePlanConfig(dropSubjectsFromConfig(config, dropFromPlan));
+      }
+
+      await saveSubjects(diff.next);
+      await preloadGcseTopicsForSubjects({ examLevel: level, subjects: diff.added });
       await refreshUserData();
-      await logEvent('subjects_updated', { count: nextSubjects.length });
+      await logEvent('subjects_updated', { count: diff.next.length });
       navigation.goBack();
     } catch (e: any) {
       Alert.alert('Save failed', String(e?.message ?? e));
@@ -289,79 +142,32 @@ export default function EditSubjectsScreen({ navigation }: Props) {
     }
   };
 
+  const n = picks.length;
+  const header = (
+    <Text style={styles.hint}>
+      {level === 'GCSE' ? 'GCSE' : 'A Level'} · tap a subject to pick or change its exam board
+    </Text>
+  );
+
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-      >
-        <Text style={styles.hint}>Tap to select · {level}</Text>
+      <SubjectBoardPicker
+        level={level}
+        picks={picks}
+        onChange={setPicks}
+        colors={colors}
+        header={header}
+      />
 
-        {/* Tile grid */}
-        <View style={styles.grid}>
-          {allOptions.map((name, idx) => {
-            const isSelected = selected.has(name);
-            const palette = TILE_PALETTE[idx % TILE_PALETTE.length];
-            return (
-              <Pressable
-                key={name}
-                style={[
-                  styles.tile,
-                  { backgroundColor: palette.bg },
-                  isSelected && styles.tileSelected,
-                ]}
-                onPress={() => toggle(name)}
-              >
-                {/* Selection indicator */}
-                <View style={[styles.indicator, isSelected && styles.indicatorSelected]}>
-                  {isSelected && <View style={styles.indicatorDot} />}
-                </View>
-                <Text
-                  style={[styles.tileName, { color: palette.text }]}
-                  numberOfLines={2}
-                >
-                  {name}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        {/* Custom subject input */}
-        <View style={styles.customSection}>
-          <Text style={styles.customLabel}>Add custom subject</Text>
-          <View style={styles.customRow}>
-            <TextInput
-              style={styles.customInput}
-              value={customInput}
-              onChangeText={setCustomInput}
-              placeholder="e.g. Psychology"
-              placeholderTextColor={theme.colors.textMuted}
-              autoCapitalize="words"
-              onSubmitEditing={addCustom}
-              returnKeyType="done"
-            />
-            <Pressable
-              style={[styles.addBtn, !customInput.trim() && { opacity: 0.4 }]}
-              onPress={addCustom}
-              disabled={!customInput.trim()}
-            >
-              <Text style={styles.addBtnText}>Add</Text>
-            </Pressable>
-          </View>
-        </View>
-      </ScrollView>
-
-      {/* Sticky save button */}
       <View style={styles.footer}>
         <Pressable
-          style={[styles.saveBtn, (busy || selected.size === 0) && { opacity: 0.5 }]}
+          style={[styles.saveBtn, (busy || n === 0) && styles.disabled]}
           onPress={onSave}
-          disabled={busy || selected.size === 0}
+          disabled={busy || n === 0}
+          accessibilityRole="button"
         >
           <Text style={styles.saveBtnText}>
-            {busy ? 'Saving…' : `Save ${selected.size} subject${selected.size !== 1 ? 's' : ''}`}
+            {busy ? 'Saving…' : `Save ${n} subject${n !== 1 ? 's' : ''}`}
           </Text>
         </Pressable>
       </View>
