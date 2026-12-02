@@ -4,6 +4,11 @@ export type ExamLevel = 'GCSE' | 'A_LEVEL';
 
 export type ExamDate = {
   subjectId: string;
+  /**
+   * 2.0: the paper this date is for (`Paper.id` from src/data/paperMap.ts). Absent on ≤1.x data:
+   * such an entry applies to every paper of the subject. Read via src/utils/examDates.ts.
+   */
+  paperId?: string;
   date: string; // ISO date: 'YYYY-MM-DD'
 };
 
@@ -13,6 +18,12 @@ export type UserProfile = {
   timezone?: string;
   targetGrades?: Record<string, string>;
   examDates?: ExamDate[];
+  /**
+   * 2.0: papers/units the student doesn't sit ("I don't sit this unit"), as `paperKey()` values
+   * (`<subjectId>:<paperId>`, see src/data/paperMap.ts). Hidden papers are left out of readiness,
+   * Revise weakest and (their topics, unless also in a visible paper) plan generation.
+   */
+  hiddenPaperIds?: string[];
   createdAt: number;
   updatedAt: number;
 };

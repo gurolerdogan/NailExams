@@ -30,6 +30,8 @@ import type { PlanConfig, PlanSession, TopicOrder, WeeklyPlan } from '../types/p
 import type { Topic } from '../types/models';
 import type { AppTabParamList } from '../navigation/TabNavigator';
 import { TILE_PALETTE } from '../constants/palette';
+import { planExamDatesFromProfile } from '../utils/examDates';
+import { topicsForPlan } from '../utils/readiness';
 import type { Theme } from '../themes';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -437,7 +439,13 @@ export default function PlanSettingsScreen() {
       setBusy(true);
       await savePlanConfig(config);
       const attempts = await loadAttempts();
-      const plan = generatePlan({ subjects, topics, config, attempts, examDates: profile?.examDates ?? [] });
+      const plan = generatePlan({
+        subjects,
+        topics: topicsForPlan({ subjects, topics, hiddenPaperIds: profile?.hiddenPaperIds }),
+        config,
+        attempts,
+        examDates: planExamDatesFromProfile(subjects, profile, new Date()),
+      });
       await savePlan(plan);
       await logEvent('plan_generated', {
         durationDays: config.durationDays,
