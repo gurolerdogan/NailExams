@@ -1,5 +1,4 @@
 /* R11 — SubjectBoardPicker tap flows: auto-select, board sheet, "Not sure yet", cap, search. */
-jest.mock('../../../services/purchases/purchasesService', () => ({}));
 
 import React, { useState } from 'react';
 import { Alert, Text, TextInput } from 'react-native';
@@ -9,6 +8,9 @@ import SubjectBoardPicker from '../SubjectBoardPicker';
 import { ONBOARDING_PICKER_COLORS } from '../pickerColors';
 import type { SubjectPick } from '../subjectPicks';
 import type { ExamLevel } from '../../../types/models';
+
+// Hoisted by babel-jest; written after the imports for import/first.
+jest.mock('../../../services/purchases/purchasesService', () => ({}));
 
 function texts(r: ReactTestRenderer): string[] {
   return r.root.findAllByType(Text).map((t) => {

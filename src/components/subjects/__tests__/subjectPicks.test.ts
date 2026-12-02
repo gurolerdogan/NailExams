@@ -1,6 +1,5 @@
 /* R11 — subject picker selection logic, Edit-subjects save diff and plan surgery. */
 // subjectPicks reads the caps from PlusContext, which pulls in RevenueCat's native module.
-jest.mock('../../../services/purchases/purchasesService', () => ({}));
 import type { Subject } from '../../../types/models';
 import type { WeeklyPlan, PlanConfig } from '../../../types/plan';
 import { getSubjectIndex, defaultBoardFor } from '../../../data/subjectIndex';
@@ -20,6 +19,9 @@ import {
   switchConfirmCopy,
   upsertPick,
 } from '../subjectPicks';
+
+// Hoisted by babel-jest; written after the imports for import/first.
+jest.mock('../../../services/purchases/purchasesService', () => ({}));
 
 const entry = (level: 'GCSE' | 'A_LEVEL', subject: string) =>
   getSubjectIndex(level).find((e) => e.subject === subject)!;
@@ -155,7 +157,6 @@ describe('board switch in an active plan', () => {
 describe('cleanProfileForDiff (QA R6-7)', () => {
   const bio = subj('bio', 'AQA Biology');
   const ocrBio = subj('ocrbio', 'OCR Biology');
-  const chem = subj('chem', 'AQA Chemistry');
   const law = subj('law', 'AQA Law');
 
   it('removed subject: its dates and hidden papers go; others stay', () => {

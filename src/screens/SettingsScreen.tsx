@@ -31,14 +31,14 @@ import { loadEarnedBadgeIds } from '../services/badges/badgeService';
 import { BADGE_CATALOG, BADGE_BY_ID } from '../types/badges';
 import type { Theme } from '../themes';
 
+import type { SettingsStackParamList } from '../navigation/SettingsNavigator';
+import { examDatesForEndOfExams } from '../utils/examDates';
+
 const TOTAL_VISIBLE_BADGES = BADGE_CATALOG.filter((b) => b.tier !== 'Hidden').length;
 
 const ADMIN_EMAILS = new Set([
   'gurolerdogan@gmail.com',
 ]);
-
-import type { SettingsStackParamList } from '../navigation/SettingsNavigator';
-import { examDatesForEndOfExams } from '../utils/examDates';
 
 type Props = NativeStackScreenProps<SettingsStackParamList, 'SettingsHome'>;
 

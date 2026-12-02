@@ -45,7 +45,7 @@ export type IndexedSubject = {
   boards: BoardOption[];
 };
 
-export type SubjectGroups = ReadonlyArray<{ provider: string; subjects: readonly string[] }>;
+export type SubjectGroups = readonly { provider: string; subjects: readonly string[] }[];
 
 /** "Edexcel International Maths" → { board: 'Edexcel International', subject: 'Maths' }. */
 export function parseCatalogName(catalogName: string): { board: Board; subject: string } | null {
