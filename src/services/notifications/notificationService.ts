@@ -11,7 +11,7 @@ import {
 import { getActiveUserId } from '../storage/userScope';
 import { isBlurtEnabled } from '../analytics/featureFlags';
 import { EXTRA_REMINDERS } from '../../notifications/messages';
-import { visibleExamDates } from '../../utils/examDates';
+import { examDatesForEndOfExams } from '../../utils/examDates';
 import {
   buildExtraSchedule,
   buildReminderSchedule,
@@ -121,8 +121,8 @@ export function scheduleStudyReminder(): Promise<void> {
         plan,
         topicNames: new Map(topics.map((t) => [t.id, t.name])),
         subjectNames: new Map(subjects.map((s) => [s.id, s.name])),
-        // 2.0: papers the student doesn't sit don't keep reminders alive.
-        examDates: visibleExamDates({ subjects, examDates: profile?.examDates, hiddenPaperIds: profile?.hiddenPaperIds }),
+        // 2.0: over only when every visible paper has a date and all are past (R6-5).
+        examDates: examDatesForEndOfExams({ subjects, examDates: profile?.examDates, hiddenPaperIds: profile?.hiddenPaperIds }),
         sentTimes: sent,
         blurt: isBlurtEnabled(),
       };
@@ -193,7 +193,7 @@ export function scheduleWeeklySummary(): Promise<void> {
       const [attempts, profile, settings, subjects] = await Promise.all([
         loadAttempts(), loadProfile(), loadNotifSettings(), loadSubjects(),
       ]);
-      const examDates = visibleExamDates({ subjects, examDates: profile?.examDates, hiddenPaperIds: profile?.hiddenPaperIds });
+      const examDates = examDatesForEndOfExams({ subjects, examDates: profile?.examDates, hiddenPaperIds: profile?.hiddenPaperIds });
       const summary = settings.mainEnabled
         ? buildWeeklySummary(attempts, new Date(), examDates)
         : null;

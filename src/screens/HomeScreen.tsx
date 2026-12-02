@@ -153,7 +153,11 @@ export default function HomeScreen() {
   const weakest = useMemo(() => pickReviseWeakest(allRows), [allRows]);
   const next = useMemo(() => nextExam(allRows), [allRows]);
   const visibleRows = useMemo(() => allRows.filter((r) => !r.hidden), [allRows]);
-  const anyDate = useMemo(() => visibleRows.some((r) => r.date != null), [visibleRows]);
+  /** R6-5: "All your exams are done" only when every visible paper has a date and all are past. */
+  const allExamsDone = useMemo(
+    () => visibleRows.length > 0 && visibleRows.every((r) => r.daysUntil != null && r.daysUntil < 0),
+    [visibleRows],
+  );
   /** Every visible paper with topics is >= 80% -> "Top up your weakest". */
   const allStrong = useMemo(() => {
     const withTopics = visibleRows.filter((r) => r.total > 0);
@@ -304,8 +308,8 @@ export default function HomeScreen() {
             </Pressable>
           )}
 
-          {/* ── No dates at all: one nudge. All dates passed: one card. ── */}
-          {loaded && !anyDate && (
+          {/* ── No upcoming date (none set, or past + undated papers): one nudge. Every paper sat: one card. ── */}
+          {loaded && !next && !allExamsDone && (
             <Pressable
               style={styles.nudge}
               onPress={() => tabNav.navigate('Settings', { screen: 'ExamDates' })}
@@ -318,7 +322,7 @@ export default function HomeScreen() {
               <Text style={{ fontSize: 16, color: theme.colors.textMuted }}>›</Text>
             </Pressable>
           )}
-          {loaded && anyDate && !next && (
+          {loaded && allExamsDone && (
             <Pressable
               style={styles.nudge}
               onPress={() => tabNav.navigate('Settings', { screen: 'ExamDates' })}

@@ -1,9 +1,9 @@
 /* 2.0 R5: display names, copy variants (R2), hidden papers leave reminder dates. */
 import { boardShort, isInternationalSubject, subjectDisplayName } from '../subjectDisplay';
-import { visibleExamDates } from '../examDates';
+import { examDatesForEndOfExams } from '../examDates';
 import { EXAM_DATES_COPY, READY_COPY, durationLabel } from '../../constants/readinessCopy';
 import { getPapers, paperShortLabel, WHOLE_SUBJECT_PAPER, type Paper } from '../../data/paperMap';
-import { lastExamISO } from '../../services/notifications/reminderSchedule';
+import { lastExamISO, remindersAreOver } from '../../services/notifications/reminderSchedule';
 import { ALEVEL_SUBJECT_GROUPS, GCSE_SUBJECT_GROUPS } from '../../data/gcseTopicCatalog';
 import type { ExamDate, Subject } from '../../types/models';
 
@@ -52,7 +52,7 @@ describe('R2 copy', () => {
   });
 });
 
-describe('visibleExamDates (reminders ignore hidden papers)', () => {
+describe('examDatesForEndOfExams (R6-5: over only when every visible paper is dated and past)', () => {
   const MAP: Record<string, Paper[]> = {
     M: [
       { id: 'u1', name: 'U1', short: 'U1', topics: ['a'] },
@@ -61,26 +61,39 @@ describe('visibleExamDates (reminders ignore hidden papers)', () => {
   };
   const papersFor = (s: Pick<Subject, 'name' | 'examLevel'>) => getPapers(s.name, s.examLevel, MAP);
   const m: Subject = { id: 'm', name: 'M', examLevel: 'A_LEVEL', createdAt: 0, updatedAt: 0 };
+  const g: Subject = { id: 'g', name: 'AQA Biology', examLevel: 'GCSE', createdAt: 0, updatedAt: 0 };
   const dates: ExamDate[] = [
     { subjectId: 'm', paperId: 'u1', date: '2027-01-10' },
     { subjectId: 'm', paperId: 'u2', date: '2027-06-10' },
   ];
+  const after = (iso: string) => new Date(`${iso}T12:00:00`);
 
-  it('nothing hidden → input unchanged (1.x behaviour)', () => {
-    expect(visibleExamDates({ subjects: [m], examDates: dates, papersFor })).toBe(dates);
-    expect(visibleExamDates({ subjects: [m], examDates: undefined, hiddenPaperIds: ['m:u2'], papersFor })).toBeUndefined();
+  it('all papers dated → the latest one ends reminders', () => {
+    const d = examDatesForEndOfExams({ subjects: [m], examDates: dates, papersFor });
+    expect(lastExamISO(d)).toBe('2027-06-10');
+    expect(remindersAreOver(d, after('2027-02-01'))).toBe(false);
+    expect(remindersAreOver(d, after('2027-06-10'))).toBe(true);
+  });
+
+  it('a paper without a date → never over (January units only)', () => {
+    const d = examDatesForEndOfExams({ subjects: [m], examDates: dates.slice(0, 1), papersFor });
+    expect(d).toEqual([]);
+    expect(remindersAreOver(d, after('2027-03-01'))).toBe(false);
+  });
+
+  it('a subject without any date keeps it open too (1.x partial dates)', () => {
+    const d = examDatesForEndOfExams({ subjects: [m, g], examDates: dates, papersFor });
+    expect(d).toEqual([]);
   });
 
   it('a hidden last unit no longer keeps reminders running', () => {
-    expect(lastExamISO(dates)).toBe('2027-06-10');
-    const visible = visibleExamDates({ subjects: [m], examDates: dates, hiddenPaperIds: ['m:u2'], papersFor });
-    expect(lastExamISO(visible)).toBe('2027-01-10');
+    const d = examDatesForEndOfExams({ subjects: [m], examDates: dates, hiddenPaperIds: ['m:u2'], papersFor });
+    expect(lastExamISO(d)).toBe('2027-01-10');
   });
 
-  it('old subject-wide date still counts for visible papers', () => {
-    const visible = visibleExamDates({
-      subjects: [m], examDates: [{ subjectId: 'm', date: '2027-05-01' }], hiddenPaperIds: ['m:u1'], papersFor,
-    });
-    expect(visible).toEqual([{ subjectId: 'm', paperId: 'u2', date: '2027-05-01' }]);
+  it('old subject-wide date covers every paper; undefined → []', () => {
+    expect(examDatesForEndOfExams({ subjects: [m], examDates: [{ subjectId: 'm', date: '2027-05-01' }], papersFor }))
+      .toEqual([{ subjectId: 'm', paperId: 'u1', date: '2027-05-01' }, { subjectId: 'm', paperId: 'u2', date: '2027-05-01' }]);
+    expect(examDatesForEndOfExams({ subjects: [m], examDates: undefined, papersFor })).toEqual([]);
   });
 });

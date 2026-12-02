@@ -140,25 +140,28 @@ export function setPaperDate(params: {
 }
 
 /**
- * Exam dates with hidden papers ("I don't sit this paper") taken out, for consumers that only read
- * dates (reminders' "exams are over", weekly summary). With nothing hidden it returns the input
- * unchanged (1.x behaviour). Otherwise: one entry per visible paper of a current subject.
+ * The dates that decide "exams are over" (reminders end, weekly summary stops, Ready's
+ * "All your exams are done"). QA R6-5: with one date per paper, the latest date is only the last
+ * exam when EVERY visible paper of every current subject has a date. So:
+ * - hidden papers ("I don't sit this paper") are left out;
+ * - if any visible paper has no date yet → [] (last exam unknown → never "over");
+ * - otherwise one entry per visible paper.
  */
-export function visibleExamDates(params: {
+export function examDatesForEndOfExams(params: {
   subjects: Pick<Subject, 'id' | 'name' | 'examLevel'>[];
   examDates: ExamDate[] | undefined;
   hiddenPaperIds?: string[];
   papersFor?: PaperResolver;
-}): ExamDate[] | undefined {
+}): ExamDate[] {
   const hidden = new Set(params.hiddenPaperIds ?? []);
-  if (hidden.size === 0 || !params.examDates) return params.examDates;
   const papersFor = params.papersFor ?? defaultPapersFor;
   const out: ExamDate[] = [];
   for (const s of params.subjects) {
     for (const p of papersFor(s)) {
       if (hidden.has(paperKey(s.id, p.id))) continue;
       const date = getPaperDate(params.examDates, s.id, p.id);
-      if (date) out.push({ subjectId: s.id, paperId: p.id, date });
+      if (!date) return [];
+      out.push({ subjectId: s.id, paperId: p.id, date });
     }
   }
   return out;

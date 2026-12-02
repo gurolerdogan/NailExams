@@ -34,7 +34,8 @@ let mockOnboarded = true;
 jest.mock('../../storage/nailexamsStorage', () => ({
   getOnboardingDone: jest.fn(async () => mockOnboarded),
   loadTopics: jest.fn(async () => []),
-  loadSubjects: jest.fn(async () => []),
+  // 2.0 (R6-5): "exams over" reads each current subject's papers, so the dated subject must exist.
+  loadSubjects: jest.fn(async () => [{ id: 's1', name: 'AQA Biology', examLevel: 'GCSE', createdAt: 0, updatedAt: 0 }]),
   loadProfile: jest.fn(async () => mockProfile),
 }));
 let mockUid: string | null = 'u1';

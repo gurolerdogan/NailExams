@@ -32,7 +32,7 @@ import {
   planExamDatesFromProfile,
   setPaperDate,
   topicAwarePapersFor,
-  visibleExamDates,
+  examDatesForEndOfExams,
 } from '../../utils/examDates';
 import {
   pickReviseWeakest,
@@ -507,7 +507,7 @@ describe('hidden papers on upgraded data', () => {
     expect(pickH.row.key).not.toBe(key);
     expect(earliestUpcomingExamDates({ subjects: aSubjects, examDates: dates, hiddenPaperIds: [key], todayISO: TODAY })
       .find((e) => e.subjectId === BIO)!.date).toBe('2027-06-08');
-    const vis = visibleExamDates({ subjects: aSubjects, examDates: dates, hiddenPaperIds: [key] })!;
+    const vis = examDatesForEndOfExams({ subjects: aSubjects, examDates: dates, hiddenPaperIds: [key] })!;
     expect(vis.some((e) => e.subjectId === BIO && e.paperId === '7402-1')).toBe(false);
     // P3 is synoptic ('ALL') and still visible, so no Biology topic leaves the plan.
     expect(topicsForPlan({ subjects: aSubjects, topics: aTopics, hiddenPaperIds: [key] })).toBe(aTopics);
@@ -519,26 +519,27 @@ describe('hidden papers on upgraded data', () => {
 
   it("reminders stop when the only upcoming exam left is a hidden paper", () => {
     const s: Subject = { id: 'ial', name: 'Edexcel International Maths', examLevel: 'A_LEVEL', createdAt: 0, updatedAt: 0 };
+    // R6-5: every visible unit needs a date for "over"; all sat already except hidden M1.
     const dates: ExamDate[] = [
-      { subjectId: 'ial', paperId: 'wma11', date: '2026-11-20' }, // sat already
+      ...['wma11', 'wma12', 'wma13', 'wma14', 'wst01'].map((paperId) => ({ subjectId: 'ial', paperId, date: '2026-11-20' })),
       { subjectId: 'ial', paperId: 'wme01', date: '2027-01-15' }, // hidden: doesn't sit M1
     ];
     const now = new Date(2026, 11, 4, 10);
     expect(remindersAreOver(dates, now)).toBe(false);
-    const vis = visibleExamDates({ subjects: [s], examDates: dates, hiddenPaperIds: [paperKey('ial', 'wme01')] });
+    const vis = examDatesForEndOfExams({ subjects: [s], examDates: dates, hiddenPaperIds: [paperKey('ial', 'wme01')] });
     expect(remindersAreOver(vis, now)).toBe(true);
   });
 
   // QA finding R6-5: with per-unit dates, "last exam passed" fires when only the January units have
   // dates. Reminders + weekly summary stop for good and Ready says "All your exams are done." while
   // P3/P4/S1 (June) are still to sit, just without a date yet.
-  it.failing('an IAL student with only January unit dates still gets reminders after January', () => {
+  it('an IAL student with only January unit dates still gets reminders after January', () => {
     const s: Subject = { id: 'ial', name: 'Edexcel International Maths', examLevel: 'A_LEVEL', createdAt: 0, updatedAt: 0 };
     const dates: ExamDate[] = [
       { subjectId: 'ial', paperId: 'wma11', date: '2027-01-08' },
       { subjectId: 'ial', paperId: 'wma12', date: '2027-01-14' },
     ];
-    const vis = visibleExamDates({ subjects: [s], examDates: dates, hiddenPaperIds: [] });
+    const vis = examDatesForEndOfExams({ subjects: [s], examDates: dates, hiddenPaperIds: [] });
     expect(remindersAreOver(vis, new Date(2027, 0, 20, 10))).toBe(false);
   });
 
