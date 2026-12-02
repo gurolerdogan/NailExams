@@ -26,8 +26,8 @@ const TAB_ICONS: Record<
   keyof AppTabParamList,
   { focused: IoniconName; outline: IoniconName }
 > = {
-  Home:     { focused: 'home',             outline: 'home-outline' },
-  Practice: { focused: 'checkmark-circle', outline: 'checkmark-circle-outline' },
+  Home:     { focused: 'speedometer',      outline: 'speedometer-outline' },
+  Practice: { focused: 'library',          outline: 'library-outline' },
   Plan:     { focused: 'calendar',         outline: 'calendar-outline' },
   Settings: { focused: 'settings',         outline: 'settings-outline' },
 };
@@ -66,11 +66,15 @@ export default function TabNavigator() {
         },
       })}
     >
-      <Tab.Screen name="Home" component={HomeNavigator} />
+      {/* 2.0 tabs: Ready · Plan · Subjects · Settings. Route names stay Home/Practice so every
+          existing navigate() call and notification deep link keeps working; only labels change. */}
+      <Tab.Screen name="Home" component={HomeNavigator} options={{ title: 'Ready', headerShown: false }} />
+      <Tab.Screen name="Plan" component={PlanScreen} />
       <Tab.Screen
         name="Practice"
         component={PracticeNavigator}
         options={({ route }) => ({
+          title: 'Subjects',
           tabBarStyle: getFocusedRouteNameFromRoute(route) === 'Session'
             ? { display: 'none' }
             : {
@@ -86,7 +90,6 @@ export default function TabNavigator() {
           },
         })}
       />
-      <Tab.Screen name="Plan" component={PlanScreen} />
       <Tab.Screen
         name="Settings"
         component={SettingsNavigator}

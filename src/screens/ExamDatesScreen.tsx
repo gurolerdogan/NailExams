@@ -17,16 +17,11 @@ import { now } from '../utils/time';
 import { getPaperDate, setPaperDate } from '../utils/examDates';
 import { getPapers, paperKey, WHOLE_SUBJECT_PAPER_ID } from '../data/paperMap';
 import { TILE_PALETTE } from '../constants/palette';
+import { EXAM_DATES_COPY } from '../constants/readinessCopy';
 import type { SettingsStackParamList } from '../navigation/SettingsNavigator';
 import type { Theme } from '../themes';
 
-// TODO(R2 copy): swap in org/specs/2.0-readiness-copy.md when it lands.
-const COPY = {
-  hint: 'Add a date for each exam paper. Use your mock dates now, swap in the real ones later.',
-  setDate: 'Set date',
-  passed: 'Passed',
-  notSitting: 'Not sitting',
-};
+const COPY = EXAM_DATES_COPY;
 
 const MONTH_NAMES = [
   'January','February','March','April','May','June',
