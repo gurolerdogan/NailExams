@@ -23,7 +23,8 @@ export type SettingsStackParamList = {
   ThemeSelector: undefined;
   Paywall: undefined;
   Analytics: undefined;
-  ExamDates: undefined;
+  /** From Exam detail ("Edit exam date"): opens that paper's date picker straight away. */
+  ExamDates: { subjectId?: string; paperId?: string } | undefined;
   ChoosePlan: undefined;
   Badges: undefined;
 };
