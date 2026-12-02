@@ -263,6 +263,25 @@ const PAST_PAPER_LINKS: Record<ExamLevel, Record<string, string>> = {
       'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=7517&subject=Computer+Science&year=&component=',
     'Economics':
       'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=7136&subject=Economics&year=&component=',
+    // Pearson Edexcel International (IAL): qualification pages, past-papers filter
+    'Edexcel International Maths':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/mathematics-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel International Further Maths':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/mathematics-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel International Physics':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/physics-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel International Chemistry':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/chemistry-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel International Biology':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/biology-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel International Economics':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/economics-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel International Business':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/business-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel International Accounting':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/accounting-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel International Psychology':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/psychology-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
   },
 };
 
