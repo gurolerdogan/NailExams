@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -8,20 +8,22 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useRoute, type RouteProp } from '@react-navigation/native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { saveProfile } from '../services/storage/nailexamsStorage';
 import { logEvent } from '../services/logging/logEvent';
 import { now } from '../utils/time';
 import { getPaperDate, setPaperDate } from '../utils/examDates';
-import { getPapers, paperKey, WHOLE_SUBJECT_PAPER_ID } from '../data/paperMap';
+import { boardShort, isInternationalSubject, subjectDisplayName } from '../utils/subjectDisplay';
+import { getPapers, paperKey, paperShortLabel, WHOLE_SUBJECT_PAPER_ID } from '../data/paperMap';
 import { TILE_PALETTE } from '../constants/palette';
-import { EXAM_DATES_COPY } from '../constants/readinessCopy';
-import type { SettingsStackParamList } from '../navigation/SettingsNavigator';
+import { EXAM_DATES_COPY as COPY } from '../constants/readinessCopy';
+import { BackButton, type SettingsStackParamList } from '../navigation/SettingsNavigator';
+import type { AppTabParamList } from '../navigation/TabNavigator';
 import type { Theme } from '../themes';
-
-const COPY = EXAM_DATES_COPY;
 
 const MONTH_NAMES = [
   'January','February','March','April','May','June',
@@ -39,37 +41,38 @@ function daysUntil(iso: string): number {
   return Math.round((target.getTime() - today.getTime()) / 86400000);
 }
 
+/** "15 Jun" */
+function dMon(iso: string): string {
+  const d = new Date(iso + 'T00:00:00');
+  return `${d.getDate()} ${MONTH_NAMES[d.getMonth()].slice(0, 3)}`;
+}
+
 function dayOfWeekMon(d: Date): number { return (d.getDay() + 6) % 7; }
 
 function createStyles(theme: Theme) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: theme.colors.screenBg },
     content: { padding: 16, paddingBottom: 40 },
-    hint: { fontSize: 13, color: theme.colors.textMuted, marginBottom: 20, lineHeight: 19 },
+    hint: { fontSize: 13, color: theme.colors.textMuted, marginBottom: 6, lineHeight: 19 },
+    hintLast: { marginBottom: 20 },
 
-    subjectRow: {
-      flexDirection: 'row', alignItems: 'center', gap: 12,
-      backgroundColor: theme.colors.cardBg, borderRadius: 12,
-      padding: 14, marginBottom: 8,
-    },
     dot: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
     dotInner: { width: 9, height: 9, borderRadius: 4 },
-    subjectName: { flex: 1, fontSize: 14, fontWeight: '500', color: theme.colors.textPrimary },
     dateLabel: { fontSize: 13, color: theme.colors.textMuted },
-    dateLabelSet: { fontSize: 13, color: theme.colors.accent, fontWeight: '600' },
+    // Countdown is information, not pressure: one neutral colour (copy spec, R2).
+    dateLabelSet: { fontSize: 13, color: theme.colors.textPrimary, fontWeight: '600' },
     clearBtn: { padding: 4 },
     clearBtnText: { fontSize: 16, color: theme.colors.textMuted },
 
-    // Mapped subject: header + one row per paper
     group: { marginBottom: 10 },
     groupHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4, marginBottom: 8 },
     groupName: { flex: 1, fontSize: 14, fontWeight: '700', color: theme.colors.textPrimary },
+    legacyNote: { fontSize: 12, color: theme.colors.textMuted, marginBottom: 6, fontStyle: 'italic' },
     paperRow: {
       flexDirection: 'row', alignItems: 'center', gap: 10,
       backgroundColor: theme.colors.cardBg, borderRadius: 12,
       paddingVertical: 12, paddingHorizontal: 14, marginBottom: 6,
     },
-    paperShort: { fontSize: 12, fontWeight: '700', minWidth: 30 },
     paperName: { flex: 1, fontSize: 13, color: theme.colors.textPrimary },
 
     // Picker modal
@@ -103,18 +106,21 @@ function createStyles(theme: Theme) {
 type PickerTarget = { subjectId: string; paperId: string };
 
 /**
- * Exam dates, one per paper (2.0). Subjects without a paper mapping keep one row and the 1.x
- * subject-wide format; old subject-wide dates show on every paper until one is edited
- * (src/utils/examDates.ts).
+ * Exam dates, one row per paper (2.0), grouped by subject. Unmapped subjects get one
+ * "All · Whole subject" row and keep the 1.x subject-wide format; old subject-wide dates show on
+ * every paper until one is edited (src/utils/examDates.ts). Past days stay selectable (a student
+ * may log an IAL unit already sat).
  */
 export default function ExamDatesScreen() {
   const { profile, subjects, refreshUserData } = useAuth();
   const { theme } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const route = useRoute<RouteProp<SettingsStackParamList, 'ExamDates'>>();
+  const navigation = useNavigation<NativeStackNavigationProp<SettingsStackParamList, 'ExamDates'>>();
 
   const examDates = profile?.examDates;
   const hidden = useMemo(() => new Set(profile?.hiddenPaperIds ?? []), [profile]);
+  const hasIal = subjects.some((s) => isInternationalSubject(s.name));
 
   const [picker, setPicker] = useState<PickerTarget | null>(null);
   const [calMonth, setCalMonth] = useState(new Date().getMonth());
@@ -122,6 +128,25 @@ export default function ExamDatesScreen() {
   const [draftDate, setDraftDate] = useState<string | null>(null);
 
   const todayISO = toISODate(new Date());
+
+  // Opened from Exam detail: back returns there, not to Settings.
+  const from = route.params?.fromExamDetail ? route.params : null;
+  useLayoutEffect(() => {
+    if (!from?.subjectId || !from.paperId) return;
+    const { subjectId, paperId } = from;
+    navigation.setOptions({
+      headerLeft: () => (
+        <BackButton
+          onPress={() =>
+            navigation.getParent<BottomTabNavigationProp<AppTabParamList>>()?.navigate('Home', {
+              screen: 'ExamDetail', params: { subjectId, paperId },
+            })}
+          bg={theme.colors.headerBackBg}
+          icon={theme.colors.headerBackIcon}
+        />
+      ),
+    });
+  }, [navigation, from, theme]);
 
   const openPicker = (subjectId: string, paperId: string) => {
     const existing = getPaperDate(examDates, subjectId, paperId);
@@ -153,27 +178,18 @@ export default function ExamDatesScreen() {
     if (date) void logEvent('paper_date_set', { paper_id: paperId });
   };
 
-  const confirmClear = (subjectId: string, paperId: string, label: string) => {
-    Alert.alert('Clear date?', `Remove the exam date for ${label}?`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: () => void save(subjectId, paperId, null) },
-    ]);
+  const unhide = async (key: string) => {
+    if (!profile) return;
+    const nextHidden = (profile.hiddenPaperIds ?? []).filter((k) => k !== key);
+    await saveProfile({ ...profile, hiddenPaperIds: nextHidden, updatedAt: now() });
+    await refreshUserData();
   };
 
-  const renderDate = (subjectId: string, paperId: string, label: string) => {
-    const date = getPaperDate(examDates, subjectId, paperId);
-    if (!date) return <Text style={styles.dateLabel}>{COPY.setDate}</Text>;
-    const days = daysUntil(date);
-    return (
-      <>
-        <Text style={[styles.dateLabelSet, days >= 0 && days < 14 && { color: '#E24B4A' }, days >= 14 && days < 30 && { color: '#EF9F27' }]}>
-          {days >= 0 ? `${days}d` : COPY.passed}
-        </Text>
-        <Pressable style={styles.clearBtn} onPress={() => confirmClear(subjectId, paperId, label)}>
-          <Text style={styles.clearBtnText}>×</Text>
-        </Pressable>
-      </>
-    );
+  const confirmClear = (subjectId: string, paperId: string, name: string, short: string | null) => {
+    Alert.alert(COPY.clearTitle, COPY.clearBody(name, short), [
+      { text: COPY.cancel, style: 'cancel' },
+      { text: COPY.remove, style: 'destructive', onPress: () => void save(subjectId, paperId, null) },
+    ]);
   };
 
   const calendarCells = useMemo(() => {
@@ -197,55 +213,59 @@ export default function ExamDatesScreen() {
   const pickerPaper = picker && pickerSubject
     ? getPapers(pickerSubject.name, pickerSubject.examLevel).find((p) => p.id === picker.paperId)
     : undefined;
-  const pickerTitle = !pickerSubject
-    ? 'Pick exam date'
-    : pickerPaper && pickerPaper.id !== WHOLE_SUBJECT_PAPER_ID
-      ? `${pickerSubject.name} · ${pickerPaper.name}`
-      : pickerSubject.name;
+  const pickerTitle = pickerSubject
+    ? COPY.pickerTitle(subjectDisplayName(pickerSubject.name), pickerPaper ? paperShortLabel(pickerPaper) : null)
+    : COPY.pickDate;
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.hint}>{COPY.hint}</Text>
+      <Text style={[styles.hint, !hasIal && styles.hintLast]}>{COPY.hint}</Text>
+      {hasIal && <Text style={[styles.hint, styles.hintLast]}>{COPY.ialHint}</Text>}
 
       {subjects.map((s, idx) => {
         const palette = TILE_PALETTE[idx % TILE_PALETTE.length];
         const papers  = getPapers(s.name, s.examLevel);
-
-        // Unmapped subject: one row, as in 1.x.
-        if (papers.length === 1 && papers[0].id === WHOLE_SUBJECT_PAPER_ID) {
-          return (
-            <Pressable key={s.id} style={styles.subjectRow} onPress={() => openPicker(s.id, WHOLE_SUBJECT_PAPER_ID)}>
-              <View style={[styles.dot, { backgroundColor: palette.bg }]}>
-                <View style={[styles.dotInner, { backgroundColor: palette.text }]} />
-              </View>
-              <Text style={styles.subjectName} numberOfLines={1}>{s.name}</Text>
-              {renderDate(s.id, WHOLE_SUBJECT_PAPER_ID, s.name)}
-            </Pressable>
-          );
-        }
-
+        const name    = subjectDisplayName(s.name);
+        const mapped  = !(papers.length === 1 && papers[0].id === WHOLE_SUBJECT_PAPER_ID);
+        const legacy  = mapped && (examDates ?? []).some(
+          (e) => e.subjectId === s.id && (e.paperId == null || e.paperId === WHOLE_SUBJECT_PAPER_ID),
+        );
         return (
           <View key={s.id} style={styles.group}>
             <View style={styles.groupHeader}>
               <View style={[styles.dot, { backgroundColor: palette.bg }]}>
                 <View style={[styles.dotInner, { backgroundColor: palette.text }]} />
               </View>
-              <Text style={styles.groupName} numberOfLines={1}>{s.name}</Text>
+              <Text style={styles.groupName} numberOfLines={1}>{COPY.groupHeader(name, boardShort(s.name))}</Text>
             </View>
+            {legacy && <Text style={styles.legacyNote}>{COPY.legacyNote}</Text>}
             {papers.map((p) => {
-              const isHidden = hidden.has(paperKey(s.id, p.id));
+              const key = paperKey(s.id, p.id);
+              const short = paperShortLabel(p);
+              const isHidden = hidden.has(key);
+              const date = getPaperDate(examDates, s.id, p.id);
               return (
                 <Pressable
                   key={p.id}
-                  style={[styles.paperRow, isHidden && { opacity: 0.45 }]}
-                  onPress={() => openPicker(s.id, p.id)}
-                  accessibilityLabel={`${s.name} ${p.name}`}
+                  style={[styles.paperRow, isHidden && { opacity: 0.55 }]}
+                  onPress={() => (isHidden ? void unhide(key) : openPicker(s.id, p.id))}
+                  accessibilityLabel={`${name} ${p.name}`}
                 >
-                  <Text style={[styles.paperShort, { color: palette.text }]}>{p.short}</Text>
-                  <Text style={styles.paperName} numberOfLines={1}>{p.name}</Text>
-                  {isHidden
-                    ? <Text style={styles.dateLabel}>{COPY.notSitting}</Text>
-                    : renderDate(s.id, p.id, `${s.name} ${p.short}`)}
+                  <Text style={styles.paperName} numberOfLines={1}>
+                    {mapped ? COPY.rowLeft(p.short, p.name) : COPY.wholeSubjectRow}
+                  </Text>
+                  {isHidden ? (
+                    <Text style={styles.dateLabel}>{COPY.hiddenShow}</Text>
+                  ) : date ? (
+                    <>
+                      <Text style={styles.dateLabelSet}>{COPY.rowSet(dMon(date), daysUntil(date))}</Text>
+                      <Pressable style={styles.clearBtn} onPress={() => confirmClear(s.id, p.id, name, short)}>
+                        <Text style={styles.clearBtnText}>×</Text>
+                      </Pressable>
+                    </>
+                  ) : (
+                    <Text style={styles.dateLabel}>{COPY.setDate}</Text>
+                  )}
                 </Pressable>
               );
             })}
@@ -299,7 +319,9 @@ export default function ExamDatesScreen() {
               }}
             >
               <Text style={styles.doneBtnText}>
-                {draftDate ? `Set ${MONTH_NAMES[new Date(draftDate + 'T00:00:00').getMonth()]} ${new Date(draftDate + 'T00:00:00').getDate()}` : 'Pick a date'}
+                {draftDate
+                  ? COPY.setButton(`${new Date(draftDate + 'T00:00:00').getDate()} ${MONTH_NAMES[new Date(draftDate + 'T00:00:00').getMonth()]}`)
+                  : COPY.pickDate}
               </Text>
             </Pressable>
           </Pressable>

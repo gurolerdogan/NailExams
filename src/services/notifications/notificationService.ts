@@ -11,6 +11,7 @@ import {
 import { getActiveUserId } from '../storage/userScope';
 import { isBlurtEnabled } from '../analytics/featureFlags';
 import { EXTRA_REMINDERS } from '../../notifications/messages';
+import { visibleExamDates } from '../../utils/examDates';
 import {
   buildExtraSchedule,
   buildReminderSchedule,
@@ -120,7 +121,8 @@ export function scheduleStudyReminder(): Promise<void> {
         plan,
         topicNames: new Map(topics.map((t) => [t.id, t.name])),
         subjectNames: new Map(subjects.map((s) => [s.id, s.name])),
-        examDates: profile?.examDates,
+        // 2.0: papers the student doesn't sit don't keep reminders alive.
+        examDates: visibleExamDates({ subjects, examDates: profile?.examDates, hiddenPaperIds: profile?.hiddenPaperIds }),
         sentTimes: sent,
         blurt: isBlurtEnabled(),
       };
@@ -188,11 +190,12 @@ export function scheduleWeeklySummary(): Promise<void> {
   return serial(async () => {
     try {
       if (!(await canSchedule())) return;
-      const [attempts, profile, settings] = await Promise.all([
-        loadAttempts(), loadProfile(), loadNotifSettings(),
+      const [attempts, profile, settings, subjects] = await Promise.all([
+        loadAttempts(), loadProfile(), loadNotifSettings(), loadSubjects(),
       ]);
+      const examDates = visibleExamDates({ subjects, examDates: profile?.examDates, hiddenPaperIds: profile?.hiddenPaperIds });
       const summary = settings.mainEnabled
-        ? buildWeeklySummary(attempts, new Date(), profile?.examDates)
+        ? buildWeeklySummary(attempts, new Date(), examDates)
         : null;
 
       await cancelWhere((id) => id === WEEKLY_ID);

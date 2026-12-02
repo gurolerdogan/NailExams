@@ -39,7 +39,8 @@ import {
 import { shortTopicName } from '../services/notifications/reminderSchedule';
 import EmptyState from '../components/EmptyState';
 import { READY_COPY as COPY } from '../constants/readinessCopy';
-import { WHOLE_SUBJECT_PAPER_ID } from '../data/paperMap';
+import { paperShortLabel } from '../data/paperMap';
+import { subjectDisplayName } from '../utils/subjectDisplay';
 import type { Theme } from '../themes';
 
 const CONF_BAR_COLORS = ['#E24B4A', '#EF9F27', '#FAC775', '#97C459', '#1D9E75'];
@@ -53,12 +54,8 @@ function createStyles(theme: Theme) {
       fontSize: 28, fontWeight: theme.fonts.headingWeight, color: theme.colors.textPrimary,
       fontFamily: theme.fonts.heading, letterSpacing: theme.fonts.letterSpacingHeading,
     },
-    metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 6, marginBottom: 16 },
-    metaPill: {
-      backgroundColor: theme.colors.cardBg, borderRadius: theme.radii.pill,
-      paddingHorizontal: 10, paddingVertical: 4, borderWidth: 0.5, borderColor: theme.colors.cardBorder,
-    },
-    metaText: { fontSize: 12, fontWeight: '600', color: theme.colors.textSecondary },
+    metaLine: { fontSize: 13, fontWeight: '500', color: theme.colors.textSecondary, marginTop: 4 },
+    metaSpacer: { height: 14 },
 
     nudge: {
       flexDirection: 'row', alignItems: 'center', gap: 10,
@@ -72,8 +69,8 @@ function createStyles(theme: Theme) {
       backgroundColor: theme.colors.buttonPrimaryBg, borderRadius: theme.radii.button,
       paddingVertical: 15, paddingHorizontal: 16, alignItems: 'center', marginTop: 4, marginBottom: 12,
     },
-    primaryBtnText: { color: theme.colors.buttonPrimaryText, fontSize: 15, fontWeight: '600' },
-    allReady: { textAlign: 'center', fontSize: 13, color: theme.colors.textMuted, marginVertical: 10 },
+    primaryBtnText: { color: theme.colors.buttonPrimaryText, fontSize: 16, fontWeight: '600' },
+    primaryBtnSub: { color: theme.colors.buttonPrimaryText, fontSize: 13, opacity: 0.8, marginTop: 2 },
 
     todayCard: {
       flexDirection: 'row', alignItems: 'center', gap: 10,
@@ -148,13 +145,20 @@ export default function HomeScreen() {
 
   // ── Readiness ─────────────────────────────────────────────────────────────
   const subjectName = useMemo(() => new Map(subjects.map((s) => [s.id, s.name])), [subjects]);
-  const paperLabel = useCallback(
-    (paperId: string, short: string) => (paperId === WHOLE_SUBJECT_PAPER_ID ? '' : short),
-    [],
+  /** Copy uses the subject without its board ("Chemistry", not "AQA Chemistry"). */
+  const displayName = useCallback(
+    (subjectId: string) => subjectDisplayName(subjectName.get(subjectId) ?? ''),
+    [subjectName],
   );
   const weakest = useMemo(() => pickReviseWeakest(allRows), [allRows]);
   const next = useMemo(() => nextExam(allRows), [allRows]);
-  const anyDate = useMemo(() => allRows.some((r) => r.date != null), [allRows]);
+  const visibleRows = useMemo(() => allRows.filter((r) => !r.hidden), [allRows]);
+  const anyDate = useMemo(() => visibleRows.some((r) => r.date != null), [visibleRows]);
+  /** Every visible paper with topics is >= 80% -> "Top up your weakest". */
+  const allStrong = useMemo(() => {
+    const withTopics = visibleRows.filter((r) => r.total > 0);
+    return withTopics.length > 0 && withTopics.every((r) => r.percent >= 80);
+  }, [visibleRows]);
 
   // readiness_home_viewed once per focus (one reload per focus), counts only.
   const loggedFor = useRef(0);
@@ -223,28 +227,19 @@ export default function HomeScreen() {
   }, [weekly]);
 
   const nextLabel = next
-    ? COPY.nextExam(
-        subjectName.get(next.subjectId) ?? '',
-        paperLabel(next.paper.id, next.paper.short),
-        next.daysUntil ?? 0,
-      ).replace(/\s+/g, ' ')
+    ? COPY.nextExam(displayName(next.subjectId), paperShortLabel(next.paper), next.daysUntil ?? 0)
     : null;
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <Text style={styles.title}>{COPY.title}</Text>
-      <View style={styles.metaRow}>
-        {rhythm && (
-          <View style={styles.metaPill} accessibilityLabel={`Days this week: ${rhythmLabel(rhythm)}`}>
-            <Text style={styles.metaText}>{COPY.rhythm(rhythm.daysThisWeek, rhythm.target)}</Text>
-          </View>
-        )}
-        {nextLabel && (
-          <View style={styles.metaPill}>
-            <Text style={styles.metaText} numberOfLines={1}>{nextLabel}</Text>
-          </View>
-        )}
-      </View>
+      {rhythm && (
+        <Text style={styles.metaLine} accessibilityLabel={`Days this week: ${rhythmLabel(rhythm)}`}>
+          {COPY.rhythm(rhythm.daysThisWeek, plan ? rhythm.target : null)}
+        </Text>
+      )}
+      {nextLabel && <Text style={styles.metaLine} numberOfLines={2}>{nextLabel}</Text>}
+      <View style={styles.metaSpacer} />
 
       {/* ── Weekly card entry (Sunday + Monday) ── */}
       {weekly.showEntry && (
@@ -287,17 +282,51 @@ export default function HomeScreen() {
         />
       ) : (
         <>
-          {/* ── No dates at all: one nudge ── */}
+          {/* ── Revise weakest: above the panes, so it is on first paint on an SE (copy spec rule 9) ── */}
+          {weakest && (
+            <Pressable
+              style={styles.primaryBtn}
+              onPress={() => {
+                void logEvent('revise_weakest_tapped', { source: 'home' });
+                openTopic(weakest.row.subjectId, weakest.topic.id);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={COPY.reviseWeakestA11y(
+                displayName(weakest.row.subjectId), weakest.row.paper.name, weakest.row.percent,
+              )}
+            >
+              <Text style={styles.primaryBtnText}>{allStrong ? COPY.topUpWeakest : COPY.reviseWeakest}</Text>
+              <Text style={styles.primaryBtnSub} numberOfLines={1}>
+                {COPY.reviseWeakestLine2(
+                  displayName(weakest.row.subjectId), paperShortLabel(weakest.row.paper), weakest.row.percent,
+                )}
+              </Text>
+            </Pressable>
+          )}
+
+          {/* ── No dates at all: one nudge. All dates passed: one card. ── */}
           {loaded && !anyDate && (
             <Pressable
               style={styles.nudge}
               onPress={() => tabNav.navigate('Settings', { screen: 'ExamDates' })}
               accessibilityRole="button"
             >
-              <Text style={{ fontSize: 20 }}>📅</Text>
               <View style={{ flex: 1 }}>
-                <Text style={styles.nudgeTitle}>{COPY.addDatesNudge}</Text>
-                <Text style={styles.nudgeBody}>{COPY.addDatesNudgeBody}</Text>
+                <Text style={styles.nudgeTitle}>{COPY.addDatesTitle}</Text>
+                <Text style={styles.nudgeBody}>{COPY.addDatesBody}</Text>
+              </View>
+              <Text style={{ fontSize: 16, color: theme.colors.textMuted }}>›</Text>
+            </Pressable>
+          )}
+          {loaded && anyDate && !next && (
+            <Pressable
+              style={styles.nudge}
+              onPress={() => tabNav.navigate('Settings', { screen: 'ExamDates' })}
+              accessibilityRole="button"
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={styles.nudgeTitle}>{COPY.allDoneTitle}</Text>
+                <Text style={styles.nudgeBody}>{COPY.allDoneBody}</Text>
               </View>
               <Text style={{ fontSize: 16, color: theme.colors.textMuted }}>›</Text>
             </Pressable>
@@ -318,34 +347,13 @@ export default function HomeScreen() {
             />
           ))}
 
-          {/* ── Revise weakest ── */}
-          {weakest ? (
-            <Pressable
-              style={styles.primaryBtn}
-              onPress={() => {
-                void logEvent('revise_weakest_tapped', { source: 'home' });
-                openTopic(weakest.row.subjectId, weakest.topic.id);
-              }}
-              accessibilityRole="button"
-            >
-              <Text style={styles.primaryBtnText} numberOfLines={1}>
-                {COPY.reviseWeakest(
-                  subjectName.get(weakest.row.subjectId) ?? '',
-                  paperLabel(weakest.row.paper.id, weakest.row.paper.short),
-                ).trim()}
-              </Text>
-            </Pressable>
-          ) : loaded && allRows.some((r) => r.total > 0) ? (
-            <Text style={styles.allReady}>{COPY.allReady}</Text>
-          ) : null}
-
           {/* ── Today's plan, one line ── */}
           {today ? (
             <Pressable style={styles.todayCard} onPress={() => tabNav.navigate('Plan')} accessibilityRole="button">
               <Text style={styles.todayText}>
                 {today.count === 0 ? COPY.todayRest : today.firstOpen ? COPY.todayCard(today.count) : COPY.todayDone}
               </Text>
-              {today.firstOpen ? (
+              {today.firstOpen && (
                 <Pressable
                   style={styles.todayBtn}
                   onPress={() => openTopic(today.firstOpen!.subjectId, today.firstOpen!.topicId)}
@@ -353,8 +361,6 @@ export default function HomeScreen() {
                 >
                   <Text style={styles.todayBtnText}>{COPY.todayStart}</Text>
                 </Pressable>
-              ) : (
-                <Text style={styles.todayLink}>{COPY.todayOpenPlan}</Text>
               )}
             </Pressable>
           ) : (
@@ -364,7 +370,7 @@ export default function HomeScreen() {
               accessibilityRole="button"
             >
               <Text style={styles.todayText}>{COPY.noPlan}</Text>
-              <Text style={styles.todayLink}>{COPY.setUpPlan}</Text>
+              <Text style={styles.todayLink}>{COPY.makePlan}</Text>
             </Pressable>
           )}
         </>

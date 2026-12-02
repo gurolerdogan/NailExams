@@ -38,6 +38,7 @@ const ADMIN_EMAILS = new Set([
 ]);
 
 import type { SettingsStackParamList } from '../navigation/SettingsNavigator';
+import { visibleExamDates } from '../utils/examDates';
 
 type Props = NativeStackScreenProps<SettingsStackParamList, 'SettingsHome'>;
 
@@ -259,7 +260,10 @@ export default function SettingsScreen({ navigation }: Props) {
   const reminderRow = reminderRowState({
     mainEnabled: notifSettings.mainEnabled,
     permission,
-    remindersOver: remindersAreOver(profile?.examDates, new Date()),
+    remindersOver: remindersAreOver(
+      visibleExamDates({ subjects, examDates: profile?.examDates, hiddenPaperIds: profile?.hiddenPaperIds }),
+      new Date(),
+    ),
     timeLabel: formatTime(Math.floor(usualMinutes / 60), usualMinutes % 60),
   });
 

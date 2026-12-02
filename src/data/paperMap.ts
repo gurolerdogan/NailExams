@@ -2221,3 +2221,8 @@ export function getPapers(
 export function paperKey(subjectId: string, paperId: string): string {
   return `${subjectId}:${paperId}`;
 }
+
+/** Short label for copy ("P2", "U4"), or null for the "Whole subject" paper (copy omits it). */
+export function paperShortLabel(paper: Pick<Paper, 'id' | 'short'>): string | null {
+  return paper.id === WHOLE_SUBJECT_PAPER_ID ? null : paper.short;
+}

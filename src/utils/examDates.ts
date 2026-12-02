@@ -125,3 +125,28 @@ export function setPaperDate(params: {
   }
   return [...others, ...next];
 }
+
+/**
+ * Exam dates with hidden papers ("I don't sit this paper") taken out, for consumers that only read
+ * dates (reminders' "exams are over", weekly summary). With nothing hidden it returns the input
+ * unchanged (1.x behaviour). Otherwise: one entry per visible paper of a current subject.
+ */
+export function visibleExamDates(params: {
+  subjects: Pick<Subject, 'id' | 'name' | 'examLevel'>[];
+  examDates: ExamDate[] | undefined;
+  hiddenPaperIds?: string[];
+  papersFor?: PaperResolver;
+}): ExamDate[] | undefined {
+  const hidden = new Set(params.hiddenPaperIds ?? []);
+  if (hidden.size === 0 || !params.examDates) return params.examDates;
+  const papersFor = params.papersFor ?? defaultPapersFor;
+  const out: ExamDate[] = [];
+  for (const s of params.subjects) {
+    for (const p of papersFor(s)) {
+      if (hidden.has(paperKey(s.id, p.id))) continue;
+      const date = getPaperDate(params.examDates, s.id, p.id);
+      if (date) out.push({ subjectId: s.id, paperId: p.id, date });
+    }
+  }
+  return out;
+}

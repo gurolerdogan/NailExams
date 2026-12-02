@@ -211,15 +211,22 @@ describe('pickReviseWeakest', () => {
     expect(tie?.row.paper.id).toBe('x');
   });
 
-  it('skips hidden papers, empty papers and fully ready papers; null when nothing left', () => {
+  it('skips hidden and empty papers; null when nothing left', () => {
     expect(
       pickReviseWeakest([
         row({ id: 'h', readiness: 0, hidden: true }),
         row({ id: 'e', readiness: 0, topics: [] }),
-        row({ id: 'done', readiness: 1 }),
       ]),
     ).toBeNull();
     expect(pickReviseWeakest([])).toBeNull();
+  });
+
+  it('everything at 100% still picks one ("Top up your weakest"), the nearest exam first', () => {
+    const pick = pickReviseWeakest([
+      row({ id: 'later', readiness: 1, daysUntil: 40 }),
+      row({ id: 'sooner', readiness: 1, daysUntil: 5 }),
+    ]);
+    expect(pick?.row.paper.id).toBe('sooner');
   });
 
   it("returns the paper's weakest topic", () => {

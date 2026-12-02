@@ -1,6 +1,6 @@
-/* 2.0 Ready pane (R4): bars, labels, empty state, hidden papers. */
+/* 2.0 Ready pane (R4/R5): final copy + SE layout rules (org/specs/2.0-readiness-copy.md). */
 import React from 'react';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
 import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 
 import ReadinessPane from '../ReadinessPane';
@@ -25,14 +25,14 @@ function texts(r: ReactTestRenderer): string[] {
   });
 }
 
-function render(rows: PaperReadiness[], anyCheckedIn = true) {
+function render(rows: PaperReadiness[], anyCheckedIn = true, s: Subject = subject) {
   const onPressBar = jest.fn();
   const onPressHeader = jest.fn();
   let r!: ReactTestRenderer;
   act(() => {
     r = TestRenderer.create(
       <ReadinessPane
-        subject={subject} paletteIdx={0} rows={rows} anyCheckedIn={anyCheckedIn}
+        subject={s} paletteIdx={0} rows={rows} anyCheckedIn={anyCheckedIn}
         theme={defaultTheme} onPressBar={onPressBar} onPressHeader={onPressHeader}
       />,
     );
@@ -40,39 +40,67 @@ function render(rows: PaperReadiness[], anyCheckedIn = true) {
   return { r, onPressBar, onPressHeader };
 }
 
+const a11y = (paper: string, pct: number, when: string) =>
+  `Maths Paper ${paper}, ${pct} percent ready, ${when}. Double tap for details.`;
+
 describe('ReadinessPane', () => {
-  it('one bar per paper: % above, "P1 · 23d" / "no date" below', () => {
+  it('header: subject without board + board caption; bars: % above, two lines below', () => {
     const { r } = render([row('p1', { daysUntil: 23, date: '2026-12-25' }), row('p2')]);
     const t = texts(r);
-    expect(t).toEqual(expect.arrayContaining(['AQA Maths', '42%', 'P1 · 23d', 'P2 · no date']));
+    expect(t).toEqual(expect.arrayContaining(['Maths', 'AQA', '42%', 'P1', '23d', 'P2', 'no date']));
+    expect(t).not.toContain('AQA Maths');
     expect(t).not.toContain('Check in a topic to start');
   });
 
-  it('no checked-in topics → bars at 0% plus the start hint', () => {
-    const { r } = render([row('all', { percent: 0, readiness: 0 })], false);
+  it('date passed → "done"; today → "today"', () => {
+    const t = texts(render([row('p1', { daysUntil: -2 }), row('p2', { daysUntil: 0 })]).r);
+    expect(t).toEqual(expect.arrayContaining(['done', 'today']));
+  });
+
+  it('nothing checked in → grey track, no coloured fill, plus the start hint', () => {
+    const { r } = render([row('p1', { percent: 0, readiness: 0, checkedIn: 0 }), row('p2', { percent: 0, readiness: 0, checkedIn: 0 })], false);
     expect(texts(r)).toEqual(expect.arrayContaining(['0%', 'Check in a topic to start']));
+    const fills = r.root.findAll((n) => n.type === View && [n.props.style].flat().some((st: any) => st?.backgroundColor === '#FAC775'));
+    expect(fills).toHaveLength(0);
   });
 
-  it('hidden papers are left out behind a chip that shows them', () => {
+  it('hidden papers are left out behind "n hidden · Show"', () => {
     const { r } = render([row('p1'), row('p2', { hidden: true })]);
-    expect(texts(r)).not.toContain('P2 · no date');
-    expect(texts(r)).toContain('1 hidden');
+    expect(texts(r)).not.toContain('P2');
+    expect(texts(r)).toContain('1 hidden · Show');
     act(() => { r.root.findByProps({ accessibilityLabel: 'Show 1 hidden papers' }).props.onPress(); });
-    expect(texts(r)).toContain('P2 · no date');
+    expect(texts(r)).toContain('P2');
   });
 
-  it('bar tap → that paper; header tap → topics', () => {
-    const { r, onPressBar, onPressHeader } = render([row('p1'), row('p2')]);
-    act(() => { r.root.findByProps({ accessibilityLabel: 'Paper p2: 42% ready, no date' }).props.onPress(); });
+  it('every paper hidden → "All papers hidden · Show"', () => {
+    const { r } = render([row('p1', { hidden: true }), row('p2', { hidden: true })]);
+    expect(texts(r)).toContain('All papers hidden · Show');
+  });
+
+  it('bar tap → that paper; header tap → topics; a11y label per copy spec', () => {
+    const { r, onPressBar, onPressHeader } = render([row('p1'), row('p2', { daysUntil: 9 })]);
+    act(() => { r.root.findByProps({ accessibilityLabel: a11y('p2', 42, '9 days to go') }).props.onPress(); });
     expect(onPressBar).toHaveBeenCalledWith(expect.objectContaining({ key: 's1:p2' }));
-    act(() => { r.root.findByProps({ accessibilityLabel: 'AQA Maths topics' }).props.onPress(); });
+    expect(r.root.findByProps({ accessibilityLabel: a11y('p1', 42, 'no exam date set') })).toBeTruthy();
+    act(() => { r.root.findByProps({ accessibilityLabel: 'Maths topics' }).props.onPress(); });
     expect(onPressHeader).toHaveBeenCalled();
   });
 
-  it('many papers (IAL units) stack the label on two lines', () => {
-    const { r } = render(['u1', 'u2', 'u3', 'u4', 'u5', 'u6'].map((id) => row(id, { daysUntil: 40 })));
+  it('single-paper (fallback) subject renders compact: one horizontal bar, %, countdown', () => {
+    const gcse: Subject = { ...subject, name: 'AQA Food Preparation and Nutrition', examLevel: 'GCSE' };
+    const { r, onPressBar } = render([row('all', { daysUntil: 40 })], true, gcse);
     const t = texts(r);
-    expect(t).toEqual(expect.arrayContaining(['U1', '40d']));
-    expect(t).not.toContain('U1 · 40d');
+    expect(t).toEqual(expect.arrayContaining(['Food Prep and Nutrition', '42%', '40d']));
+    expect(t).not.toContain('ALL');
+    act(() => { r.root.findAll((n) => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.includes('percent ready'))[0].props.onPress(); });
+    expect(onPressBar).toHaveBeenCalled();
+  });
+
+  it('6 IAL units: short code never ellipsized (shrinks instead)', () => {
+    const ial: Subject = { ...subject, name: 'Edexcel International Further Maths' };
+    const { r } = render(['FP1', 'FP2', 'FP3', 'M2', 'M3', 'S2'].map((id) => row(id, { daysUntil: 40 })), true, ial);
+    const label = r.root.findAllByType(Text).find((n) => n.props.children === 'FP3')!;
+    expect(label.props.adjustsFontSizeToFit).toBe(true);
+    expect(texts(r)).toEqual(expect.arrayContaining(['Further Maths', 'Edexcel Intl']));
   });
 });

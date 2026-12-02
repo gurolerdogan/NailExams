@@ -143,15 +143,16 @@ export function dateUrgency(daysUntil: number | null): number {
 
 /**
  * "Revise weakest: <subject> <paper>": highest (1 − readiness) × date urgency among visible papers
- * that have topics and aren't fully ready. Ties: lower readiness, then nearer date, then input order.
- * Returns the paper and its weakest topic, or null when there's nothing to revise.
+ * that have topics. Ties (e.g. everything at 100%): lower readiness, then nearer date, then input
+ * order. Returns the paper and its weakest topic, or null when no visible paper has topics.
+ * (When every paper is ≥ 80% the UI says "Top up your weakest"; same pick.)
  */
 export function pickReviseWeakest(
   rows: PaperReadiness[],
 ): { row: PaperReadiness; topic: Topic } | null {
   let best: { row: PaperReadiness; score: number } | null = null;
   for (const row of rows) {
-    if (row.hidden || row.total === 0 || row.readiness >= 1) continue;
+    if (row.hidden || row.total === 0) continue;
     const score = (1 - row.readiness) * dateUrgency(row.daysUntil);
     if (
       !best ||
