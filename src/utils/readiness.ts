@@ -151,8 +151,10 @@ export function pickReviseWeakest(
   rows: PaperReadiness[],
 ): { row: PaperReadiness; topic: Topic } | null {
   let best: { row: PaperReadiness; score: number } | null = null;
-  for (const row of rows) {
-    if (row.hidden || row.total === 0) continue;
+  const usable = rows.filter((r) => !r.hidden && r.total > 0);
+  // QA R6-9: a paper already sat (date passed) is only picked when nothing else is left.
+  const notSat = usable.filter((r) => r.daysUntil == null || r.daysUntil >= 0);
+  for (const row of notSat.length > 0 ? notSat : usable) {
     const score = (1 - row.readiness) * dateUrgency(row.daysUntil);
     if (
       !best ||

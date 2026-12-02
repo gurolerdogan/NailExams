@@ -291,3 +291,23 @@ describe('hidden papers → plan topics', () => {
     expect([...ids]).toEqual(['b1']);
   });
 });
+
+describe('QA R6-9: Revise weakest skips papers already sat', () => {
+  it('a weaker paper whose date has passed loses to an upcoming one', () => {
+    const pick = pickReviseWeakest([
+      row({ id: 'sat', readiness: 0.05, daysUntil: -3 }),
+      row({ id: 'next', readiness: 0.6, daysUntil: 60 }),
+    ]);
+    expect(pick?.row.paper.id).toBe('next');
+  });
+
+  it('papers without a date still count as not sat', () => {
+    const pick = pickReviseWeakest([row({ id: 'sat', readiness: 0.05, daysUntil: -3 }), row({ id: 'nodate', readiness: 0.9 })]);
+    expect(pick?.row.paper.id).toBe('nodate');
+  });
+
+  it('only sat papers left → still offers the weakest of them', () => {
+    const pick = pickReviseWeakest([row({ id: 'a', readiness: 0.5, daysUntil: -3 }), row({ id: 'b', readiness: 0.2, daysUntil: -10 })]);
+    expect(pick?.row.paper.id).toBe('b');
+  });
+});
