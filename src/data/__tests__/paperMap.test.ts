@@ -3,6 +3,9 @@
 import { PAPER_MAP, WHOLE_SUBJECT_PAPER_ID, getPapers, type Paper } from '../paperMap';
 import { ALEVEL_TOPIC_CATALOG, type CatalogTopic } from '../gcseTopicCatalog';
 
+/** Non-exam assessment topics: allowed to sit in no paper (decision 2 Dec, R5). */
+const NON_EXAM_TOPIC = /^(NEA|Coursework)\b/i;
+
 /** Problems with a paper map against a catalogue (exported shape for product's draft files too). */
 function paperMapProblems(map: Record<string, Paper[]>, catalog: Record<string, CatalogTopic[]>): string[] {
   const problems: string[] = [];
@@ -35,7 +38,10 @@ function paperMapProblems(map: Record<string, Paper[]>, catalog: Record<string, 
         covered.add(t);
       }
     }
-    for (const n of names) if (!covered.has(n)) problems.push(`${subject}: topic "${n}" is in no paper`);
+    // Coursework (NEA) is not sat in a paper, so it may sit in none; every other topic must be examined.
+    for (const n of names) {
+      if (!covered.has(n) && !NON_EXAM_TOPIC.test(n)) problems.push(`${subject}: topic "${n}" is in no paper`);
+    }
   }
   return problems;
 }
@@ -46,7 +52,7 @@ describe('PAPER_MAP', () => {
   });
 
   it('the guard catches typos, unknown subjects, reserved ids and orphan topics', () => {
-    const catalog: Record<string, CatalogTopic[]> = { 'S': [['Alpha', 2], ['Beta', 1]] };
+    const catalog: Record<string, CatalogTopic[]> = { 'S': [['Alpha', 2], ['Beta', 1], ['NEA: project', 2]] };
     expect(
       paperMapProblems(
         {
@@ -71,5 +77,30 @@ describe('PAPER_MAP', () => {
     expect(getPapers('Not A Subject', 'A_LEVEL')).toEqual([
       { id: 'all', name: 'Whole subject', short: 'All', topics: 'ALL' },
     ]);
+  });
+});
+
+describe('PAPER_MAP data (R5)', () => {
+  it('paper ids are unique across all subjects (they are the PostHog paper_id)', () => {
+    const ids = Object.values(PAPER_MAP).flat().map((p) => p.id);
+    const dupes = ids.filter((id, i) => ids.indexOf(id) !== i);
+    expect(dupes).toEqual([]);
+  });
+
+  it('every IAL subject in the picker has a unit map, each unit = its code-prefixed topics', () => {
+    const ial = Object.keys(ALEVEL_TOPIC_CATALOG).filter((s) => s.startsWith('Edexcel International '));
+    expect(ial).toHaveLength(9);
+    for (const s of ial) {
+      const papers = PAPER_MAP[s];
+      expect(papers?.length).toBeGreaterThan(1);
+      for (const p of papers) {
+        expect(p.topics).not.toBe('ALL');
+        expect((p.topics as string[]).every((t) => t.startsWith(`${p.short}: `))).toBe(true);
+      }
+    }
+  });
+
+  it('subjects decided to stay "Whole subject" for 2.0 have no map', () => {
+    for (const s of Object.keys(PAPER_MAP)) expect(s).not.toMatch(/English Literature|History|Geography/);
   });
 });
