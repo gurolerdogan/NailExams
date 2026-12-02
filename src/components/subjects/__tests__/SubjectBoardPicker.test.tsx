@@ -125,4 +125,25 @@ describe('SubjectBoardPicker', () => {
     t = texts(r);
     expect(t).toContain('No subject called "zzz" yet.');
   });
+  it('Accounting (IAL only) always shows the sheet, with no "Not sure yet"', () => {
+    const { r, last, shown } = setup('A_LEVEL');
+    pressLabel(r, 'Accounting');
+    expect(shown).toEqual(['Accounting']);
+    const t = texts(r);
+    expect(t).toContain('We have the International A Level (Pearson Edexcel) for this one so far.');
+    expect(t).not.toContain('Not sure yet');
+    pressLabel(r, 'Pearson Edexcel International');
+    expect(last()).toEqual([
+      { subject: 'Accounting', board: 'Edexcel International', catalogName: 'Edexcel International Accounting', notSure: false },
+    ]);
+    expect(texts(r)).toContain(' · Edexcel Intl');
+  });
+
+  it('A-Level Maths sheet: Edexcel is "UK A Level", IAL row has its subtitle', () => {
+    const { r } = setup('A_LEVEL');
+    pressLabel(r, 'Maths');
+    const t = texts(r);
+    expect(t).toContain('UK A Level');
+    expect(t).toContain('International A Level. Units like P1, M1 or Unit 4');
+  });
 });

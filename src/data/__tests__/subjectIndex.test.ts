@@ -155,3 +155,23 @@ describe('search', () => {
     expect(g('astrophysics')).toEqual([]);
   });
 });
+
+describe('real A-Level catalogue with IAL (R0)', () => {
+  const al = getSubjectIndex('A_LEVEL');
+  const ialSubjects = al.filter((e) => e.boards.some((b) => b.board === 'Edexcel International'));
+
+  it('the 9 IAL subjects carry an Edexcel International board, listed last', () => {
+    expect(ialSubjects.map((e) => e.subject)).toEqual([
+      'Accounting', 'Biology', 'Business', 'Chemistry', 'Economics', 'Further Maths', 'Maths', 'Physics', 'Psychology',
+    ]);
+    for (const e of ialSubjects) expect(e.boards[e.boards.length - 1].board).toBe('Edexcel International');
+    expect(al.find((e) => e.subject === 'Maths')!.boards.map((b) => b.board)).toEqual([
+      'AQA', 'Edexcel', 'OCR', 'Edexcel International',
+    ]);
+  });
+
+  it('Accounting is the only IAL-only subject; search "ial" finds all 9', () => {
+    expect(al.filter(isInternationalOnly).map((e) => e.subject)).toEqual(['Accounting']);
+    expect(searchSubjects('A_LEVEL', 'ial').map((e) => e.subject)).toEqual(ialSubjects.map((e) => e.subject));
+  });
+});
