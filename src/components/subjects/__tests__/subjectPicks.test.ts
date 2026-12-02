@@ -6,6 +6,7 @@ import type { WeeklyPlan, PlanConfig } from '../../../types/plan';
 import { getSubjectIndex, defaultBoardFor } from '../../../data/subjectIndex';
 import {
   capFor,
+  cleanProfileForDiff,
   chipA11yLabel,
   chipParts,
   diffSubjects,
@@ -124,13 +125,12 @@ describe('board switch in an active plan', () => {
     createdAt: 1, updatedAt: 1,
   };
 
-  it('drops the old subject from sessions and subjectIds instead of blocking', () => {
+  it('drops the old subject future PLANNED sessions and its subjectId, keeps history (R6-3)', () => {
     expect(planHasSubject(plan, '1')).toBe(true);
-    const next = dropSubjectsFromPlan(plan, ['1'], 9);
-    expect(next.sessions.map((s) => s.id)).toEqual(['c']);
+    const next = dropSubjectsFromPlan(plan, ['1'], 9, '2026-12-02');
+    expect(next.sessions.map((s) => s.id)).toEqual(['a', 'c']);
     expect(next.subjectIds).toEqual(['2']);
     expect(next.updatedAt).toBe(9);
-    expect(planHasSubject(next, '1')).toBe(false);
     const config: PlanConfig = { durationDays: 30, subjectIds: ['1', '2'], topicsPerDay: 2, topicOrder: 'round-robin', studyDays: [0] };
     expect(dropSubjectsFromConfig(config, ['1']).subjectIds).toEqual(['2']);
   });
@@ -149,5 +149,46 @@ describe('board switch in an active plan', () => {
     const inPlan = switchConfirmCopy(sw, { hasData: false, inPlan: true });
     expect(inPlan.body).toBe('Maths is in your plan. Switching board takes it out of your plan. You can rebuild the plan after.');
     expect(inPlan.cancel).toBe('Cancel');
+  });
+});
+
+describe('cleanProfileForDiff (QA R6-7)', () => {
+  const bio = subj('bio', 'AQA Biology');
+  const ocrBio = subj('ocrbio', 'OCR Biology');
+  const chem = subj('chem', 'AQA Chemistry');
+  const law = subj('law', 'AQA Law');
+
+  it('removed subject: its dates and hidden papers go; others stay', () => {
+    const r = cleanProfileForDiff(
+      {
+        examDates: [{ subjectId: 'law', date: '2027-06-01' }, { subjectId: 'chem', paperId: '7405-1', date: '2027-06-02' }],
+        hiddenPaperIds: ['law:7162-3', 'chem:7405-3'],
+      },
+      { removed: [law], switches: [] },
+    );
+    expect(r.examDates).toEqual([{ subjectId: 'chem', paperId: '7405-1', date: '2027-06-02' }]);
+    expect(r.hiddenPaperIds).toEqual(['chem:7405-3']);
+    expect(r.changed).toBe(true);
+    expect(r.datesLost).toEqual([]);
+  });
+
+  it('switch: a subject-wide date carries to the new subject; per-paper dates are reported lost', () => {
+    const sw = { subject: 'Biology', from: bio, to: ocrBio, fromBoard: 'AQA' as const, toBoard: 'OCR' as const };
+    const wide = cleanProfileForDiff({ examDates: [{ subjectId: 'bio', date: '2027-06-08' }] }, { removed: [], switches: [sw] });
+    expect(wide.examDates).toEqual([{ subjectId: 'ocrbio', date: '2027-06-08' }]);
+    expect(wide.datesLost).toEqual([]);
+    const perPaper = cleanProfileForDiff(
+      { examDates: [{ subjectId: 'bio', paperId: '7402-1', date: '2027-06-08' }], hiddenPaperIds: ['bio:7402-2'] },
+      { removed: [], switches: [sw] },
+    );
+    expect(perPaper.examDates).toEqual([]);
+    expect(perPaper.hiddenPaperIds).toEqual([]);
+    expect(perPaper.datesLost).toEqual(['Biology']);
+    expect(switchConfirmCopy(sw, { hasData: false, inPlan: false, datesLost: true }).body).toMatch(/exam dates are cleared/);
+  });
+
+  it('nothing gone → unchanged', () => {
+    const r = cleanProfileForDiff({ examDates: [{ subjectId: 'chem', date: '2027-06-02' }] }, { removed: [], switches: [] });
+    expect(r.changed).toBe(false);
   });
 });

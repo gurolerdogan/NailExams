@@ -2,11 +2,12 @@
  * Pure selection logic behind SubjectBoardPicker (onboarding step 2 + Edit subjects).
  * No React here, so it is all unit-tested.
  */
-import type { ExamLevel, Subject } from '../../types/models';
+import type { ExamDate, ExamLevel, Subject, UserProfile } from '../../types/models';
 import type { WeeklyPlan, PlanConfig } from '../../types/plan';
 import {
   BOARD_SHORT_LABEL,
   findByCatalogName,
+  legacyDisplaySubject,
   type Board,
   type BoardOption,
   type IndexedSubject,
@@ -32,11 +33,14 @@ export function makePick(entry: IndexedSubject, option: BoardOption, notSure: bo
   return { subject: entry.subject, board: option.board, catalogName: option.catalogName, notSure };
 }
 
-/** Replace the pick for the same subject in place (keeps its colour), else append. */
+/**
+ * Replace the pick for the same subject in place (keeps its colour), else append. Any OTHER pick
+ * with the same stored name goes (QA R6-6: two pre-2.0 boards of one subject must not save twice).
+ */
 export function upsertPick(picks: SubjectPick[], pick: SubjectPick): SubjectPick[] {
-  const i = picks.findIndex((p) => p.subject === pick.subject);
-  if (i === -1) return [...picks, pick];
-  const next = [...picks];
+  const next = picks.filter((p) => p.subject === pick.subject || p.catalogName !== pick.catalogName);
+  const i = next.findIndex((p) => p.subject === pick.subject);
+  if (i === -1) return [...next, pick];
   next[i] = pick;
   return next;
 }
@@ -65,7 +69,7 @@ export function picksFromSubjects(level: ExamLevel, subjects: Subject[]): Subjec
     const hit = findByCatalogName(level, s.name);
     const pick: SubjectPick = hit
       ? { subject: hit.entry.subject, board: hit.board, catalogName: s.name, notSure: !!s.boardUnconfirmed }
-      : { subject: s.name, board: null, catalogName: s.name, notSure: false };
+      : { subject: legacyDisplaySubject(s.name), board: null, catalogName: s.name, notSure: false };
     // Two stored boards of one subject (possible pre-2.0): keep both, keyed apart.
     if (picks.some((p) => p.subject === pick.subject)) pick.subject = s.name;
     picks.push(pick);
@@ -101,7 +105,8 @@ export type BoardSwitch = {
   subject: string;
   from: Subject;
   to: Subject;
-  fromBoard: Board;
+  /** Null when the old subject is a legacy unbranded one ("Physics" → "AQA Physics", QA R6-4). */
+  fromBoard: Board | null;
   toBoard: Board;
 };
 
@@ -148,12 +153,12 @@ export function diffSubjects(params: {
   const removed: Subject[] = [];
   for (const from of gone) {
     const parsedFrom = findByCatalogName(level, from.name);
-    const to = parsedFrom
-      ? added.find((a) => findByCatalogName(level, a.name)?.entry.subject === parsedFrom.entry.subject)
-      : undefined;
+    // Legacy unbranded names ("Physics", "Math") line up by display subject (QA R6-4).
+    const fromSubject = parsedFrom ? parsedFrom.entry.subject : legacyDisplaySubject(from.name);
+    const to = added.find((a) => findByCatalogName(level, a.name)?.entry.subject === fromSubject);
     const toBoard = to ? findByCatalogName(level, to.name)?.board : undefined;
-    if (parsedFrom && to && toBoard && !switches.some((sw) => sw.to.id === to.id)) {
-      switches.push({ subject: parsedFrom.entry.subject, from, to, fromBoard: parsedFrom.board, toBoard });
+    if (to && toBoard && !switches.some((sw) => sw.to.id === to.id)) {
+      switches.push({ subject: fromSubject, from, to, fromBoard: parsedFrom?.board ?? null, toBoard });
     } else {
       removed.push(from);
     }
@@ -163,14 +168,55 @@ export function diffSubjects(params: {
 
 // ─── Board switch inside an active plan: drop the old subject instead of blocking ─
 
-export function dropSubjectsFromPlan(plan: WeeklyPlan, subjectIds: string[], ts: number): WeeklyPlan {
+/**
+ * Board switch inside an active plan (spec open question 2, QA R6-3): only the old subject's
+ * PLANNED sessions from today on go. Past days and DONE sessions stay as plan history (they carry
+ * their own title). The old id leaves `subjectIds`, so rolling never schedules it again.
+ */
+export function dropSubjectsFromPlan(
+  plan: WeeklyPlan,
+  subjectIds: string[],
+  ts: number,
+  todayISO: string,
+): WeeklyPlan {
   const drop = new Set(subjectIds);
   return {
     ...plan,
     subjectIds: plan.subjectIds.filter((id) => !drop.has(id)),
-    sessions: plan.sessions.filter((s) => !drop.has(s.subjectId)),
+    sessions: plan.sessions.filter(
+      (s) => !drop.has(s.subjectId) || s.date < todayISO || s.status === 'DONE',
+    ),
     updatedAt: ts,
   };
+}
+
+const isSubjectWide = (e: ExamDate) => e.paperId == null || e.paperId === 'all';
+
+/**
+ * Profile clean-up on Save (QA R6-7): exam dates and hidden papers of subjects that are gone
+ * (removed or switched away) are dropped, so they can't end reminders or count for badges.
+ * A board switch carries the old subject's subject-wide date over to the new subject; per-paper
+ * dates can't carry (paper ids differ between boards), `datesLost` lists those subjects.
+ */
+export function cleanProfileForDiff(
+  profile: Pick<UserProfile, 'examDates' | 'hiddenPaperIds'>,
+  diff: Pick<SubjectsDiff, 'removed' | 'switches'>,
+): { examDates?: ExamDate[]; hiddenPaperIds?: string[]; datesLost: string[]; changed: boolean } {
+  const goneIds = new Set([...diff.removed, ...diff.switches.map((sw) => sw.from)].map((s) => s.id));
+  const before = profile.examDates;
+  let examDates = before?.filter((e) => !goneIds.has(e.subjectId));
+  const datesLost: string[] = [];
+  for (const sw of diff.switches) {
+    const old = (before ?? []).filter((e) => e.subjectId === sw.from.id);
+    const wide = old.find(isSubjectWide);
+    if (wide) examDates = [...(examDates ?? []), { subjectId: sw.to.id, date: wide.date }];
+    else if (old.length > 0) datesLost.push(sw.subject);
+  }
+  const hiddenPaperIds = profile.hiddenPaperIds?.filter((k) => !goneIds.has(k.slice(0, k.lastIndexOf(':'))));
+  const changed =
+    JSON.stringify(examDates ?? null) !== JSON.stringify(before ?? null) ||
+    JSON.stringify(hiddenPaperIds ?? null) !== JSON.stringify(profile.hiddenPaperIds ?? null);
+  return { examDates, hiddenPaperIds, datesLost, changed };
 }
 
 export function dropSubjectsFromConfig(config: PlanConfig, subjectIds: string[]): PlanConfig {
@@ -183,8 +229,10 @@ export function planHasSubject(plan: WeeklyPlan | null, subjectId: string): bool
 }
 
 /** Copy for the native confirm before a board switch (product spec, plus the in-plan variant). */
-export function switchConfirmCopy(sw: BoardSwitch, opts: { hasData: boolean; inPlan: boolean }) {
-  const from = boardDisplay(sw.fromBoard);
+export function switchConfirmCopy(
+  sw: BoardSwitch,
+  opts: { hasData: boolean; inPlan: boolean; datesLost?: boolean },
+) {
   const to = boardDisplay(sw.toBoard);
   const lines: string[] = [];
   if (opts.hasData) {
@@ -193,11 +241,15 @@ export function switchConfirmCopy(sw: BoardSwitch, opts: { hasData: boolean; inP
   if (opts.inPlan) {
     lines.push(`${sw.subject} is in your plan. Switching board takes it out of your plan. You can rebuild the plan after.`);
   }
+  if (opts.datesLost) {
+    lines.push(`Its exam dates are cleared, because papers differ between boards. Add them again in Exam dates.`);
+  }
   return {
     title: `Switch ${sw.subject} to ${to}?`,
     body: lines.join('\n\n'),
     confirm: 'Switch board',
-    cancel: opts.inPlan ? 'Cancel' : `Keep ${from}`,
+    // A legacy subject had no board to keep.
+    cancel: opts.inPlan || !sw.fromBoard ? 'Cancel' : `Keep ${boardDisplay(sw.fromBoard)}`,
   };
 }
 

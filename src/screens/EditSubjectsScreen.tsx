@@ -4,7 +4,8 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { loadTopics, saveSubjects } from '../services/storage/nailexamsStorage';
+import { loadTopics, saveProfile, saveSubjects } from '../services/storage/nailexamsStorage';
+import { toISODate } from '../utils/examDates';
 import { loadPlan, loadPlanConfig, savePlan, savePlanConfig } from '../services/storage/planStorage';
 import { loadAttempts } from '../services/storage/practiceStorage';
 import { uuid } from '../utils/id';
@@ -16,6 +17,7 @@ import type { Theme } from '../themes';
 import SubjectBoardPicker from '../components/subjects/SubjectBoardPicker';
 import { pickerColorsFromTheme } from '../components/subjects/pickerColors';
 import {
+  cleanProfileForDiff,
   diffSubjects,
   dropSubjectsFromConfig,
   dropSubjectsFromPlan,
@@ -107,6 +109,8 @@ export default function EditSubjectsScreen({ navigation }: Props) {
 
       // A board switch is remove + add. Confirm only when there is something to lose.
       const dropFromPlan: string[] = [];
+      // Exam dates / hidden papers of subjects that go (R6-7); a switch carries a subject-wide date.
+      const cleaned = cleanProfileForDiff(profile, diff);
       if (diff.switches.length > 0) {
         const [attempts, topics] = await Promise.all([loadAttempts(), loadTopics()]);
         for (const sw of diff.switches) {
@@ -115,8 +119,9 @@ export default function EditSubjectsScreen({ navigation }: Props) {
             attempts.some((a) => a.subjectId === id) ||
             topics.some((t) => t.subjectId === id && (t.confidence ?? 0) > 0);
           const inPlan = planHasSubject(plan, id);
-          if (hasData || inPlan) {
-            const copy = switchConfirmCopy(sw, { hasData, inPlan });
+          const datesLost = cleaned.datesLost.includes(sw.subject);
+          if (hasData || inPlan || datesLost) {
+            const copy = switchConfirmCopy(sw, { hasData, inPlan, datesLost });
             const ok = await confirmAsync(copy.title, copy.body, copy.confirm, copy.cancel);
             if (!ok) return;
           }
@@ -125,12 +130,20 @@ export default function EditSubjectsScreen({ navigation }: Props) {
       }
 
       if (plan && dropFromPlan.length > 0) {
-        await savePlan(dropSubjectsFromPlan(plan, dropFromPlan, ts));
+        await savePlan(dropSubjectsFromPlan(plan, dropFromPlan, ts, toISODate(new Date())));
         const config = await loadPlanConfig();
         await savePlanConfig(dropSubjectsFromConfig(config, dropFromPlan));
       }
 
       await saveSubjects(diff.next);
+      if (cleaned.changed) {
+        await saveProfile({
+          ...profile,
+          examDates: cleaned.examDates,
+          hiddenPaperIds: cleaned.hiddenPaperIds,
+          updatedAt: ts,
+        });
+      }
       await preloadGcseTopicsForSubjects({ examLevel: level, subjects: diff.added });
       await refreshUserData();
       await logEvent('subjects_updated', { count: diff.next.length });

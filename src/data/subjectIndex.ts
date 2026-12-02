@@ -59,6 +59,15 @@ export function parseCatalogName(catalogName: string): { board: Board; subject: 
   return null;
 }
 
+/**
+ * Display subject for a stored name the index doesn't know: legacy unbranded A-Level keys
+ * ("Physics", "Math" → "Maths") and custom names. Lets a legacy subject line up with its row.
+ */
+export function legacyDisplaySubject(storedName: string): string {
+  const raw = storedName.trim();
+  return SUBJECT_NAME_FIXES[raw] ?? raw;
+}
+
 /** Pure: exported for tests (fixture groups) as well as the real catalogue. */
 export function buildSubjectIndex(level: ExamLevel, groups: SubjectGroups): IndexedSubject[] {
   const bySubject = new Map<string, IndexedSubject>();

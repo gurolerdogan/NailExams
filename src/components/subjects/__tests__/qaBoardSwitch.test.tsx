@@ -10,6 +10,7 @@ import {
   diffSubjects,
   dropSubjectsFromPlan,
   picksFromSubjects,
+  switchConfirmCopy,
   upsertPick,
   type SubjectPick,
 } from '../subjectPicks';
@@ -123,21 +124,34 @@ describe('Edit subjects on 1.7.0 data', () => {
     jest.restoreAllMocks();
   });
 
-  // QA finding R6-4: that legacy → board change is diffed as a plain removal, not a switch, so
-  // EditSubjectsScreen saves it with NO confirm even when the legacy subject has check-ins
-  // (they stay in storage but detach from every screen).
-  it.failing('legacy "Physics" → AQA Physics is a board switch (so the data-loss confirm shows)', () => {
+  // QA finding R6-4 (fixed): a legacy → board change is a switch, so the data-loss confirm shows.
+  it('legacy "Physics" → AQA Physics is a board switch (so the data-loss confirm shows)', () => {
     const original = [subj('phy', 'Physics')];
     const picks = upsertPick(picksFromSubjects('A_LEVEL', original),
       { subject: 'Physics', board: 'AQA', catalogName: 'AQA Physics', notSure: false });
     const diff = diffSubjects({ level: 'A_LEVEL', original, picks, ts: 9, newId: () => 'new' });
     expect(diff.removed).toEqual([]);
     expect(diff.switches).toHaveLength(1);
+    expect(diff.switches[0]).toMatchObject({ subject: 'Physics', fromBoard: null, toBoard: 'AQA' });
+    const copy = switchConfirmCopy(diff.switches[0], { hasData: true, inPlan: false });
+    expect(copy.title).toBe('Switch Physics to AQA?');
+    expect(copy.body).toMatch(/resets this subject's topics and check-ins/);
+    expect(copy.cancel).toBe('Cancel');
+  });
+
+  it('legacy "Math" lines up with the Maths row (SUBJECT_NAME_FIXES) and switches too', () => {
+    const original = [subj('m', 'Math')];
+    const picks0 = picksFromSubjects('A_LEVEL', original);
+    expect(picks0[0].subject).toBe('Maths');
+    const picks = upsertPick(picks0, { subject: 'Maths', board: 'OCR', catalogName: 'OCR Maths', notSure: false });
+    expect(picks.map((p) => p.catalogName)).toEqual(['OCR Maths']);
+    const diff = diffSubjects({ level: 'A_LEVEL', original, picks, ts: 9, newId: () => 'new' });
+    expect(diff.switches.map((s) => [s.from.id, s.to.name])).toEqual([['m', 'OCR Maths']]);
   });
 
   // QA finding R6-6 (Low): a pre-2.0 device could hold two boards of one subject. Changing the
   // first one's board to the second's produces two identical subjects (same id) on Save.
-  it.failing('two stored boards of one subject: switching the first to the second board never duplicates a subject', () => {
+  it('two stored boards of one subject: switching the first to the second board never duplicates a subject', () => {
     const original = [subj('a', 'AQA Maths'), subj('e', 'Edexcel Maths')];
     const picks = upsertPick(picksFromSubjects('A_LEVEL', original),
       { subject: 'Maths', board: 'Edexcel', catalogName: 'Edexcel Maths', notSure: false });
@@ -148,7 +162,7 @@ describe('Edit subjects on 1.7.0 data', () => {
 });
 
 // ── Board switch: plan history, rhythm, badges ──────────────────────────────────
-describe('board switch drops every session of the old subject (incl. DONE)', () => {
+describe('board switch drops only the old subject future PLANNED sessions (R6-3)', () => {
   const OLD = 'old-bio';
   const KEEP = 'chem';
   const at = (iso: string, h = 18) => {
@@ -177,7 +191,7 @@ describe('board switch drops every session of the old subject (incl. DONE)', () 
     { id: '5', subjectId: KEEP, topicId: 'c2', ts: at('2026-12-01'), confidence: 5 },
   ];
   const NOW = new Date(2026, 11, 4, 10);
-  const after = dropSubjectsFromPlan(plan, [OLD], 5);
+  const after = dropSubjectsFromPlan(plan, [OLD], 5, '2026-12-04');
 
   it('weekly rhythm ("x of y days") is attempts-based, so it does not change', () => {
     expect(computeWeeklyRhythm(attempts, NOW, 5)).toEqual(computeWeeklyRhythm(attempts, NOW, 5));
@@ -185,27 +199,27 @@ describe('board switch drops every session of the old subject (incl. DONE)', () 
     expect(computeWeeklyRhythm(attempts, NOW, 5).daysThisWeek).toBe(2);
   });
 
-  it('past checked-in Plan days of the old subject disappear from Plan history', () => {
+  it('past checked-in Plan days of the old subject stay in Plan history (R6-3)', () => {
     const idx = buildCheckinIndex(attempts);
     expect([...datesAllDone(plan.sessions, idx)].sort()).toEqual(['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-30', '2026-12-01']);
-    expect([...datesAllDone(after.sessions, idx)].sort()).toEqual(['2026-11-25', '2026-12-01']);
-    expect(after.sessions.some((x) => x.status === 'DONE')).toBe(false);
+    expect([...datesAllDone(after.sessions, idx)].sort()).toEqual(['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-30', '2026-12-01']);
+    expect(after.sessions.some((x) => x.status === 'DONE')).toBe(true);
   });
 
-  it('week_complete: a missed old-subject day stops blocking the week (a fully-done week can appear)', () => {
+  it('week_complete: history is kept, so already-complete weeks stay complete', () => {
     const subjects: Subject[] = [subj(KEEP, 'AQA Chemistry')];
     const r = { daysThisWeek: 2, rhythmWeeks: 1, revisionDays: 5 };
     jestNow(NOW, () => {
       expect(computeEarnedBadges(subjects, [], attempts, plan, r, null).has('week_complete')).toBe(true); // wk 23 Nov
-      // After the switch, week 23 Nov still complete (Chemistry Wed). Week 30 Nov becomes complete
-      // too, because the missed Biology Thu went with the switch.
+      // After the switch the past sessions stay, so week 23 Nov is still complete and the missed
+      // Biology Thu 3 Dec still counts as missed (no week turns complete by accident).
       expect(computeEarnedBadges(subjects, [], attempts, after, r, null).has('week_complete')).toBe(true);
     });
   });
 
   // QA finding R6-3: spec (2.0-onboarding.md open question 2) asked to drop the old subject's
   // *future PLANNED* sessions; the build drops all of them, so Plan loses checked-in history.
-  it.failing('keeps the old subject\'s past sessions (history) and drops only future ones', () => {
+  it('keeps the old subject\'s past sessions (history) and drops only future ones', () => {
     expect(after.sessions.filter((x) => x.subjectId === OLD && x.date < '2026-12-04')).toHaveLength(4);
     expect(after.sessions.filter((x) => x.subjectId === OLD && x.date >= '2026-12-04')).toHaveLength(0);
   });
