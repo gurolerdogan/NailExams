@@ -85,6 +85,11 @@ let snaps: number[] = [];       // Animated.Value#setValue(v > 1)
 
 const realSetValue = Animated.Value.prototype.setValue;
 
+// QA R6: the first renders of SessionScreen (cold module + Animated setup) can take >5 s when the
+// whole suite runs on a loaded machine; 2 of 3 parallel full runs timed out on the first two tests.
+// The assertions are fake-timer driven, so a longer budget changes nothing about what is tested.
+jest.setTimeout(30_000);
+
 beforeEach(() => {
   jest.useFakeTimers();
   jest.setSystemTime(new Date(2026, 11, 7, 18, 0, 0));
