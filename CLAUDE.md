@@ -89,6 +89,10 @@ src/
                       # MAX_SUBJECTS_GCSE=15, MAX_SUBJECTS_ALEVEL=5, WARN_SUBJECTS_GCSE=12
                       # PLUS_GATE_BYPASS = true in Expo Go (Constants.appOwnership === 'expo')
   data/
+    subjectIndex.ts       # 2.0: subject-first index derived from *_SUBJECT_GROUPS: getSubjectIndex(level) →
+                          # { subject, boards: [{ board, catalogName }] }; parseCatalogName (Edexcel International
+                          # before Edexcel), findByCatalogName, POPULAR_SUBJECTS, DEFAULT_BOARD / defaultBoardFor,
+                          # searchSubjects, legacyDisplaySubject. Legacy unbranded keys are never listed.
     gcseTopicCatalog.ts   # 57 GCSE subjects (AQA/Edexcel/OCR), ~1500 topics
                           # 63 A-Level subjects (AQA/Edexcel/OCR) + 7 legacy unbranded keys, ~1700 topics
                           # Reviewed vs board specs 2026-11-28; optional-route subjects list ONE common route
@@ -100,12 +104,15 @@ src/
     paperMap.ts           # 2.0: PAPER_MAP (A-Level only) subjectName → Paper[] { id, name, short, durationMins?,
                           # topics: string[] | 'ALL' }, joined to topics by NAME at runtime (no migration).
                           # getPapers(name, examLevel) → fallback [{ id:'all', name:'Whole subject' }] for GCSE /
-                          # unmapped. Paper ids = board component / IAL unit codes, never rename (stored on device).
+                          # unmapped. papersForTopics(): a subject whose STORED topic names match the map poorly
+                          # (< 80% in a named paper, or a named paper at 0; e.g. 1.7.0 names) gets Whole subject. Paper ids = board component / IAL unit codes, never rename (stored on device).
                           # Guarded by data/__tests__/paperMap.test.ts (names must exist in the catalogue).
                           # paperKey(subjectId, paperId) = hiddenPaperIds value. Lit/History/Geography + AQA/OCR
                           # Business deliberately unmapped (Whole subject).
     pastPaperLinks.ts     # getPastPaperLink(examLevel, subjectName) — GCSE and A-Level share subject names
   components/
+    subjects/         # 2.0: SubjectBoardPicker + BoardSheet (onboarding step 2 + Edit subjects),
+                      # subjectPicks.ts (pure: picks, caps, diffSubjects, plan/profile clean-up, copy)
     readiness/        # 2.0: ReadinessPane (one subject pane, bar per paper; compact when 1 paper),
                       # useReadiness() (topics + profile → per-subject PaperReadiness rows, on focus)
     PrimaryButton.tsx
@@ -132,7 +139,9 @@ src/
     examDates.ts      # 2.0 PURE: getPaperDate (own paperId wins; no paperId or 'all' = subject-wide, 1.x
                       # format), planExamDatesFromProfile() (earliest upcoming per subject → generatePlan;
                       # identical for old data), setPaperDate() (expands an old subject-wide date on first
-                      # per-paper edit), visibleExamDates() (hidden papers out of reminders/weekly summary)
+                      # per-paper edit), topicAwarePapersFor(topics) (papers as the student has them),
+                      # examDatesForEndOfExams() ("exams over" only when every visible paper is dated
+                      # and past; else [] → reminders/weekly summary/Ready "all done" never fire early)
     subjectDisplay.ts # 2.0: subjectDisplayName ("AQA Chemistry" → "Chemistry"), boardShort, isInternationalSubject
     fastLane.ts       # computeFastLane(), getActiveFastLaneIds() — detects stuck topics
     balance.ts        # computeBalanceWarning() — neglected/skewed subject detection
@@ -174,6 +183,9 @@ ExamDate = { subjectId: string; paperId?: string; date: string }  // ISO date; n
 UserProfile = { examLevel, examDates?: ExamDate[], hiddenPaperIds?: string[], createdAt, updatedAt, ... }
               // hiddenPaperIds: paperKey() = `${subjectId}:${paperId}` ("I don't sit this paper/unit")
 
+Subject = { id, name: "<Board> <Subject>", examLevel, boardUnconfirmed?: boolean, createdAt, updatedAt }
+              // boardUnconfirmed: added via "Not sure yet"; absent = confirmed (no migration)
+
 // data/paperMap.ts (2.0)
 Paper = { id, name, short, durationMins?, topics: string[] | 'ALL' }
 Topic = { id, subjectId, name, confidence?: 0|1|2|3|4|5, lastPracticedAt?, createdAt, updatedAt }
@@ -202,7 +214,7 @@ RootNavigator
 │   └── PasswordResetConfirmation
 ├── OnboardingNavigator (logged in, onboarding not done) — 3 steps
 │   ├── OnboardingExamLevel   ← step 1: app icon + exam level cards with subject/topic counts
-│   ├── OnboardingSubjects    ← step 2: grouped by provider (AQA/Edexcel/OCR), collapsible
+│   ├── OnboardingSubjects    ← step 2: subject first, then board (SubjectBoardPicker)
 │   └── OnboardingConfirm     ← step 3: completes onboarding, calls setOnboardingDone + refreshOnboarding
 └── TabNavigator (logged in + onboarded)
     ├── Home ("Ready") → HomeNavigator
@@ -263,10 +275,28 @@ RootNavigator
 - A-Level: up to 5 for everyone
 - Hard cap enforced in both `OnboardingSubjectsScreen` and `EditSubjectsScreen`
 
-### Onboarding subject picker
-- GCSE: grouped by AQA / Edexcel / OCR, collapsible sections with selected-count badges
-- A-Level: same grouped layout (ALEVEL_SUBJECT_GROUPS), incl. "Pearson Edexcel International" (2.0; R11 rebuilds this picker subject-first)
-- No custom subject input (removed)
+### Subject picker: subject first, then board (2.0) — spec `org/specs/2.0-onboarding.md`
+- One shared component, `components/subjects/SubjectBoardPicker.tsx`, used by onboarding step 2
+  ("What are you studying?") AND Settings → Edit subjects. Pure logic in `subjectPicks.ts` (unit-tested).
+- One alphabetical list of subjects with no board names, a search field (aliases incl. "ial"; search
+  text is never sent to analytics) and the level's Popular six (`POPULAR_SUBJECTS`).
+- Tapping a subject opens `BoardSheet` with only the boards we have for it (AQA · Edexcel · OCR ·
+  Pearson Edexcel International, A-Level only). One board → selected straight away, no sheet
+  (Accounting = IAL only → sheet always, no "Not sure yet").
+- "Not sure yet" picks `DEFAULT_BOARD[level][subject]` and stores `Subject.boardUnconfirmed: true`.
+  Chip shows "AQA · to confirm"; Ready's pane caption shows "AQA · board?" (tap → Edit subjects).
+  Confirming the board in Edit subjects keeps the id and clears the flag.
+- Stored names don't change ("<Board> <Subject>"), so no migration. Legacy unbranded A-Level names
+  ("Physics", "Math") show as their subject's selected row (`legacyDisplaySubject`).
+- Caps unchanged: GCSE 15 (warn on the 12th), A-Level 5.
+- **Edit subjects Save (`diffSubjects`)**: same name = same subject (id, topics, check-ins kept).
+  Changing a board (incl. legacy → board) is a **switch** = remove + add with a new id and fresh topics,
+  behind a confirm when there is data, a plan entry or exam dates to lose. A switch drops only the old
+  subject's **future PLANNED** sessions (past/DONE stay as history) and its plan subjectId. Removing a
+  subject outright is still blocked while it is in the active plan. On Save, exam dates and hidden papers
+  of gone subjects are dropped; a switch carries a subject-wide date over (`cleanProfileForDiff`).
+- Analytics: `onboarding_board_sheet_shown {subject, level}`, `onboarding_subject_picked {subject,
+  board, not_sure}` (catalogue display names only). No `subject_board_changed` event (founder pending).
 
 ### Subject tile palette
 ```
