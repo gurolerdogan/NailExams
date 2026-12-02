@@ -47,7 +47,6 @@ if (isRevenueCatConfigured()) {
   configureRevenueCat();
 }
 
-
 export default function App() {
   // Request permissions + schedule on first launch; track first app open
   useEffect(() => {
@@ -73,7 +72,9 @@ export default function App() {
         void rescheduleAll();
       }
     });
-    const unsubscribe = onAttemptSaved(() => { void rescheduleAll(); });
+    const unsubscribe = onAttemptSaved(() => {
+      void rescheduleAll();
+    });
     return () => {
       sub.remove();
       unsubscribe();

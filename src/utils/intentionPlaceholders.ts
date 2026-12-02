@@ -19,8 +19,14 @@ const KEYWORD_PLACEHOLDERS: Array<[string[], string]> = [
   [['statistics', 'hypothesis'], '"Set up and test a hypothesis from scratch"'],
   [['history', 'cause', 'consequence'], '"Identify three causes and rank them by importance"'],
   [['geography', 'climate'], '"Explain the water cycle without looking at notes"'],
-  [['french', 'spanish', 'german', 'language'], '"Write 5 sentences using this vocabulary from memory"'],
-  [['essay', 'analyse', 'evaluate'], '"Write a 4-point analytical paragraph without planning first"'],
+  [
+    ['french', 'spanish', 'german', 'language'],
+    '"Write 5 sentences using this vocabulary from memory"',
+  ],
+  [
+    ['essay', 'analyse', 'evaluate'],
+    '"Write a 4-point analytical paragraph without planning first"',
+  ],
   [['business', 'stakeholder', 'finance'], '"Apply this concept to a real company example"'],
 ];
 

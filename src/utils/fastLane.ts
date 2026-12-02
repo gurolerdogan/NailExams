@@ -1,11 +1,11 @@
 import type { Topic } from '../types/models';
 import type { PracticeAttempt } from '../types/practice';
 
-const FAST_LANE_WINDOW_MS  = 14 * 24 * 60 * 60 * 1000; // 14 days
-const BURNOUT_REST_MS      = 7  * 24 * 60 * 60 * 1000; // 7 days
-const MIN_ATTEMPTS_WINDOW  = 2;   // at least 2 check-ins in the window
-const FAST_LANE_MAX_CONF   = 2;   // stuck at confidence ≤ 2
-const BURNOUT_ATTEMPTS     = 4;   // failed fast-lane sessions before rest
+const FAST_LANE_WINDOW_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
+const BURNOUT_REST_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const MIN_ATTEMPTS_WINDOW = 2; // at least 2 check-ins in the window
+const FAST_LANE_MAX_CONF = 2; // stuck at confidence ≤ 2
+const BURNOUT_ATTEMPTS = 4; // failed fast-lane sessions before rest
 
 export type FastLaneInfo = {
   topicId: string;
@@ -43,9 +43,7 @@ export function computeFastLane(
     if (conf === 0 || conf > FAST_LANE_MAX_CONF) continue; // not stuck
 
     const allAttempts = byTopic.get(topic.id) ?? [];
-    const windowAttempts = allAttempts.filter(
-      (a) => now - a.ts <= FAST_LANE_WINDOW_MS,
-    );
+    const windowAttempts = allAttempts.filter((a) => now - a.ts <= FAST_LANE_WINDOW_MS);
 
     if (windowAttempts.length < MIN_ATTEMPTS_WINDOW) continue;
 
@@ -60,8 +58,7 @@ export function computeFastLane(
     // AND the most recent attempt was within the rest period
     const mostRecentAttempt = Math.max(...allAttempts.map((a) => a.ts));
     const isBurntOut =
-      windowAttempts.length >= BURNOUT_ATTEMPTS &&
-      now - mostRecentAttempt <= BURNOUT_REST_MS;
+      windowAttempts.length >= BURNOUT_ATTEMPTS && now - mostRecentAttempt <= BURNOUT_REST_MS;
 
     result.set(topic.id, { topicId: topic.id, stuckDays, isBurntOut });
   }
@@ -70,10 +67,7 @@ export function computeFastLane(
 }
 
 /** Returns the set of topicIds currently in the active fast lane (not burnt out). */
-export function getActiveFastLaneIds(
-  topics: Topic[],
-  attempts: PracticeAttempt[],
-): Set<string> {
+export function getActiveFastLaneIds(topics: Topic[], attempts: PracticeAttempt[]): Set<string> {
   const map = computeFastLane(topics, attempts);
   const active = new Set<string>();
   for (const [id, info] of map) {

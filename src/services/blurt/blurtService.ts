@@ -19,7 +19,9 @@ export async function recordBlurt(input: {
   saved: Confidence;
 }): Promise<Blurt> {
   const id = uuid();
-  const photoFile = input.tempPhotoUri ? await storeProcessedPhoto(input.tempPhotoUri, id) : undefined;
+  const photoFile = input.tempPhotoUri
+    ? await storeProcessedPhoto(input.tempPhotoUri, id)
+    : undefined;
   const text = input.text.trim();
   const blurt: Blurt = {
     id,

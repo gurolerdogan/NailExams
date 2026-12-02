@@ -1,4 +1,10 @@
-import { resizeTarget, MAX_EDGE, processPhoto, discardTempPhoto, pickBlurtPhoto } from '../blurtPhoto';
+import {
+  resizeTarget,
+  MAX_EDGE,
+  processPhoto,
+  discardTempPhoto,
+  pickBlurtPhoto,
+} from '../blurtPhoto';
 
 const mockResize = jest.fn();
 const mockSaveAsync = jest.fn(async () => ({ uri: 'file:///cache/out.jpg', width: 1, height: 1 }));
@@ -7,7 +13,10 @@ jest.mock('expo-image-manipulator', () => ({
   ImageManipulator: {
     manipulate: jest.fn(() => {
       const ctx = {
-        resize: (...a: unknown[]) => { mockResize(...a); return ctx; },
+        resize: (...a: unknown[]) => {
+          mockResize(...a);
+          return ctx;
+        },
         renderAsync: async () => ({ saveAsync: mockSaveAsync }),
       };
       return ctx;
@@ -20,7 +29,8 @@ const mockPicker = {
   launchImageLibraryAsync: jest.fn(),
 };
 jest.mock('expo-image-picker', () => ({
-  requestCameraPermissionsAsync: (...a: unknown[]) => mockPicker.requestCameraPermissionsAsync(...a),
+  requestCameraPermissionsAsync: (...a: unknown[]) =>
+    mockPicker.requestCameraPermissionsAsync(...a),
   launchCameraAsync: (...a: unknown[]) => mockPicker.launchCameraAsync(...a),
   launchImageLibraryAsync: (...a: unknown[]) => mockPicker.launchImageLibraryAsync(...a),
 }));
@@ -31,7 +41,10 @@ jest.mock('expo-file-system/legacy', () => ({
 }));
 
 describe('blurt photo processing', () => {
-  beforeEach(() => { mockResize.mockClear(); mockSaveAsync.mockClear(); });
+  beforeEach(() => {
+    mockResize.mockClear();
+    mockSaveAsync.mockClear();
+  });
 
   it('caps the longest edge and never upscales', () => {
     expect(resizeTarget(4032, 3024)).toEqual({ width: MAX_EDGE });
@@ -50,7 +63,9 @@ describe('blurt photo processing', () => {
     await discardTempPhoto(null);
     expect(mockDelete).not.toHaveBeenCalled();
     await discardTempPhoto('file:///cache/ImagePicker/raw.jpg');
-    expect(mockDelete).toHaveBeenCalledWith('file:///cache/ImagePicker/raw.jpg', { idempotent: true });
+    expect(mockDelete).toHaveBeenCalledWith('file:///cache/ImagePicker/raw.jpg', {
+      idempotent: true,
+    });
   });
 });
 
@@ -60,7 +75,10 @@ describe('pickBlurtPhoto raw copy cleanup (QA 2.0)', () => {
 
   beforeEach(() => {
     mockDelete.mockClear();
-    const asset = { canceled: false, assets: [{ uri: 'file:///cache/ImagePicker/raw.jpg', width: 4032, height: 3024 }] };
+    const asset = {
+      canceled: false,
+      assets: [{ uri: 'file:///cache/ImagePicker/raw.jpg', width: 4032, height: 3024 }],
+    };
     picker.requestCameraPermissionsAsync.mockReset().mockResolvedValue({ granted: true });
     picker.launchCameraAsync.mockReset().mockResolvedValue(asset);
     picker.launchImageLibraryAsync.mockReset().mockResolvedValue(asset);
@@ -70,7 +88,9 @@ describe('pickBlurtPhoto raw copy cleanup (QA 2.0)', () => {
     const res = await pickBlurtPhoto('camera');
     expect(res).toEqual({ status: 'ok', tempUri: 'file:///cache/out.jpg' });
     expect(picker.launchCameraAsync).toHaveBeenCalledWith(expect.objectContaining({ exif: false }));
-    expect(mockDelete).toHaveBeenCalledWith('file:///cache/ImagePicker/raw.jpg', { idempotent: true });
+    expect(mockDelete).toHaveBeenCalledWith('file:///cache/ImagePicker/raw.jpg', {
+      idempotent: true,
+    });
   });
 
   it('denied camera permission never opens the camera', async () => {
@@ -81,13 +101,21 @@ describe('pickBlurtPhoto raw copy cleanup (QA 2.0)', () => {
 
   // QA 2.0 bug 3: the raw picker copy (with EXIF/GPS) must never be left in the cache.
   it('deletes the raw copy even when re-encoding fails', async () => {
-    mockSaveAsync.mockImplementationOnce(async () => { throw new Error('encode failed'); });
+    mockSaveAsync.mockImplementationOnce(async () => {
+      throw new Error('encode failed');
+    });
     await expect(pickBlurtPhoto('library')).rejects.toThrow('encode failed');
-    expect(mockDelete).toHaveBeenCalledWith('file:///cache/ImagePicker/raw.jpg', { idempotent: true });
+    expect(mockDelete).toHaveBeenCalledWith('file:///cache/ImagePicker/raw.jpg', {
+      idempotent: true,
+    });
   });
 
   it('deletes the raw camera copy exactly once when processing succeeds', async () => {
     await pickBlurtPhoto('camera');
-    expect((mockDelete.mock.calls as unknown[][]).filter((c) => c[0] === 'file:///cache/ImagePicker/raw.jpg')).toHaveLength(1);
+    expect(
+      (mockDelete.mock.calls as unknown[][]).filter(
+        (c) => c[0] === 'file:///cache/ImagePicker/raw.jpg',
+      ),
+    ).toHaveLength(1);
   });
 });

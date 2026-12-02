@@ -15,11 +15,16 @@ function localISO(ts: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export function buildCheckinIndex(attempts: Pick<PracticeAttempt, 'topicId' | 'ts'>[]): CheckinIndex {
+export function buildCheckinIndex(
+  attempts: Pick<PracticeAttempt, 'topicId' | 'ts'>[],
+): CheckinIndex {
   const idx: CheckinIndex = new Map();
   for (const a of attempts) {
     let days = idx.get(a.topicId);
-    if (!days) { days = new Set(); idx.set(a.topicId, days); }
+    if (!days) {
+      days = new Set();
+      idx.set(a.topicId, days);
+    }
     days.add(localISO(a.ts));
   }
   return idx;
@@ -38,6 +43,7 @@ export function datesAllDone(
   idx: CheckinIndex,
 ): Set<string> {
   const byDate = new Map<string, boolean>();
-  for (const s of sessions) byDate.set(s.date, (byDate.get(s.date) ?? true) && isSessionDone(s, idx));
+  for (const s of sessions)
+    byDate.set(s.date, (byDate.get(s.date) ?? true) && isSessionDone(s, idx));
   return new Set([...byDate].filter(([, done]) => done).map(([d]) => d));
 }

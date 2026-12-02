@@ -1,12 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  Share,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
@@ -30,10 +23,20 @@ import type { Theme } from '../themes';
 const CONF_COLORS = ['#E24B4A', '#EF9F27', '#FAC775', '#97C459', '#1D9E75'];
 
 const MONTH_NAMES = [
-  'January','February','March','April','May','June',
-  'July','August','September','October','November','December',
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
-const DAY_HEADERS = ['M','T','W','T','F','S','S'];
+const DAY_HEADERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 // ─── Date helpers ─────────────────────────────────────────────────────────────
 function toISODate(d: Date): string {
@@ -42,7 +45,6 @@ function toISODate(d: Date): string {
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
 }
-
 
 function mondayOfWeek(year: number, month: number, day: number): number {
   const date = new Date(year, month, day);
@@ -60,13 +62,19 @@ function dayOfWeekMon(date: Date): number {
   return (date.getDay() + 6) % 7;
 }
 
-
 function createStyles(theme: Theme) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: theme.colors.screenBg },
     content: { padding: 16, paddingBottom: 32 },
 
-    screenTitle: { fontSize: 22, fontWeight: theme.fonts.headingWeight, color: theme.colors.textPrimary, marginBottom: 4, fontFamily: theme.fonts.heading, letterSpacing: theme.fonts.letterSpacingHeading },
+    screenTitle: {
+      fontSize: 22,
+      fontWeight: theme.fonts.headingWeight,
+      color: theme.colors.textPrimary,
+      marginBottom: 4,
+      fontFamily: theme.fonts.heading,
+      letterSpacing: theme.fonts.letterSpacingHeading,
+    },
     screenSubRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -157,7 +165,13 @@ function createStyles(theme: Theme) {
       borderBottomWidth: 0.5,
       borderBottomColor: theme.colors.divider,
     },
-    weekSectionTitle: { fontSize: 16, fontWeight: theme.fonts.headingWeight, color: theme.colors.textPrimary, textAlign: 'center', fontFamily: theme.fonts.heading },
+    weekSectionTitle: {
+      fontSize: 16,
+      fontWeight: theme.fonts.headingWeight,
+      color: theme.colors.textPrimary,
+      textAlign: 'center',
+      fontFamily: theme.fonts.heading,
+    },
 
     emptyWeek: {
       textAlign: 'center',
@@ -217,7 +231,12 @@ function createStyles(theme: Theme) {
       flexShrink: 0,
     },
     sessionIconDot: { width: 10, height: 10, borderRadius: 5 },
-    sessionTitle: { fontSize: 13, fontWeight: theme.fonts.bodyWeight, color: theme.colors.textPrimary, fontFamily: theme.fonts.body },
+    sessionTitle: {
+      fontSize: 13,
+      fontWeight: theme.fonts.bodyWeight,
+      color: theme.colors.textPrimary,
+      fontFamily: theme.fonts.body,
+    },
     sessionMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
     sessionMeta: { fontSize: 11, color: theme.colors.textMuted },
     confDot: { width: 6, height: 6, borderRadius: 3 },
@@ -249,13 +268,13 @@ export default function PlanScreen() {
 
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const [plan, setPlan]       = useState<WeeklyPlan | null>(null);
-  const [topics, setTopics]   = useState<Topic[]>([]);
+  const [plan, setPlan] = useState<WeeklyPlan | null>(null);
+  const [topics, setTopics] = useState<Topic[]>([]);
 
   // Calendar state
   const today = useMemo(() => new Date(), []);
   const [calMonth, setCalMonth] = useState(today.getMonth());
-  const [calYear, setCalYear]   = useState(today.getFullYear());
+  const [calYear, setCalYear] = useState(today.getFullYear());
   const [selectedWeekMonday, setSelectedWeekMonday] = useState<number>(
     mondayOfWeek(today.getFullYear(), today.getMonth(), today.getDate()),
   );
@@ -264,15 +283,26 @@ export default function PlanScreen() {
   const load = useCallback(async () => {
     // Auto plans roll forward once a day so weak / blurt-gap topics come back (manual: no-op).
     await rollAndReschedule({ onlyIfRolled: true });
-    const [p, t, attempts, config] = await Promise.all([loadPlan(), loadTopics(), loadAttempts(), loadPlanConfig()]);
+    const [p, t, attempts, config] = await Promise.all([
+      loadPlan(),
+      loadTopics(),
+      loadAttempts(),
+      loadPlanConfig(),
+    ]);
     setPlan(p);
     setTopics(t);
     setCheckins(buildCheckinIndex(attempts));
     setRhythm(computeWeeklyRhythm(attempts, new Date(), config.studyDays?.length ?? 5));
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
-  useFocusEffect(useCallback(() => { void load(); }, [load]));
+  useEffect(() => {
+    void load();
+  }, [load]);
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
 
   // ── Derived ──────────────────────────────────────────────────────────────────
   const [rhythm, setRhythm] = useState<WeeklyRhythm | null>(null);
@@ -333,42 +363,51 @@ export default function PlanScreen() {
     tabNav.navigate('Settings', { screen: 'PlanSettings' });
   }, [tabNav]);
 
-
-  const shareDayProgress = useCallback(async (
-    dayLabel: string,
-    sessions: WeeklyPlan['sessions'],
-    topicConf: Map<string, number>,
-  ) => {
-    const lines = [
-      `✅ All done for ${dayLabel}!`,
-      '',
-      ...sessions.map((s) => {
-        const conf = topicConf.get(s.topicId) ?? 0;
-        const stars = conf > 0 ? ` · ${'⭐'.repeat(conf)}` : '';
-        return `• ${s.title}${stars}`;
-      }),
-      '',
-      'Tracked with NailExams 📚',
-    ];
-    try {
-      await Share.share({ message: lines.join('\n') });
-    } catch { /* dismissed */ }
-  }, []);
+  const shareDayProgress = useCallback(
+    async (dayLabel: string, sessions: WeeklyPlan['sessions'], topicConf: Map<string, number>) => {
+      const lines = [
+        `✅ All done for ${dayLabel}!`,
+        '',
+        ...sessions.map((s) => {
+          const conf = topicConf.get(s.topicId) ?? 0;
+          const stars = conf > 0 ? ` · ${'⭐'.repeat(conf)}` : '';
+          return `• ${s.title}${stars}`;
+        }),
+        '',
+        'Tracked with NailExams 📚',
+      ];
+      try {
+        await Share.share({ message: lines.join('\n') });
+      } catch {
+        /* dismissed */
+      }
+    },
+    [],
+  );
 
   // Deep-link session → Practice
-  const openPractice = useCallback((session: WeeklyPlan['sessions'][number]) => {
-    tabNav.navigate('Practice', {
-      screen: 'Session',
-      params: { topicId: session.topicId, subjectId: session.subjectId, returnTo: 'Plan' },
-    });
-  }, [tabNav]);
+  const openPractice = useCallback(
+    (session: WeeklyPlan['sessions'][number]) => {
+      tabNav.navigate('Practice', {
+        screen: 'Session',
+        params: { topicId: session.topicId, subjectId: session.subjectId, returnTo: 'Plan' },
+      });
+    },
+    [tabNav],
+  );
 
   // ── Calendar helpers ──────────────────────────────────────────────────────────
   const changeMonth = (dir: 1 | -1) => {
     let m = calMonth + dir;
     let y = calYear;
-    if (m > 11) { m = 0; y++; }
-    if (m < 0)  { m = 11; y--; }
+    if (m > 11) {
+      m = 0;
+      y++;
+    }
+    if (m < 0) {
+      m = 11;
+      y--;
+    }
     setCalMonth(m);
     setCalYear(y);
   };
@@ -407,7 +446,8 @@ export default function PlanScreen() {
     <View style={styles.summaryRow}>
       <View style={styles.summaryCard}>
         <Text style={styles.summaryVal}>
-          {checkedInCount}<Text style={styles.summaryValSub}>/{totalCount}</Text>
+          {checkedInCount}
+          <Text style={styles.summaryValSub}>/{totalCount}</Text>
         </Text>
         <Text style={styles.summaryLabel}>Checked in</Text>
         <View style={styles.progressTrack}>
@@ -427,7 +467,10 @@ export default function PlanScreen() {
         <Text style={[styles.summaryVal, { color: '#1D9E75' }]}>
           {rhythm ? `${rhythm.daysThisWeek}/${rhythm.target}` : '—'}
         </Text>
-        <Text style={styles.summaryLabel} accessibilityLabel={rhythm ? `This week: ${rhythmLabel(rhythm)}` : undefined}>
+        <Text
+          style={styles.summaryLabel}
+          accessibilityLabel={rhythm ? `This week: ${rhythmLabel(rhythm)}` : undefined}
+        >
           Days this week
         </Text>
       </View>
@@ -442,7 +485,9 @@ export default function PlanScreen() {
         <Pressable onPress={() => changeMonth(-1)} style={styles.monthNavBtn}>
           <Text style={styles.monthNavText}>‹</Text>
         </Pressable>
-        <Text style={styles.monthLabel}>{MONTH_NAMES[calMonth]} {calYear}</Text>
+        <Text style={styles.monthLabel}>
+          {MONTH_NAMES[calMonth]} {calYear}
+        </Text>
         <Pressable onPress={() => changeMonth(1)} style={styles.monthNavBtn}>
           <Text style={styles.monthNavText}>›</Text>
         </Pressable>
@@ -451,7 +496,9 @@ export default function PlanScreen() {
       {/* Day-of-week headers */}
       <View style={styles.calGrid}>
         {DAY_HEADERS.map((h, i) => (
-          <Text key={i} style={styles.dayHeader}>{h}</Text>
+          <Text key={i} style={styles.dayHeader}>
+            {h}
+          </Text>
         ))}
 
         {/* Day cells */}
@@ -476,11 +523,13 @@ export default function PlanScreen() {
               ]}
               onPress={() => selectWeek(cell.day!)}
             >
-              <Text style={[
-                styles.dayCellText,
-                isToday && styles.dayCellTextToday,
-                isSelectedWeek && !isToday && styles.dayCellTextSelected,
-              ]}>
+              <Text
+                style={[
+                  styles.dayCellText,
+                  isToday && styles.dayCellTextToday,
+                  isSelectedWeek && !isToday && styles.dayCellTextSelected,
+                ]}
+              >
                 {cell.day}
               </Text>
               {dots.length > 0 && (
@@ -503,7 +552,7 @@ export default function PlanScreen() {
   // ── Render: week session list ─────────────────────────────────────────────────
   const renderWeekSessions = () => {
     const weekStart = new Date(calYear, calMonth, selectedWeekMonday);
-    const weekEnd   = new Date(calYear, calMonth, selectedWeekMonday + 6);
+    const weekEnd = new Date(calYear, calMonth, selectedWeekMonday + 6);
     const label = `${weekStart.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} – ${weekEnd.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
 
     return (
@@ -528,7 +577,11 @@ export default function PlanScreen() {
             return Array.from(byDate.entries()).map(([date, sessions]) => {
               const d = isoToDate(date);
               const isToday = date === todayISO;
-              const dayLabel = d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
+              const dayLabel = d.toLocaleDateString(undefined, {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'short',
+              });
               const allDone = sessions.every((s) => isSessionDone(s, checkins));
 
               return (
@@ -539,24 +592,37 @@ export default function PlanScreen() {
                       {allDone ? '✅' : ''}
                     </Text>
                     {!allDone && (
-                      <View style={[styles.sessionDayHeaderDot, isToday && styles.sessionDayHeaderDotToday]} />
+                      <View
+                        style={[
+                          styles.sessionDayHeaderDot,
+                          isToday && styles.sessionDayHeaderDotToday,
+                        ]}
+                      />
                     )}
-                    <Text style={[
-                      styles.sessionDayHeaderText,
-                      isToday && !allDone && styles.sessionDayHeaderTextToday,
-                      allDone && styles.sessionDayHeaderTextDone,
-                    ]}>
+                    <Text
+                      style={[
+                        styles.sessionDayHeaderText,
+                        isToday && !allDone && styles.sessionDayHeaderTextToday,
+                        allDone && styles.sessionDayHeaderTextDone,
+                      ]}
+                    >
                       {allDone
                         ? `${isToday ? 'Today · ' : ''}${dayLabel} — All done!`
-                        : isToday ? `Today · ${dayLabel}` : dayLabel}
+                        : isToday
+                          ? `Today · ${dayLabel}`
+                          : dayLabel}
                     </Text>
                     {allDone && (
                       <Pressable
                         onPress={() => void shareDayProgress(dayLabel, sessions, topicConfidence)}
                         style={{
-                          flexDirection: 'row', alignItems: 'center', gap: 4,
-                          backgroundColor: '#BBF7D0', borderRadius: 8,
-                          paddingHorizontal: 8, paddingVertical: 3,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 4,
+                          backgroundColor: '#BBF7D0',
+                          borderRadius: 8,
+                          paddingHorizontal: 8,
+                          paddingVertical: 3,
                         }}
                         hitSlop={8}
                       >
@@ -587,11 +653,15 @@ export default function PlanScreen() {
                         onPress={() => !done && openPractice(session)}
                       >
                         <View style={[styles.sessionIconWrap, { backgroundColor: palette.bg }]}>
-                          <View style={[styles.sessionIconDot, { backgroundColor: palette.text }]} />
+                          <View
+                            style={[styles.sessionIconDot, { backgroundColor: palette.text }]}
+                          />
                         </View>
 
                         <View style={{ flex: 1 }}>
-                          <Text style={styles.sessionTitle} numberOfLines={2}>{session.title}</Text>
+                          <Text style={styles.sessionTitle} numberOfLines={2}>
+                            {session.title}
+                          </Text>
                           <View style={styles.sessionMetaRow}>
                             {/* Weight dots */}
                             <View style={{ flexDirection: 'row', gap: 2, alignItems: 'center' }}>
@@ -599,16 +669,26 @@ export default function PlanScreen() {
                                 <View
                                   key={i}
                                   style={{
-                                    width: 5, height: 5, borderRadius: 2.5,
-                                    backgroundColor: i <= weight ? '#EF9F27' : theme.colors.cardBorder,
+                                    width: 5,
+                                    height: 5,
+                                    borderRadius: 2.5,
+                                    backgroundColor:
+                                      i <= weight ? '#EF9F27' : theme.colors.cardBorder,
                                   }}
                                 />
                               ))}
                             </View>
-                            <Text style={{ fontSize: 10, color: theme.colors.textMuted }}>~{mins}m</Text>
+                            <Text style={{ fontSize: 10, color: theme.colors.textMuted }}>
+                              ~{mins}m
+                            </Text>
                             {checkedIn && (
                               <>
-                                <View style={[styles.confDot, { backgroundColor: CONF_COLORS[conf - 1] }]} />
+                                <View
+                                  style={[
+                                    styles.confDot,
+                                    { backgroundColor: CONF_COLORS[conf - 1] },
+                                  ]}
+                                />
                                 <Text style={[styles.confLabel, { color: CONF_COLORS[conf - 1] }]}>
                                   {conf}/5
                                 </Text>
@@ -623,7 +703,9 @@ export default function PlanScreen() {
                           </View>
                         ) : (
                           <Pressable style={styles.startBtn} onPress={() => openPractice(session)}>
-                            <Text style={styles.startBtnText}>{doneOnDay ? 'Mark again' : 'Start →'}</Text>
+                            <Text style={styles.startBtnText}>
+                              {doneOnDay ? 'Mark again' : 'Start →'}
+                            </Text>
                           </Pressable>
                         )}
                       </Pressable>

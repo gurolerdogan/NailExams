@@ -12,9 +12,26 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 );
 
 const at = (y: number, m: number, d: number, h = 18) => new Date(y, m - 1, d, h).getTime();
-const attempt = (topicId: string, ts: number): PracticeAttempt => ({ id: `${topicId}-${ts}`, subjectId: 's1', topicId, ts, confidence: 2 });
-const session = (topicId: string, date: string, status: PlanSession['status'] = 'PLANNED'): PlanSession => ({
-  id: `${topicId}-${date}`, date, subjectId: 's1', topicId, title: `Maths — ${topicId}`, status, createdAt: 0, updatedAt: 0,
+const attempt = (topicId: string, ts: number): PracticeAttempt => ({
+  id: `${topicId}-${ts}`,
+  subjectId: 's1',
+  topicId,
+  ts,
+  confidence: 2,
+});
+const session = (
+  topicId: string,
+  date: string,
+  status: PlanSession['status'] = 'PLANNED',
+): PlanSession => ({
+  id: `${topicId}-${date}`,
+  date,
+  subjectId: 's1',
+  topicId,
+  title: `Maths — ${topicId}`,
+  status,
+  createdAt: 0,
+  updatedAt: 0,
 });
 
 describe('isSessionDone', () => {
@@ -48,13 +65,18 @@ describe('isSessionDone', () => {
 describe('datesAllDone (Plan "All done!" header, Home day pills)', () => {
   it('a future day made only of reviews is not "All done"', () => {
     const idx = buildCheckinIndex([attempt('t1', at(2026, 12, 7)), attempt('t2', at(2026, 12, 7))]);
-    const done = datesAllDone([session('t1', '2026-12-07'), session('t2', '2026-12-07'), session('t1', '2026-12-09')], idx);
+    const done = datesAllDone(
+      [session('t1', '2026-12-07'), session('t2', '2026-12-07'), session('t1', '2026-12-09')],
+      idx,
+    );
     expect([...done]).toEqual(['2026-12-07']);
   });
 
   it('a day is done only when every session on it is', () => {
     const idx = buildCheckinIndex([attempt('t1', at(2026, 12, 7))]);
-    expect(datesAllDone([session('t1', '2026-12-07'), session('t2', '2026-12-07')], idx).size).toBe(0);
+    expect(datesAllDone([session('t1', '2026-12-07'), session('t2', '2026-12-07')], idx).size).toBe(
+      0,
+    );
   });
 });
 
@@ -70,18 +92,34 @@ describe('week_complete badge', () => {
     { id: 't2', subjectId: 's1', name: 't2', confidence: 3, createdAt: 0, updatedAt: 0 },
   ];
   const plan = {
-    id: 'p', weekStart: '2026-12-07', sessionsPerDay: 1, createdAt: 0, updatedAt: 0,
-    sessions: [session('t1', '2026-12-07'), session('t2', '2026-12-08'), session('t1', '2026-12-10')],
+    id: 'p',
+    weekStart: '2026-12-07',
+    sessionsPerDay: 1,
+    createdAt: 0,
+    updatedAt: 0,
+    sessions: [
+      session('t1', '2026-12-07'),
+      session('t2', '2026-12-08'),
+      session('t1', '2026-12-10'),
+    ],
   } as WeeklyPlan;
   const rhythm = { daysThisWeek: 0, rhythmWeeks: 0, revisionDays: 0 };
 
-  it('is not awarded when the week\'s review of t1 was never done, even though every topic has a confidence', () => {
+  it("is not awarded when the week's review of t1 was never done, even though every topic has a confidence", () => {
     const attempts = [attempt('t1', at(2026, 12, 7)), attempt('t2', at(2026, 12, 8))];
-    expect(computeEarnedBadges([], topics, attempts, plan, rhythm, null).has('week_complete')).toBe(false);
+    expect(computeEarnedBadges([], topics, attempts, plan, rhythm, null).has('week_complete')).toBe(
+      false,
+    );
   });
 
   it('is awarded once every session was checked in on its own date', () => {
-    const attempts = [attempt('t1', at(2026, 12, 7)), attempt('t2', at(2026, 12, 8)), attempt('t1', at(2026, 12, 10))];
-    expect(computeEarnedBadges([], topics, attempts, plan, rhythm, null).has('week_complete')).toBe(true);
+    const attempts = [
+      attempt('t1', at(2026, 12, 7)),
+      attempt('t2', at(2026, 12, 8)),
+      attempt('t1', at(2026, 12, 10)),
+    ];
+    expect(computeEarnedBadges([], topics, attempts, plan, rhythm, null).has('week_complete')).toBe(
+      true,
+    );
   });
 });

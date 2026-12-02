@@ -37,8 +37,21 @@ jest.mock('expo-notifications', () => ({
 jest.mock('expo-constants', () => ({ __esModule: true, default: { appOwnership: null } }));
 jest.mock('expo-apple-authentication', () => ({}));
 
-const subject = { id: 's1', name: 'AQA Maths', examLevel: 'GCSE' as const, createdAt: 1, updatedAt: 1 };
-const topic = { id: 't1', subjectId: 's1', name: 'Algebra: Quadratics', confidence: 3 as const, createdAt: 1, updatedAt: 1 };
+const subject = {
+  id: 's1',
+  name: 'AQA Maths',
+  examLevel: 'GCSE' as const,
+  createdAt: 1,
+  updatedAt: 1,
+};
+const topic = {
+  id: 't1',
+  subjectId: 's1',
+  name: 'Algebra: Quadratics',
+  confidence: 3 as const,
+  createdAt: 1,
+  updatedAt: 1,
+};
 
 beforeEach(async () => {
   await AsyncStorage.clear();
@@ -55,17 +68,32 @@ describe('upgrade from 1.7.0', () => {
       `${STORAGE_KEYS.notifSettingsV1}_u1`,
       JSON.stringify({ extraEnabled: true, extraHour: 7, extraMinute: 30 }),
     );
-    expect(await loadNotifSettings()).toEqual({ mainEnabled: true, extraEnabled: true, extraHour: 7, extraMinute: 30 });
+    expect(await loadNotifSettings()).toEqual({
+      mainEnabled: true,
+      extraEnabled: true,
+      extraHour: 7,
+      extraMinute: 30,
+    });
   });
 
   it('no reminder state yet (first 1.8 launch) → empty, no crash', async () => {
     setActiveUserId('u1');
-    expect(await loadReminderState()).toEqual({ sent: [], pending: [], extraSent: [], extraPending: [] });
+    expect(await loadReminderState()).toEqual({
+      sent: [],
+      pending: [],
+      extraSent: [],
+      extraPending: [],
+    });
   });
 
   it('reminder state keeps only the last 30 sent times', async () => {
     setActiveUserId('u1');
-    await saveReminderState({ sent: Array.from({ length: 50 }, (_, i) => 50 - i), pending: [99], extraSent: [], extraPending: [] });
+    await saveReminderState({
+      sent: Array.from({ length: 50 }, (_, i) => 50 - i),
+      pending: [99],
+      extraSent: [],
+      extraPending: [],
+    });
     const s = await loadReminderState();
     expect(s.sent).toHaveLength(30);
     expect(s.sent[0]).toBe(21);
@@ -73,7 +101,7 @@ describe('upgrade from 1.7.0', () => {
   });
 
   it('pre-scoping data is migrated to the signed-in user, untouched', async () => {
-    await saveSubjects([subject]);       // unscoped (no active user) = very old install
+    await saveSubjects([subject]); // unscoped (no active user) = very old install
     await saveTopics([topic]);
     await AsyncStorage.setItem(STORAGE_KEYS.profileV1, JSON.stringify({ examLevel: 'GCSE' }));
     await migrateToUserScope('u1');
@@ -89,19 +117,21 @@ describe('logout / login', () => {
     await saveSubjects([subject]);
     await appendAttempt({ id: 'a1', subjectId: 's1', topicId: 't1', ts: 1, confidence: 4 });
 
-    setActiveUserId(null);  // logout
-    setActiveUserId('u2');  // someone else signs in
+    setActiveUserId(null); // logout
+    setActiveUserId('u2'); // someone else signs in
     expect(await loadSubjects()).toEqual([]);
     expect(await loadAttempts()).toEqual([]);
 
-    setActiveUserId('u1');  // original student back
+    setActiveUserId('u1'); // original student back
     expect(await loadSubjects()).toEqual([subject]);
     expect(await loadAttempts()).toHaveLength(1);
   });
 
   it('a failing check-in listener never breaks saving the check-in', async () => {
     setActiveUserId('u1');
-    const off = onAttemptSaved(() => { throw new Error('boom'); });
+    const off = onAttemptSaved(() => {
+      throw new Error('boom');
+    });
     await expect(
       appendAttempt({ id: 'a1', subjectId: 's1', topicId: 't1', ts: 1, confidence: 2 }),
     ).resolves.toBeUndefined();

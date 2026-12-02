@@ -50,7 +50,11 @@ export async function logout(): Promise<void> {
   await signOut(auth);
   // Only revoke Google access in builds that have the native module
   if (!IS_EXPO_GO) {
-    try { await googleSignin().revokeAccess(); } catch { /* not signed in via Google */ }
+    try {
+      await googleSignin().revokeAccess();
+    } catch {
+      /* not signed in via Google */
+    }
   }
 }
 
@@ -76,7 +80,7 @@ export async function deleteAccount(timeoutMs: number = DELETE_ACCOUNT_TIMEOUT_M
   const auth = getFirebaseAuth();
   const user = auth.currentUser;
   if (!user) throw new Error('No authenticated user found.');
-  const uid = user.uid;     // capture first: deleteUser triggers sign-out, which clears the active storage scope
+  const uid = user.uid; // capture first: deleteUser triggers sign-out, which clears the active storage scope
   const wipeLocal = async () => {
     await wipeAllForUser(uid); // clear this user's local data (scoped + legacy unscoped keys)
     await Notifications.cancelAllScheduledNotificationsAsync().catch(() => {}); // stop reminders for a deleted account
@@ -86,7 +90,9 @@ export async function deleteAccount(timeoutMs: number = DELETE_ACCOUNT_TIMEOUT_M
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
-      reject(Object.assign(new Error('Account deletion timed out.'), { code: DELETE_TIMEOUT_CODE }));
+      reject(
+        Object.assign(new Error('Account deletion timed out.'), { code: DELETE_TIMEOUT_CODE }),
+      );
     }, timeoutMs);
   });
   try {

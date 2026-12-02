@@ -49,7 +49,10 @@ export function computeWeeklyRhythm(
     if (a.ts >= weekStart) thisWeek.add(day);
     const wk = weekStartOf(new Date(a.ts)).getTime();
     let set = perWeek.get(wk);
-    if (!set) { set = new Set(); perWeek.set(wk, set); }
+    if (!set) {
+      set = new Set();
+      perWeek.set(wk, set);
+    }
     set.add(day);
   }
   let rhythmWeeks = 0;
@@ -77,7 +80,9 @@ export function rhythmPopupCopy(
   const title = `${daysThisWeek} days this week`;
   if (daysThisWeek <= 1) return { title: 'First day this week', body: 'One down. Nice start.' };
   if (daysThisWeek > target) return { title, body: 'Bonus day. Your week’s already done.' };
-  if (daysThisWeek === target) return { title, body: 'Every planned day done. Anything more is a bonus.' };
-  if (daysThisWeek === rhythmDays) return { title, body: 'That’s a rhythm week. Anything more is a bonus.' };
+  if (daysThisWeek === target)
+    return { title, body: 'Every planned day done. Anything more is a bonus.' };
+  if (daysThisWeek === rhythmDays)
+    return { title, body: 'That’s a rhythm week. Anything more is a bonus.' };
   return { title, body: 'Nice and steady.' };
 }

@@ -17,7 +17,11 @@ export async function shareCardImage(
     let uri: string | null = null;
     const capture = ref.current?.capture;
     if (capture) {
-      try { uri = await capture.call(ref.current); } catch { /* fall through */ }
+      try {
+        uri = await capture.call(ref.current);
+      } catch {
+        /* fall through */
+      }
     }
 
     if (uri) {
@@ -28,5 +32,7 @@ export async function shareCardImage(
 
     await markProgressShared();
     void logEvent(eventName, eventProps ?? {});
-  } catch { /* user dismissed */ }
+  } catch {
+    /* user dismissed */
+  }
 }

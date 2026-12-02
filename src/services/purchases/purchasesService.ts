@@ -14,7 +14,7 @@ const IS_EXPO_GO = Constants.appOwnership === 'expo';
  *   - Create offering ID: "default"
  *   - Add two packages: "$rc_monthly" and "$rc_annual"
  */
-const RC_API_KEY_IOS:     string = 'appl_NhimetkwHswzUtIWPfLiLUHoakG';
+const RC_API_KEY_IOS: string = 'appl_NhimetkwHswzUtIWPfLiLUHoakG';
 const RC_API_KEY_ANDROID: string = 'goog_REPLACE_WITH_YOUR_ANDROID_KEY';
 
 export const PLUS_ENTITLEMENT_ID = 'plus';
@@ -41,9 +41,7 @@ export async function getCustomerInfo(): Promise<CustomerInfo | null> {
 
 export function isPlus(customerInfo: CustomerInfo | null): boolean {
   if (!customerInfo) return false;
-  return (
-    typeof customerInfo.entitlements.active[PLUS_ENTITLEMENT_ID] !== 'undefined'
-  );
+  return typeof customerInfo.entitlements.active[PLUS_ENTITLEMENT_ID] !== 'undefined';
 }
 
 export async function getOfferings(): Promise<PurchasesOfferings | null> {
@@ -74,9 +72,7 @@ export async function restorePurchases(): Promise<CustomerInfo | null> {
   }
 }
 
-export function addCustomerInfoListener(
-  listener: (info: CustomerInfo) => void,
-): () => void {
+export function addCustomerInfoListener(listener: (info: CustomerInfo) => void): () => void {
   Purchases.addCustomerInfoUpdateListener(listener);
   return () => Purchases.removeCustomerInfoUpdateListener(listener);
 }

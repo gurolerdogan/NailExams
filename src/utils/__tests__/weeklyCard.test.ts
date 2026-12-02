@@ -45,7 +45,11 @@ describe('computeWeeklyStats — "turned green"', () => {
 
   it('ignores check-ins outside the window', () => {
     const attempts = [a('t1', at(12, 8), 5), a('t2', at(11, 29), 5)];
-    expect(computeWeeklyStats(attempts, WEEK)).toEqual({ checkins: 0, topicsRevised: 0, turnedGreen: [] });
+    expect(computeWeeklyStats(attempts, WEEK)).toEqual({
+      checkins: 0,
+      topicsRevised: 0,
+      turnedGreen: [],
+    });
   });
 
   it('lists most recent first and counts check-ins and distinct topics', () => {
@@ -70,15 +74,18 @@ describe('weekly card window', () => {
   });
 
   it('is offered on Sunday and Monday only', () => {
-    expect(isWeeklyCardDay(at(12, 6))).toBe(true);  // Sun
-    expect(isWeeklyCardDay(at(12, 7))).toBe(true);  // Mon
+    expect(isWeeklyCardDay(at(12, 6))).toBe(true); // Sun
+    expect(isWeeklyCardDay(at(12, 7))).toBe(true); // Mon
     expect(isWeeklyCardDay(at(12, 8))).toBe(false); // Tue
     expect(isWeeklyCardDay(at(12, 5))).toBe(false); // Sat
   });
 
   it('on Sunday covers this week so far', () => {
     const now = at(12, 6, 20);
-    expect(weeklyCardWindow(now)).toEqual({ start: at(11, 30, 0).getTime(), end: now.getTime() + 1 });
+    expect(weeklyCardWindow(now)).toEqual({
+      start: at(11, 30, 0).getTime(),
+      end: now.getTime() + 1,
+    });
   });
 
   it('on Monday covers the week that just ended', () => {

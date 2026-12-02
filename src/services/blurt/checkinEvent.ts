@@ -30,7 +30,10 @@ export function buildCheckinPayload(input: {
     noteLen: Math.max(0, Math.floor(Number(input.noteLen) || 0)),
     checkin_method: input.method === 'typed' || input.method === 'photo' ? input.method : 'tap',
   };
-  if (input.method !== 'tap' && (input.selfMark === 'most' || input.selfMark === 'some' || input.selfMark === 'not_much')) {
+  if (
+    input.method !== 'tap' &&
+    (input.selfMark === 'most' || input.selfMark === 'some' || input.selfMark === 'not_much')
+  ) {
     payload.selfMark = input.selfMark;
   }
   return payload;

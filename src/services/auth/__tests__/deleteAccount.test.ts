@@ -28,7 +28,13 @@ jest.mock('expo-notifications', () => ({
 jest.mock('expo-constants', () => ({ __esModule: true, default: { appOwnership: null } }));
 jest.mock('expo-apple-authentication', () => ({}));
 
-const subject = { id: 's1', name: 'AQA Maths', examLevel: 'GCSE' as const, createdAt: 1, updatedAt: 1 };
+const subject = {
+  id: 's1',
+  name: 'AQA Maths',
+  examLevel: 'GCSE' as const,
+  createdAt: 1,
+  updatedAt: 1,
+};
 
 async function userKeys() {
   return (await AsyncStorage.getAllKeys()).filter((k) => k.endsWith('_u1'));
@@ -48,7 +54,9 @@ afterEach(() => {
 
 describe('deleteAccount', () => {
   it('success: Firebase deletes, then the local data and reminders are wiped', async () => {
-    mockDeleteUser.mockImplementation(async () => { setActiveUserId(null); });
+    mockDeleteUser.mockImplementation(async () => {
+      setActiveUserId(null);
+    });
     await deleteAccount();
     expect(mockDeleteUser).toHaveBeenCalledTimes(1);
     expect(await userKeys()).toEqual([]);
@@ -56,12 +64,16 @@ describe('deleteAccount', () => {
   });
 
   it('auth/requires-recent-login: throws with that code, keeps the data, shows the sign-in-again message', async () => {
-    mockDeleteUser.mockRejectedValue(Object.assign(new Error('stale'), { code: 'auth/requires-recent-login' }));
+    mockDeleteUser.mockRejectedValue(
+      Object.assign(new Error('stale'), { code: 'auth/requires-recent-login' }),
+    );
     const err = await deleteAccount().catch((e) => e);
     expect(err.code).toBe('auth/requires-recent-login');
     expect(await loadSubjects()).toEqual([subject]);
     expect(mockCancelAll).not.toHaveBeenCalled();
-    expect(deleteAccountErrorMessage(err)).toBe('For security, please sign out and sign back in, then try again.');
+    expect(deleteAccountErrorMessage(err)).toBe(
+      'For security, please sign out and sign back in, then try again.',
+    );
   });
 
   it('timeout: Firebase never answers → rejects after ~20 s with the connection message, nothing wiped', async () => {
@@ -74,7 +86,9 @@ describe('deleteAccount', () => {
     const err = await p;
     expect(err.code).toBe(DELETE_TIMEOUT_CODE);
     expect(DELETE_ACCOUNT_TIMEOUT_MS).toBe(20_000);
-    expect(deleteAccountErrorMessage(err)).toBe('Could not delete account. Check your connection and try again.');
+    expect(deleteAccountErrorMessage(err)).toBe(
+      'Could not delete account. Check your connection and try again.',
+    );
     jest.useRealTimers();
     expect(await loadSubjects()).toEqual([subject]);
     expect(mockCancelAll).not.toHaveBeenCalled();
@@ -82,7 +96,12 @@ describe('deleteAccount', () => {
 
   it('timeout, then Firebase finishes late: the account is gone, so the local wipe runs then', async () => {
     let finish!: () => void;
-    mockDeleteUser.mockImplementation(() => new Promise<void>((r) => { finish = r; }));
+    mockDeleteUser.mockImplementation(
+      () =>
+        new Promise<void>((r) => {
+          finish = r;
+        }),
+    );
     const err = await deleteAccount(5).catch((e) => e);
     expect(err.code).toBe(DELETE_TIMEOUT_CODE);
     expect(await userKeys()).not.toEqual([]);
@@ -95,7 +114,12 @@ describe('deleteAccount', () => {
 
   it('timeout, then Firebase fails late: data stays, no unhandled rejection', async () => {
     let fail!: (e: unknown) => void;
-    mockDeleteUser.mockImplementation(() => new Promise<void>((_, rej) => { fail = rej; }));
+    mockDeleteUser.mockImplementation(
+      () =>
+        new Promise<void>((_, rej) => {
+          fail = rej;
+        }),
+    );
     const err = await deleteAccount(5).catch((e) => e);
     expect(err.code).toBe(DELETE_TIMEOUT_CODE);
     fail(Object.assign(new Error('net'), { code: 'auth/network-request-failed' }));
@@ -104,8 +128,11 @@ describe('deleteAccount', () => {
   });
 
   it('other errors get the generic retry message', () => {
-    expect(deleteAccountErrorMessage(new Error('boom'))).toBe('Could not delete account. Please try again.');
-    expect(deleteAccountErrorMessage({ code: 'auth/network-request-failed' }))
-      .toBe('Could not delete account. Check your connection and try again.');
+    expect(deleteAccountErrorMessage(new Error('boom'))).toBe(
+      'Could not delete account. Please try again.',
+    );
+    expect(deleteAccountErrorMessage({ code: 'auth/network-request-failed' })).toBe(
+      'Could not delete account. Check your connection and try again.',
+    );
   });
 });

@@ -8,26 +8,43 @@
  */
 import React from 'react';
 import { Animated, AppState, Text, TextInput } from 'react-native';
-import TestRenderer, { act, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
+import TestRenderer, {
+  act,
+  type ReactTestInstance,
+  type ReactTestRenderer,
+} from 'react-test-renderer';
 
 import SessionScreen from '../SessionScreen';
 import { getEstimatedMinutes } from '../../utils/catalog';
 
 // ── Mocks ────────────────────────────────────────────────────────────────────
-const mockNav = { navigate: jest.fn(), goBack: jest.fn(), getParent: jest.fn(() => ({ navigate: jest.fn() })) };
+const mockNav = {
+  navigate: jest.fn(),
+  goBack: jest.fn(),
+  getParent: jest.fn(() => ({ navigate: jest.fn() })),
+};
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => mockNav,
   useRoute: () => ({ params: { topicId: 't1', subjectId: 's1' } }),
 }));
 jest.mock('../../context/AuthContext', () => ({
-  useAuth: () => ({ subjects: [{ id: 's1', name: 'Biology', examLevel: 'GCSE', createdAt: 0, updatedAt: 0 }] }),
+  useAuth: () => ({
+    subjects: [{ id: 's1', name: 'Biology', examLevel: 'GCSE', createdAt: 0, updatedAt: 0 }],
+  }),
 }));
 jest.mock('../../context/ThemeContext', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { defaultTheme } = require('../../themes');
   return { useTheme: () => ({ theme: defaultTheme }) };
 });
-const TOPIC = { id: 't1', subjectId: 's1', name: 'Cells: Mitosis', confidence: 0, createdAt: 0, updatedAt: 0 };
+const TOPIC = {
+  id: 't1',
+  subjectId: 's1',
+  name: 'Cells: Mitosis',
+  confidence: 0,
+  createdAt: 0,
+  updatedAt: 0,
+};
 jest.mock('../../services/storage/nailexamsStorage', () => ({
   loadTopics: jest.fn(async () => [TOPIC]),
   saveTopics: jest.fn(async () => {}),
@@ -44,25 +61,37 @@ jest.mock('../../services/storage/blurtStorage', () => ({
   loadBlurts: jest.fn(async () => []),
   latestBlurtByTopic: jest.fn(() => new Map()),
 }));
-jest.mock('../../services/blurt/blurtFiles', () => ({ photoUri: (f: string) => `file:///docs/blurts/u/${f}` }));
+jest.mock('../../services/blurt/blurtFiles', () => ({
+  photoUri: (f: string) => `file:///docs/blurts/u/${f}`,
+}));
 const mockRecordBlurt = jest.fn(async () => ({}));
 jest.mock('../../services/blurt/blurtService', () => ({
   recordBlurt: (...a: unknown[]) => mockRecordBlurt(...(a as [])),
-  checkinMethodFor: (text: string, photo: string | null) => (photo ? 'photo' : text.trim() ? 'typed' : 'tap'),
+  checkinMethodFor: (text: string, photo: string | null) =>
+    photo ? 'photo' : text.trim() ? 'typed' : 'tap',
 }));
 let mockResolvePick: ((r: unknown) => void) | null = null;
 jest.mock('../../services/blurt/blurtPhoto', () => ({
-  pickBlurtPhoto: jest.fn(() => new Promise((res) => { mockResolvePick = res; })),
+  pickBlurtPhoto: jest.fn(
+    () =>
+      new Promise((res) => {
+        mockResolvePick = res;
+      }),
+  ),
   discardTempPhoto: jest.fn(async () => {}),
 }));
-jest.mock('../../services/plan/rollAndReschedule', () => ({ rollAndReschedule: jest.fn(async () => {}) }));
+jest.mock('../../services/plan/rollAndReschedule', () => ({
+  rollAndReschedule: jest.fn(async () => {}),
+}));
 jest.mock('../../services/badges/badgeService', () => ({
   checkForNewBadges: jest.fn(async () => []),
   markBadgesSeen: jest.fn(async () => {}),
 }));
 jest.mock('../../utils/reviewPrompt', () => ({ maybePromptOnNailedIt: jest.fn(async () => {}) }));
 const mockLogEvent = jest.fn(async (..._a: unknown[]) => {});
-jest.mock('../../services/logging/logEvent', () => ({ logEvent: (...a: unknown[]) => mockLogEvent(...a) }));
+jest.mock('../../services/logging/logEvent', () => ({
+  logEvent: (...a: unknown[]) => mockLogEvent(...a),
+}));
 jest.mock('../../components/share/shareCard', () => ({ shareCardImage: jest.fn() }));
 jest.mock('react-native-view-shot', () => 'ViewShot');
 // Real featureFlags module; fake PostHog client so we can deliver flags mid-session.
@@ -71,7 +100,12 @@ let mockFlagCb: (() => void) | null = null;
 jest.mock('../../services/analytics/posthog', () => ({
   getPostHog: () => ({
     getFeatureFlag: () => mockFlag,
-    onFeatureFlags: (cb: () => void) => { mockFlagCb = cb; return () => { mockFlagCb = null; }; },
+    onFeatureFlags: (cb: () => void) => {
+      mockFlagCb = cb;
+      return () => {
+        mockFlagCb = null;
+      };
+    },
   }),
 }));
 
@@ -81,9 +115,14 @@ const START = DURATION - 1; // the Start button calls startTickFrom(timerDuratio
 
 let appStateHandler: ((s: string) => void) | null = null;
 let timerStarts: number[] = []; // seconds each native countdown started from
-let snaps: number[] = [];       // Animated.Value#setValue(v > 1)
+let snaps: number[] = []; // Animated.Value#setValue(v > 1)
 
 const realSetValue = Animated.Value.prototype.setValue;
+
+// QA R6: the first renders of SessionScreen (cold module + Animated setup) can take >5 s when the
+// whole suite runs on a loaded machine; 2 of 3 parallel full runs timed out on the first two tests.
+// The assertions are fake-timer driven, so a longer budget changes nothing about what is tested.
+jest.setTimeout(30_000);
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -95,18 +134,36 @@ beforeEach(() => {
   snaps = [];
   mockLogEvent.mockClear();
   mockRecordBlurt.mockClear();
-  jest.spyOn(AppState, 'addEventListener').mockImplementation(((_t: string, h: (s: string) => void) => {
+  jest.spyOn(AppState, 'addEventListener').mockImplementation(((
+    _t: string,
+    h: (s: string) => void,
+  ) => {
     appStateHandler = h;
-    return { remove: () => { appStateHandler = null; } };
+    return {
+      remove: () => {
+        appStateHandler = null;
+      },
+    };
   }) as never);
-  jest.spyOn(Animated, 'timing').mockImplementation(((v: Animated.Value, cfg: Animated.TimingAnimationConfig) => {
-    if (cfg.toValue === 0 && typeof cfg.duration === 'number') timerStarts.push(cfg.duration / 1000);
+  jest.spyOn(Animated, 'timing').mockImplementation(((
+    v: Animated.Value,
+    cfg: Animated.TimingAnimationConfig,
+  ) => {
+    if (cfg.toValue === 0 && typeof cfg.duration === 'number')
+      timerStarts.push(cfg.duration / 1000);
     return { start: () => {}, stop: () => {}, reset: () => {} };
   }) as never);
   // Celebration / popup springs: stubbed so nothing animates on the JS thread in tests.
-  jest.spyOn(Animated, 'spring').mockImplementation((() => ({ start: () => {}, stop: () => {}, reset: () => {} })) as never);
-  jest.spyOn(Animated, 'loop').mockImplementation((() => ({ start: () => {}, stop: () => {}, reset: () => {} })) as never);
-  jest.spyOn(Animated.Value.prototype, 'setValue').mockImplementation(function (this: Animated.Value, v: number) {
+  jest
+    .spyOn(Animated, 'spring')
+    .mockImplementation((() => ({ start: () => {}, stop: () => {}, reset: () => {} })) as never);
+  jest
+    .spyOn(Animated, 'loop')
+    .mockImplementation((() => ({ start: () => {}, stop: () => {}, reset: () => {} })) as never);
+  jest.spyOn(Animated.Value.prototype, 'setValue').mockImplementation(function (
+    this: Animated.Value,
+    v: number,
+  ) {
     if (v > 1) snaps.push(v);
     return realSetValue.call(this, v);
   });
@@ -129,22 +186,30 @@ async function press(root: ReactTestInstance, label: string): Promise<void> {
   let n: ReactTestInstance | null = t;
   while (n && typeof n.props.onPress !== 'function') n = n.parent;
   if (!n) throw new Error(`"${label}" is not pressable`);
-  await act(async () => { n!.props.onPress(); });
+  await act(async () => {
+    n!.props.onPress();
+  });
 }
 /** JS keeps running (foreground, or 'inactive' with a sheet/Control Center on top). */
 async function runFor(sec: number): Promise<void> {
-  await act(async () => { jest.advanceTimersByTime(sec * 1000); });
+  await act(async () => {
+    jest.advanceTimersByTime(sec * 1000);
+  });
 }
 /** iOS background: wall clock moves, JS timers don't fire. */
 function suspendFor(sec: number): void {
   jest.setSystemTime(Date.now() + sec * 1000);
 }
 async function appState(s: 'active' | 'inactive' | 'background'): Promise<void> {
-  await act(async () => { appStateHandler?.(s); });
+  await act(async () => {
+    appStateHandler?.(s);
+  });
 }
 async function render(): Promise<ReactTestInstance> {
   let r!: ReactTestRenderer;
-  await act(async () => { r = TestRenderer.create(<SessionScreen />); });
+  await act(async () => {
+    r = TestRenderer.create(<SessionScreen />);
+  });
   await act(async () => {});
   return r.root;
 }
@@ -260,7 +325,9 @@ describe('camera sheet during the Prove it flow', () => {
     await appState('background'); // e.g. student swipes home with the camera up
     suspendFor(120);
     await appState('active');
-    await act(async () => { mockResolvePick!({ status: 'ok', tempUri: 'file:///cache/p.jpg' }); });
+    await act(async () => {
+      mockResolvePick!({ status: 'ok', tempUri: 'file:///cache/p.jpg' });
+    });
     await appState('active'); // late 'active' after the promise resolved
     await runFor(1);
 
@@ -273,14 +340,22 @@ describe('camera sheet during the Prove it flow', () => {
   it('a cancelled or denied camera keeps the typed blurt and the phase', async () => {
     const root = await render();
     await toBlurtPhase(root, false);
-    const input = root.findAllByType(TextInput).find((t) => String(t.props.placeholder).startsWith('Keywords'))!;
-    await act(async () => { input.props.onChangeText('prophase metaphase'); });
+    const input = root
+      .findAllByType(TextInput)
+      .find((t) => String(t.props.placeholder).startsWith('Keywords'))!;
+    await act(async () => {
+      input.props.onChangeText('prophase metaphase');
+    });
     await press(root, 'Photo of my page');
     await appState('inactive');
-    await act(async () => { mockResolvePick!({ status: 'cancelled' }); });
+    await act(async () => {
+      mockResolvePick!({ status: 'cancelled' });
+    });
     await appState('active');
     await runFor(1);
-    const again = root.findAllByType(TextInput).find((t) => String(t.props.placeholder).startsWith('Keywords'))!;
+    const again = root
+      .findAllByType(TextInput)
+      .find((t) => String(t.props.placeholder).startsWith('Keywords'))!;
     expect(again.props.value).toBe('prophase metaphase');
     expect(timerStarts).toEqual([]);
   });
@@ -289,12 +364,17 @@ describe('camera sheet during the Prove it flow', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { ScrollView, Keyboard } = require('react-native');
     const listeners: Record<string, ((e?: unknown) => void)[]> = {};
-    const add = jest.spyOn(Keyboard, 'addListener').mockImplementation(((evt: string, cb: (e?: unknown) => void) => {
+    const add = jest.spyOn(Keyboard, 'addListener').mockImplementation(((
+      evt: string,
+      cb: (e?: unknown) => void,
+    ) => {
       (listeners[evt] ??= []).push(cb);
       return { remove: () => {} };
     }) as never);
     const fire = (...evts: string[]) =>
-      evts.forEach((e) => (listeners[e] ?? []).forEach((cb) => cb({ endCoordinates: { height: 300, screenY: 544 } })));
+      evts.forEach((e) =>
+        (listeners[e] ?? []).forEach((cb) => cb({ endCoordinates: { height: 300, screenY: 544 } })),
+      );
     const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {});
     const root = await render();
     await toBlurtPhase(root, false);
@@ -302,24 +382,41 @@ describe('camera sheet during the Prove it flow', () => {
     expect(sv.props.keyboardShouldPersistTaps).toBe('handled');
     expect(hasText(root, 'Done')).toBe(false); // no bar until the keyboard is up
 
-    await act(async () => { fire('keyboardWillShow', 'keyboardDidShow'); });
+    await act(async () => {
+      fire('keyboardWillShow', 'keyboardDidShow');
+    });
     expect(hasText(root, 'Done')).toBe(true);
     // The bar is absolutely positioned on the keyboard's top edge (no measureInWindow here → keyboard height).
     const doneText = root.findAllByType(Text).find((n) => textOf(n) === 'Done')!;
     let bar: ReactTestInstance | null = doneText;
-    while (bar && !(Array.isArray(bar.props.style) && bar.props.style.some((st: { bottom?: number }) => st?.bottom !== undefined))) bar = bar.parent;
+    while (
+      bar &&
+      !(
+        Array.isArray(bar.props.style) &&
+        bar.props.style.some((st: { bottom?: number }) => st?.bottom !== undefined)
+      )
+    )
+      bar = bar.parent;
     const flat = Object.assign({}, ...(bar!.props.style as object[]));
     expect(flat).toMatchObject({ position: 'absolute', bottom: 300 });
 
     await press(root, 'Done');
     expect(dismiss).toHaveBeenCalledTimes(1);
-    await act(async () => { fire('keyboardWillHide', 'keyboardDidHide'); });
+    await act(async () => {
+      fire('keyboardWillHide', 'keyboardDidHide');
+    });
     expect(hasText(root, 'Done')).toBe(false);
 
     // With text typed, the bar's "Check it →" closes the keyboard and goes to self-marking.
-    const input = root.findAllByType(TextInput).find((t) => String(t.props.placeholder).startsWith('Keywords'))!;
-    await act(async () => { input.props.onChangeText('mitosis has four stages'); });
-    await act(async () => { fire('keyboardWillShow', 'keyboardDidShow'); });
+    const input = root
+      .findAllByType(TextInput)
+      .find((t) => String(t.props.placeholder).startsWith('Keywords'))!;
+    await act(async () => {
+      input.props.onChangeText('mitosis has four stages');
+    });
+    await act(async () => {
+      fire('keyboardWillShow', 'keyboardDidShow');
+    });
     await press(root, 'Check it →');
     expect(dismiss).toHaveBeenCalledTimes(2);
     expect(hasText(root, 'Some of it')).toBe(true);
@@ -330,17 +427,28 @@ describe('camera sheet during the Prove it flow', () => {
   it('saving a typed blurt sends only allow-listed props to logEvent', async () => {
     const root = await render();
     await toBlurtPhase(root, false);
-    const input = root.findAllByType(TextInput).find((t) => String(t.props.placeholder).startsWith('Keywords'))!;
-    await act(async () => { input.props.onChangeText('SECRET blurt text'); });
+    const input = root
+      .findAllByType(TextInput)
+      .find((t) => String(t.props.placeholder).startsWith('Keywords'))!;
+    await act(async () => {
+      input.props.onChangeText('SECRET blurt text');
+    });
     await press(root, 'Check it against my notes');
     await press(root, 'Some of it');
     await press(root, 'Save check-in');
     await act(async () => {});
-    expect(mockRecordBlurt).toHaveBeenCalledWith(expect.objectContaining({ text: 'SECRET blurt text', selfMark: 'some', felt: 4, saved: 3 }));
-    const call = mockLogEvent.mock.calls.find((c) => c[0] === 'practice_checkin_saved')!;
-    expect(Object.keys(call[1] as object).sort()).toEqual(
-      ['checkin_method', 'confidence', 'noteLen', 'selfMark', 'subjectId', 'topicId'],
+    expect(mockRecordBlurt).toHaveBeenCalledWith(
+      expect.objectContaining({ text: 'SECRET blurt text', selfMark: 'some', felt: 4, saved: 3 }),
     );
+    const call = mockLogEvent.mock.calls.find((c) => c[0] === 'practice_checkin_saved')!;
+    expect(Object.keys(call[1] as object).sort()).toEqual([
+      'checkin_method',
+      'confidence',
+      'noteLen',
+      'selfMark',
+      'subjectId',
+      'topicId',
+    ]);
     expect(call[1]).toMatchObject({ checkin_method: 'typed', selfMark: 'some', confidence: 3 });
     expect(JSON.stringify(mockLogEvent.mock.calls)).not.toContain('SECRET');
   });
@@ -363,8 +471,12 @@ describe('Prove it copy and flow (product MUSTs)', () => {
   it('R1/R6/P11: reveal shows both numbers and explains the suggestion; no "only you see this"', async () => {
     const root = await render();
     await toBlurtPhase(root, false);
-    const input = root.findAllByType(TextInput).find((t) => String(t.props.placeholder).startsWith('Keywords'))!;
-    await act(async () => { input.props.onChangeText('mitosis'); });
+    const input = root
+      .findAllByType(TextInput)
+      .find((t) => String(t.props.placeholder).startsWith('Keywords'))!;
+    await act(async () => {
+      input.props.onChangeText('mitosis');
+    });
     await press(root, 'Check it against my notes');
     expect(hasText(root, 'Be honest: your page stays on your phone.')).toBe(true);
     expect(hasText(root, 'only you see this')).toBe(false);
@@ -380,13 +492,22 @@ describe('Prove it copy and flow (product MUSTs)', () => {
     mockNav.goBack.mockClear();
     const root = await render();
     await toBlurtPhase(root, false);
-    const input = root.findAllByType(TextInput).find((t) => String(t.props.placeholder).startsWith('Keywords'))!;
-    await act(async () => { input.props.onChangeText('mitosis'); });
+    const input = root
+      .findAllByType(TextInput)
+      .find((t) => String(t.props.placeholder).startsWith('Keywords'))!;
+    await act(async () => {
+      input.props.onChangeText('mitosis');
+    });
     await press(root, 'Check it against my notes');
     await press(root, 'Not much');
     await press(root, 'Save check-in');
     await act(async () => {});
-    for (const t of ['Getting there!', 'Keep at it!', 'A bit more to go!', 'A few more practice sessions will help.']) {
+    for (const t of [
+      'Getting there!',
+      'Keep at it!',
+      'A bit more to go!',
+      'A few more practice sessions will help.',
+    ]) {
       expect(hasText(root, t)).toBe(false);
     }
     // No celebration timer to wait for: the reveal was the moment, the screen leaves at once
@@ -400,18 +521,25 @@ describe('Prove it copy and flow (product MUSTs)', () => {
     await press(root, '3');
     await press(root, 'Just save my rating');
     await act(async () => {});
-    expect(["Way to go!", "Keep revising!", "Good progress!"].some((t) => hasText(root, t))).toBe(true);
+    expect(['Way to go!', 'Keep revising!', 'Good progress!'].some((t) => hasText(root, t))).toBe(
+      true,
+    );
   });
 
   it('decision 2.0: the free note stays on the blurt path, collapsed under the blurt; P6: no score before blurting', async () => {
     const root = await render();
     await toBlurtPhase(root, false);
     expect(hasText(root, 'Last time')).toBe(false);
-    const noteInput = () => root.findAllByType(TextInput).find((t) => t.props.placeholder === 'What did you struggle with?');
+    const noteInput = () =>
+      root
+        .findAllByType(TextInput)
+        .find((t) => t.props.placeholder === 'What did you struggle with?');
     expect(noteInput()).toBeUndefined();
     await press(root, 'Note (optional)');
     expect(noteInput()).toBeDefined();
-    await act(async () => { noteInput()!.props.onChangeText('forgot anaphase'); });
+    await act(async () => {
+      noteInput()!.props.onChangeText('forgot anaphase');
+    });
     await press(root, 'Skip, just save my rating (4)');
     await act(async () => {});
     const call = mockLogEvent.mock.calls.find((c) => c[0] === 'practice_checkin_saved')!;
@@ -441,7 +569,9 @@ describe('blurt_enabled kill switch', () => {
     const root = await render();
     await toBlurtPhase(root, false);
     mockFlag = false;
-    await act(async () => { mockFlagCb?.(); });
+    await act(async () => {
+      mockFlagCb?.();
+    });
     expect(hasText(root, 'Notes away. What do you remember?')).toBe(true);
     await press(root, 'Skip, just save my rating (4)');
     await act(async () => {});
@@ -454,7 +584,9 @@ describe('blurt_enabled kill switch', () => {
     await press(root, 'Prove it now (about 3 min)');
     expect(hasText(root, 'Prove it')).toBe(true);
     mockFlag = false;
-    await act(async () => { mockFlagCb?.(); });
+    await act(async () => {
+      mockFlagCb?.();
+    });
     expect(hasText(root, 'Prove it')).toBe(false);
     expect(hasText(root, 'Save check-in')).toBe(true);
   });

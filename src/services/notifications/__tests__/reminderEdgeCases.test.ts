@@ -12,7 +12,8 @@ import { BACKOFF_REMINDER } from '../../../notifications/messages';
 import type { PracticeAttempt } from '../../../types/practice';
 import type { PlanSession, WeeklyPlan } from '../../../types/plan';
 
-const d = (y: number, m: number, day: number, h = 12, min = 0) => new Date(y, m - 1, day, h, min, 0, 0);
+const d = (y: number, m: number, day: number, h = 12, min = 0) =>
+  new Date(y, m - 1, day, h, min, 0, 0);
 const isoOf = (x: Date) =>
   `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
 const hm = (x: Date) => x.getHours() * 60 + x.getMinutes();
@@ -31,31 +32,59 @@ function input(over: Partial<ReminderInput> = {}): ReminderInput {
 }
 
 function attemptAt(ts: Date, topicId = 't1'): PracticeAttempt {
-  return { id: `a-${ts.getTime()}-${topicId}`, subjectId: 's1', topicId, ts: ts.getTime(), confidence: 3 };
+  return {
+    id: `a-${ts.getTime()}-${topicId}`,
+    subjectId: 's1',
+    topicId,
+    ts: ts.getTime(),
+    confidence: 3,
+  };
 }
 
 function session(date: string, topicId = 't1'): PlanSession {
-  return { id: `p-${date}-${topicId}`, date, subjectId: 's1', topicId, title: 'Maths — Quadratics', status: 'PLANNED', createdAt: 0, updatedAt: 0 };
+  return {
+    id: `p-${date}-${topicId}`,
+    date,
+    subjectId: 's1',
+    topicId,
+    title: 'Maths — Quadratics',
+    status: 'PLANNED',
+    createdAt: 0,
+    updatedAt: 0,
+  };
 }
 
 function plan(sessions: PlanSession[]): WeeklyPlan {
   const start = sessions[0].date;
   return {
-    id: 'plan', planStart: start, weekStart: start, durationDays: 30, subjectIds: ['s1'],
-    topicsPerDay: 1, topicOrder: 'round-robin', sessionsPerDay: 1, sessions, createdAt: 0, updatedAt: 0,
+    id: 'plan',
+    planStart: start,
+    weekStart: start,
+    durationDays: 30,
+    subjectIds: ['s1'],
+    topicsPerDay: 1,
+    topicOrder: 'round-robin',
+    sessionsPerDay: 1,
+    sessions,
+    createdAt: 0,
+    updatedAt: 0,
   };
 }
 
 describe('test environment', () => {
   it('runs in UK time with DST (guards the DST tests below)', () => {
     expect(d(2026, 7, 1).getTimezoneOffset()).toBe(-60); // BST
-    expect(d(2026, 12, 1).getTimezoneOffset()).toBe(0);  // GMT
+    expect(d(2026, 12, 1).getTimezoneOffset()).toBe(0); // GMT
   });
 });
 
 describe('DST', () => {
   const learnedAt = (h: number, min: number, days: Date[]) =>
-    days.map((x) => { const t = new Date(x); t.setHours(h, min, 0, 0); return attemptAt(t); });
+    days.map((x) => {
+      const t = new Date(x);
+      t.setHours(h, min, 0, 0);
+      return attemptAt(t);
+    });
 
   it('autumn fall-back (Sun 25 Oct 2026): every reminder stays at 18:00 local, one per calendar day', () => {
     // No check-ins: 2 daily, then every other day, straddling the 25-hour day.
@@ -65,11 +94,23 @@ describe('DST', () => {
     const days = slots.map((s) => isoOf(s.date));
     expect(new Set(days).size).toBe(days.length);
     // Back-off cadence is computed on calendar days, so the 25-hour day doesn't shift it.
-    expect(days).toEqual(['2026-10-22', '2026-10-23', '2026-10-25', '2026-10-27', '2026-10-29', '2026-10-31']);
+    expect(days).toEqual([
+      '2026-10-22',
+      '2026-10-23',
+      '2026-10-25',
+      '2026-10-27',
+      '2026-10-29',
+      '2026-10-31',
+    ]);
   });
 
   it('spring forward (Sun 28 Mar 2027): reminders stay at the learned local time', () => {
-    const history = learnedAt(19, 30, [d(2027, 3, 20), d(2027, 3, 21), d(2027, 3, 22), d(2027, 3, 23)]);
+    const history = learnedAt(19, 30, [
+      d(2027, 3, 20),
+      d(2027, 3, 21),
+      d(2027, 3, 22),
+      d(2027, 3, 23),
+    ]);
     const slots = buildReminderSchedule(input({ now: d(2027, 3, 27, 9), attempts: history }));
     expect(slots.length).toBeGreaterThan(0);
     for (const s of slots) expect(hm(s.date)).toBe(19 * 60 + 30);
@@ -78,7 +119,12 @@ describe('DST', () => {
 
   it('learns the usual time in local hours across a DST change', () => {
     // Check-ins at 20:00 local on both sides of 25 Oct (BST then GMT).
-    const history = learnedAt(20, 0, [d(2026, 10, 23), d(2026, 10, 24), d(2026, 10, 26), d(2026, 10, 27)]);
+    const history = learnedAt(20, 0, [
+      d(2026, 10, 23),
+      d(2026, 10, 24),
+      d(2026, 10, 26),
+      d(2026, 10, 27),
+    ]);
     const slots = buildReminderSchedule(input({ now: d(2026, 10, 28, 9), attempts: history }));
     for (const s of slots) expect(hm(s.date)).toBe(20 * 60);
   });
@@ -123,14 +169,20 @@ describe('exam dates', () => {
   });
 
   it('final exam is tomorrow: tonight is the last reminder', () => {
-    const slots = buildReminderSchedule(input({ examDates: [{ subjectId: 's1', date: '2026-12-02' }] }));
+    const slots = buildReminderSchedule(
+      input({ examDates: [{ subjectId: 's1', date: '2026-12-02' }] }),
+    );
     expect(slots.map((s) => isoOf(s.date))).toEqual(['2026-12-01']);
   });
 
   it('weekly summary is not sent on the day of the last exam (a Sunday)', () => {
     // Next Sunday after Tue 1 Dec is 6 Dec.
-    expect(buildWeeklySummary([], d(2026, 12, 1, 10), [{ subjectId: 's1', date: '2026-12-06' }])).toBeNull();
-    expect(buildWeeklySummary([], d(2026, 12, 1, 10), [{ subjectId: 's1', date: '2026-12-07' }])).not.toBeNull();
+    expect(
+      buildWeeklySummary([], d(2026, 12, 1, 10), [{ subjectId: 's1', date: '2026-12-06' }]),
+    ).toBeNull();
+    expect(
+      buildWeeklySummary([], d(2026, 12, 1, 10), [{ subjectId: 's1', date: '2026-12-07' }]),
+    ).not.toBeNull();
   });
 
   it('exam yesterday, nothing else: no reminders and no weekly summary', () => {
@@ -161,14 +213,26 @@ describe('exam dates', () => {
 describe('plan edges', () => {
   it('no reminders on rest days: a Mon–Fri plan stays quiet at the weekend', () => {
     // Tue 1 Dec → Fri 11 Dec, weekdays only; student checking in daily so no back-off gaps.
-    const weekdays = ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11'];
+    const weekdays = [
+      '2026-12-01',
+      '2026-12-02',
+      '2026-12-03',
+      '2026-12-04',
+      '2026-12-07',
+      '2026-12-08',
+      '2026-12-09',
+      '2026-12-10',
+      '2026-12-11',
+    ];
     const p = plan(weekdays.map((x) => session(x)));
     // Rebuild each morning after a check-in yesterday, collecting what would fire that day.
     const fired: string[] = [];
     for (let i = 0; i < 10; i++) {
       const now = d(2026, 12, 1 + i, 9);
       const yesterday = d(2026, 12, i, 18, 30);
-      const slots = buildReminderSchedule(input({ now, plan: p, attempts: [attemptAt(yesterday)] }));
+      const slots = buildReminderSchedule(
+        input({ now, plan: p, attempts: [attemptAt(yesterday)] }),
+      );
       const today = slots.find((s) => isoOf(s.date) === isoOf(now));
       if (today) fired.push(isoOf(now));
     }
@@ -179,7 +243,9 @@ describe('plan edges', () => {
 
   it('every planned topic for today checked in → no reminder today', () => {
     const p = plan([session('2026-12-01', 't1'), session('2026-12-02', 't1')]);
-    const slots = buildReminderSchedule(input({ plan: p, attempts: [attemptAt(d(2026, 12, 1, 9), 't1')] }));
+    const slots = buildReminderSchedule(
+      input({ plan: p, attempts: [attemptAt(d(2026, 12, 1, 9), 't1')] }),
+    );
     expect(slots.map((s) => isoOf(s.date))).not.toContain('2026-12-01');
   });
 
@@ -192,13 +258,11 @@ describe('plan edges', () => {
 });
 
 describe("Children's Code copy on real generated slots", () => {
-  const banned = /streak|don't break|falling behind|miss out|last chance|hurry|lose|losing|before it's too late|!/i;
+  const banned =
+    /streak|don't break|falling behind|miss out|last chance|hurry|lose|losing|before it's too late|!/i;
   it('no loss-aversion, urgency or exclamation in any generated reminder or weekly summary', () => {
     const p = plan([session('2026-12-01'), session('2026-12-02'), session('2026-12-03')]);
-    const all = [
-      ...buildReminderSchedule(input()),
-      ...buildReminderSchedule(input({ plan: p })),
-    ];
+    const all = [...buildReminderSchedule(input()), ...buildReminderSchedule(input({ plan: p }))];
     const weekly = [
       buildWeeklySummary([], d(2026, 12, 1, 10)),
       buildWeeklySummary([attemptAt(d(2026, 11, 30, 18))], d(2026, 12, 1, 10)),

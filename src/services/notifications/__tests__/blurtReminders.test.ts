@@ -5,19 +5,34 @@ import type { PlanSession, WeeklyPlan } from '../../../types/plan';
 
 const NOW = new Date(2026, 11, 1, 10, 0); // Tue 1 Dec 2026
 const session = (date: string): PlanSession => ({
-  id: `p-${date}`, date, subjectId: 's1', topicId: 't1', title: 'Maths — Quadratics',
-  status: 'PLANNED', createdAt: 0, updatedAt: 0,
+  id: `p-${date}`,
+  date,
+  subjectId: 's1',
+  topicId: 't1',
+  title: 'Maths — Quadratics',
+  status: 'PLANNED',
+  createdAt: 0,
+  updatedAt: 0,
 });
 const plan = {
-  id: 'p', weekStart: '2026-11-30', sessionsPerDay: 1, createdAt: 0, updatedAt: 0,
+  id: 'p',
+  weekStart: '2026-11-30',
+  sessionsPerDay: 1,
+  createdAt: 0,
+  updatedAt: 0,
   sessions: ['2026-12-01', '2026-12-02'].map(session),
 } as WeeklyPlan;
 
 function input(over: Partial<ReminderInput> = {}): ReminderInput {
   return {
-    now: NOW, attempts: [], plan,
-    topicNames: new Map([['t1', 'Algebra: Quadratics']]), subjectNames: new Map([['s1', 'Maths']]),
-    examDates: [], sentTimes: [], ...over,
+    now: NOW,
+    attempts: [],
+    plan,
+    topicNames: new Map([['t1', 'Algebra: Quadratics']]),
+    subjectNames: new Map([['s1', 'Maths']]),
+    examDates: [],
+    sentTimes: [],
+    ...over,
   };
 }
 const bodiesOf = (pool: { body: string }[]) => pool.map((m) => m.body.replace('{more}', ''));

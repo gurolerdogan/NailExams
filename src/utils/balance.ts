@@ -2,13 +2,13 @@ import type { Subject, Topic } from '../types/models';
 import type { PracticeAttempt } from '../types/practice';
 import type { WeeklyPlan } from '../types/plan';
 
-const WEEK_MS   = 7  * 24 * 60 * 60 * 1000;
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const NEGLECT_DAYS = 9;
 
 export type BalanceWarning = {
   type: 'neglected' | 'weekly_skew' | 'single_subject_run';
   message: string;
-  detail:  string;
+  detail: string;
   severity: 1 | 2 | 3; // 3 = highest, shown first
 };
 
@@ -51,9 +51,7 @@ export function computeBalanceWarning(
     if (daysSince < NEGLECT_DAYS) continue;
 
     // Only warn if there are low-confidence topics in that subject
-    const hasWeakTopics = topics.some(
-      (t) => t.subjectId === s.id && (t.confidence ?? 0) < 4,
-    );
+    const hasWeakTopics = topics.some((t) => t.subjectId === s.id && (t.confidence ?? 0) < 4);
     if (!hasWeakTopics) continue;
 
     const daysStr = last === 0 ? 'never' : `${daysSince} days`;

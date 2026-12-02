@@ -23,9 +23,9 @@ export default function RootNavigator() {
   const { user, initializing, onboardingComplete } = useAuth();
 
   const [walkthroughChecked, setWalkthroughChecked] = useState(false);
-  const [walkthroughDone, setWalkthroughDone]       = useState(false);
-  const [navReady, setNavReady]                     = useState(false);
-  const [tapNonce, setTapNonce]                     = useState(0);
+  const [walkthroughDone, setWalkthroughDone] = useState(false);
+  const [navReady, setNavReady] = useState(false);
+  const [tapNonce, setTapNonce] = useState(0);
   const pendingTap = useRef<unknown>(null);
   const handledTaps = useRef(new Set<string>());
 
@@ -111,11 +111,7 @@ export default function RootNavigator() {
 
   return (
     <NavigationContainer ref={navigationRef} onReady={() => setNavReady(true)}>
-      {!user
-        ? <AuthNavigator />
-        : !onboardingComplete
-          ? <OnboardingNavigator />
-          : <TabNavigator />}
+      {!user ? <AuthNavigator /> : !onboardingComplete ? <OnboardingNavigator /> : <TabNavigator />}
     </NavigationContainer>
   );
 }

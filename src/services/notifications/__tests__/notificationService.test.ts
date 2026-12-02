@@ -24,7 +24,12 @@ let mockSettings = { mainEnabled: true, extraEnabled: false, extraHour: 20, extr
 const mockSaveState = jest.fn(async (_s: unknown) => {});
 jest.mock('../../storage/notificationStorage', () => ({
   loadNotifSettings: jest.fn(async () => mockSettings),
-  loadReminderState: jest.fn(async () => ({ sent: [], pending: [], extraSent: [], extraPending: [] })),
+  loadReminderState: jest.fn(async () => ({
+    sent: [],
+    pending: [],
+    extraSent: [],
+    extraPending: [],
+  })),
   saveReminderState: (s: unknown) => mockSaveState(s),
 }));
 jest.mock('../../storage/planStorage', () => ({ loadPlan: jest.fn(async () => null) }));
@@ -67,11 +72,17 @@ describe('scheduleStudyReminder', () => {
     expect(main.length).toBeGreaterThan(0);
     expect(main.every((r) => r.trigger.type === 'date')).toBe(true);
     expect(main.every((r) => r.content.data.type === 'reminder')).toBe(true);
-    expect(mockSaveState).toHaveBeenCalledWith(expect.objectContaining({ pending: expect.any(Array) }));
+    expect(mockSaveState).toHaveBeenCalledWith(
+      expect.objectContaining({ pending: expect.any(Array) }),
+    );
   });
 
   it('cancels the pre-1.8 frozen 6pm DAILY and the removed 9pm streak nudge', async () => {
-    mockExisting = [{ identifier: 'ne-mandatory-reminder' }, { identifier: 'ne-streak-nudge' }, { identifier: 'other-app-thing' }];
+    mockExisting = [
+      { identifier: 'ne-mandatory-reminder' },
+      { identifier: 'ne-streak-nudge' },
+      { identifier: 'other-app-thing' },
+    ];
     await scheduleStudyReminder();
     expect(mockCancel).toHaveBeenCalledWith('ne-mandatory-reminder');
     expect(mockCancel).toHaveBeenCalledWith('ne-streak-nudge');
@@ -109,12 +120,17 @@ describe('notification tap', () => {
   const topics = new Set(['t1']);
 
   it('deep-links a reminder to that topic', () => {
-    expect(resolveTapTarget({ type: 'reminder', topicId: 't1', subjectId: 's1' }, topics))
-      .toEqual({ kind: 'session', topicId: 't1', subjectId: 's1' });
+    expect(resolveTapTarget({ type: 'reminder', topicId: 't1', subjectId: 's1' }, topics)).toEqual({
+      kind: 'session',
+      topicId: 't1',
+      subjectId: 's1',
+    });
   });
 
   it('falls back to Home when the topic is gone or missing', () => {
-    expect(resolveTapTarget({ type: 'reminder', topicId: 'gone', subjectId: 's1' }, topics)).toEqual({ kind: 'home' });
+    expect(
+      resolveTapTarget({ type: 'reminder', topicId: 'gone', subjectId: 's1' }, topics),
+    ).toEqual({ kind: 'home' });
     expect(resolveTapTarget({ type: 'reminder' }, topics)).toEqual({ kind: 'home' });
     expect(resolveTapTarget({ type: 'extra' }, topics)).toEqual({ kind: 'home' });
     expect(resolveTapTarget(undefined, topics)).toEqual({ kind: 'home' });

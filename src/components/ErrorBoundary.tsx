@@ -3,10 +3,7 @@ import { Pressable, SafeAreaView, StyleSheet, Text } from 'react-native';
 
 type State = { hasError: boolean; error: Error | null };
 
-export default class ErrorBoundary extends React.Component<
-  { children: React.ReactNode },
-  State
-> {
+export default class ErrorBoundary extends React.Component<{ children: React.ReactNode }, State> {
   state: State = { hasError: false, error: null };
 
   static getDerivedStateFromError(error: Error): State {
@@ -36,15 +33,26 @@ export default class ErrorBoundary extends React.Component<
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1, alignItems: 'center', justifyContent: 'center',
-    padding: 32, backgroundColor: '#F2F2F7',
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 32,
+    backgroundColor: '#F2F2F7',
   },
   emoji: { fontSize: 40, marginBottom: 16 },
-  title: { fontSize: 18, fontWeight: '600', color: '#1C1C1E', marginBottom: 8, textAlign: 'center' },
+  title: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#1C1C1E',
+    marginBottom: 8,
+    textAlign: 'center',
+  },
   body: { fontSize: 13, color: '#888', textAlign: 'center', lineHeight: 19, marginBottom: 28 },
   btn: {
-    backgroundColor: '#1C1C1E', borderRadius: 14,
-    paddingVertical: 13, paddingHorizontal: 28,
+    backgroundColor: '#1C1C1E',
+    borderRadius: 14,
+    paddingVertical: 13,
+    paddingHorizontal: 28,
   },
   btnText: { color: '#FFF', fontSize: 14, fontWeight: '600' },
 });

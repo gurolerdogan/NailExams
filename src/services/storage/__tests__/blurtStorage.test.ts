@@ -1,6 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { appendBlurt, deleteBlurt, loadBlurts, MAX_BLURTS, latestBlurtByTopic, blurtsForTopic } from '../blurtStorage';
+import {
+  appendBlurt,
+  deleteBlurt,
+  loadBlurts,
+  MAX_BLURTS,
+  latestBlurtByTopic,
+  blurtsForTopic,
+} from '../blurtStorage';
 import { wipeAll, wipeAllForUser } from '../nailexamsStorage';
 import { setActiveUserId } from '../userScope';
 import { blurtDirFor, photoUri, storeProcessedPhoto } from '../../blurt/blurtFiles';
@@ -36,8 +43,15 @@ jest.mock('expo-file-system/legacy', () => ({
 
 function blurt(over: Partial<Blurt> = {}): Blurt {
   return {
-    id: 'b1', topicId: 't1', subjectId: 's1', attemptId: 'a1', ts: 1000,
-    selfMark: 'some', felt: 4, saved: 3, ...over,
+    id: 'b1',
+    topicId: 't1',
+    subjectId: 's1',
+    attemptId: 'a1',
+    ts: 1000,
+    selfMark: 'some',
+    felt: 4,
+    saved: 3,
+    ...over,
   };
 }
 
@@ -96,7 +110,11 @@ describe('blurt storage', () => {
   });
 
   it('latest-by-topic and per-topic history are ordered by time', () => {
-    const list = [blurt({ id: 'x', ts: 5 }), blurt({ id: 'y', ts: 9 }), blurt({ id: 'z', ts: 1, topicId: 't2' })];
+    const list = [
+      blurt({ id: 'x', ts: 5 }),
+      blurt({ id: 'y', ts: 9 }),
+      blurt({ id: 'z', ts: 1, topicId: 't2' }),
+    ];
     expect(latestBlurtByTopic(list).get('t1')?.id).toBe('y');
     expect(blurtsForTopic(list, 't1').map((b) => b.id)).toEqual(['x', 'y']);
   });

@@ -2,7 +2,11 @@
  * permission denied, the iOS 64-pending cap, ids, exams over, delivered bookkeeping, extra reminder. */
 import { rescheduleAll, scheduleStudyReminder, cancelAllReminders } from '../notificationService';
 
-type Req = { identifier: string; trigger: { type: string; date?: Date }; content: { title: string; body: string; data: Record<string, unknown> } };
+type Req = {
+  identifier: string;
+  trigger: { type: string; date?: Date };
+  content: { title: string; body: string; data: Record<string, unknown> };
+};
 
 const mockSchedule = jest.fn(async (req: Req) => req.identifier);
 const mockCancel = jest.fn(async (_id: string) => {});
@@ -19,7 +23,12 @@ jest.mock('expo-notifications', () => ({
 }));
 
 let mockSettings = { mainEnabled: true, extraEnabled: false, extraHour: 20, extraMinute: 0 };
-let mockState = { sent: [] as number[], pending: [] as number[], extraSent: [] as number[], extraPending: [] as number[] };
+let mockState = {
+  sent: [] as number[],
+  pending: [] as number[],
+  extraSent: [] as number[],
+  extraPending: [] as number[],
+};
 const mockSaveState = jest.fn(async (_s: unknown) => {});
 jest.mock('../../storage/notificationStorage', () => ({
   loadNotifSettings: jest.fn(async () => mockSettings),
@@ -29,12 +38,17 @@ jest.mock('../../storage/notificationStorage', () => ({
 let mockAttempts: unknown[] = [];
 let mockProfile: unknown = null;
 jest.mock('../../storage/planStorage', () => ({ loadPlan: jest.fn(async () => null) }));
-jest.mock('../../storage/practiceStorage', () => ({ loadAttempts: jest.fn(async () => mockAttempts) }));
+jest.mock('../../storage/practiceStorage', () => ({
+  loadAttempts: jest.fn(async () => mockAttempts),
+}));
 let mockOnboarded = true;
 jest.mock('../../storage/nailexamsStorage', () => ({
   getOnboardingDone: jest.fn(async () => mockOnboarded),
   loadTopics: jest.fn(async () => []),
-  loadSubjects: jest.fn(async () => []),
+  // 2.0 (R6-5): "exams over" reads each current subject's papers, so the dated subject must exist.
+  loadSubjects: jest.fn(async () => [
+    { id: 's1', name: 'AQA Biology', examLevel: 'GCSE', createdAt: 0, updatedAt: 0 },
+  ]),
   loadProfile: jest.fn(async () => mockProfile),
 }));
 let mockUid: string | null = 'u1';
@@ -108,7 +122,9 @@ describe('delivered bookkeeping (back-off input)', () => {
     const saved = mockSaveState.mock.calls[0][0] as { sent: number[]; pending: number[] };
     expect(saved.sent).toEqual([yesterday6pm]);
     expect(saved.pending).toEqual(
-      reqs().filter((r) => r.trigger.type === 'date').map((r) => (r.trigger.date as Date).getTime()),
+      reqs()
+        .filter((r) => r.trigger.type === 'date')
+        .map((r) => (r.trigger.date as Date).getTime()),
     );
   });
 });
@@ -117,11 +133,17 @@ describe('exams over', () => {
   it('cancels main + extra and schedules nothing, even with the extra reminder on', async () => {
     mockSettings = { ...mockSettings, extraEnabled: true };
     mockProfile = { examLevel: 'GCSE', examDates: [{ subjectId: 's1', date: '2026-11-30' }] };
-    mockExisting = [{ identifier: 'ne-main-0' }, { identifier: 'ne-extra-reminder' }, { identifier: 'ne-weekly-summary' }];
+    mockExisting = [
+      { identifier: 'ne-main-0' },
+      { identifier: 'ne-extra-reminder' },
+      { identifier: 'ne-weekly-summary' },
+    ];
     await rescheduleAll();
     expect(mockSchedule).not.toHaveBeenCalled();
     const cancelled = mockCancel.mock.calls.map((c) => c[0]);
-    expect(cancelled).toEqual(expect.arrayContaining(['ne-main-0', 'ne-extra-reminder', 'ne-weekly-summary']));
+    expect(cancelled).toEqual(
+      expect.arrayContaining(['ne-main-0', 'ne-extra-reminder', 'ne-weekly-summary']),
+    );
   });
 });
 
@@ -129,7 +151,8 @@ describe('payload privacy', () => {
   it('notification data carries only type and ids, never names or note text', async () => {
     await rescheduleAll();
     for (const r of reqs()) {
-      for (const k of Object.keys(r.content.data)) expect(['type', 'topicId', 'subjectId']).toContain(k);
+      for (const k of Object.keys(r.content.data))
+        expect(['type', 'topicId', 'subjectId']).toContain(k);
     }
   });
 });

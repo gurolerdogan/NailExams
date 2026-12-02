@@ -22,16 +22,8 @@ export default function PracticeNavigator() {
         component={PracticeScreen}
         options={{ headerShown: false }}
       />
-      <Stack.Screen
-        name="Session"
-        component={SessionScreen}
-        options={{ headerShown: false }}
-      />
-      <Stack.Screen
-        name="Blurts"
-        component={BlurtsScreen}
-        options={{ headerShown: false }}
-      />
+      <Stack.Screen name="Session" component={SessionScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="Blurts" component={BlurtsScreen} options={{ headerShown: false }} />
     </Stack.Navigator>
   );
 }

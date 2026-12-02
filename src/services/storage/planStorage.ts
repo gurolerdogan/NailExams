@@ -30,20 +30,14 @@ const DEFAULT_CONFIG: PlanConfig = {
 
 export async function loadPlanConfig(): Promise<PlanConfig> {
   const raw = await getJson<Partial<PlanConfig>>(STORAGE_KEYS.planSettingsV1, {});
-  if (
-    !raw.durationDays ||
-    !Array.isArray(raw.subjectIds) ||
-    !raw.topicsPerDay ||
-    !raw.topicOrder
-  ) {
+  if (!raw.durationDays || !Array.isArray(raw.subjectIds) || !raw.topicsPerDay || !raw.topicOrder) {
     return DEFAULT_CONFIG;
   }
   return {
-    ...raw as PlanConfig,
+    ...(raw as PlanConfig),
     // Back-fill studyDays for configs saved before this field existed
-    studyDays: Array.isArray(raw.studyDays) && raw.studyDays.length > 0
-      ? raw.studyDays
-      : DEFAULT_STUDY_DAYS,
+    studyDays:
+      Array.isArray(raw.studyDays) && raw.studyDays.length > 0 ? raw.studyDays : DEFAULT_STUDY_DAYS,
   };
 }
 

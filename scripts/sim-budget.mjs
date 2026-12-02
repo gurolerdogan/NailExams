@@ -48,7 +48,8 @@ function easEntry() {
 
 // Quote one argument for cmd.exe /s /c. Anything cmd could reinterpret inside quotes is refused.
 function cmdQuote(a) {
-  if (/["%!\r\n^]/.test(a)) die(`argument ${JSON.stringify(a)} has characters that are unsafe to pass through cmd.exe.`);
+  if (/["%!\r\n^]/.test(a))
+    die(`argument ${JSON.stringify(a)} has characters that are unsafe to pass through cmd.exe.`);
   return `"${a}"`;
 }
 
@@ -107,27 +108,36 @@ function usage() {
     die('could not parse "eas simulator:list --json" output.');
   }
   const list = Array.isArray(data) ? data : pick(data, ['sessions', 'items', 'data']);
-  if (!Array.isArray(data) && !Array.isArray(list)) die('unexpected "simulator:list" shape — refusing to guess usage.');
+  if (!Array.isArray(data) && !Array.isArray(list))
+    die('unexpected "simulator:list" shape — refusing to guess usage.');
   const all = Array.isArray(list) ? list : [];
-  const createdMs = (s) => new Date(pick(s, ['createdAt', 'startedAt', 'readyAt', 'startTime'])).getTime();
-  if (all.some((s) => Number.isNaN(createdMs(s)))) die('a session has no readable start date — refusing to guess usage.');
+  const createdMs = (s) =>
+    new Date(pick(s, ['createdAt', 'startedAt', 'readyAt', 'startTime'])).getTime();
+  if (all.some((s) => Number.isNaN(createdMs(s))))
+    die('a session has no readable start date — refusing to guess usage.');
   const inCycle = all.filter((s) => createdMs(s) >= cycle.getTime());
-  if ((data?.pageInfo?.hasNextPage || all.length >= 100) && inCycle.length === all.length) die('100+ sessions this cycle — list may be truncated; refusing to guess usage.');
+  if ((data?.pageInfo?.hasNextPage || all.length >= 100) && inCycle.length === all.length)
+    die('100+ sessions this cycle — list may be truncated; refusing to guess usage.');
   const now = Date.now();
   let used = 0;
   const running = [];
   for (const s of inCycle) {
     const m = sessionMinutes(s, now);
-    if (m === null) die(`can't compute duration for session ${pick(s, ['id', 'name']) ?? '?'} — refusing to guess usage.`);
+    if (m === null)
+      die(
+        `can't compute duration for session ${pick(s, ['id', 'name']) ?? '?'} — refusing to guess usage.`,
+      );
     used += Math.ceil(m); // round every session UP to a whole minute
     const status = String(pick(s, ['status', 'state']) ?? '').toLowerCase();
-    if (['new', 'queued', 'starting', 'in-progress', 'in_progress', 'running'].includes(status)) running.push(s);
+    if (['new', 'queued', 'starting', 'in-progress', 'in_progress', 'running'].includes(status))
+      running.push(s);
   }
   // Sessions started before this cycle but still running are also stopped by `stop`.
   for (const s of all) {
     if (inCycle.includes(s)) continue;
     const status = String(pick(s, ['status', 'state']) ?? '').toLowerCase();
-    if (['new', 'queued', 'starting', 'in-progress', 'in_progress', 'running'].includes(status)) running.push(s);
+    if (['new', 'queued', 'starting', 'in-progress', 'in_progress', 'running'].includes(status))
+      running.push(s);
   }
   return { used, running, sessions: inCycle.length, after };
 }
@@ -137,7 +147,15 @@ function status() {
   const left = HARD_CAP - u.used;
   console.log(
     JSON.stringify(
-      { cycleStart: u.after, sessions: u.sessions, usedMin: u.used, hardCapMin: HARD_CAP, includedMin: INCLUDED, leftMin: left, running: u.running.map((s) => pick(s, ['id'])) },
+      {
+        cycleStart: u.after,
+        sessions: u.sessions,
+        usedMin: u.used,
+        hardCapMin: HARD_CAP,
+        includedMin: INCLUDED,
+        leftMin: left,
+        running: u.running.map((s) => pick(s, ['id'])),
+      },
       null,
       2,
     ),
@@ -164,16 +182,32 @@ function stop(id) {
 
 function start(argv) {
   const s = status();
-  if (s.running.length) die(`a session is already running (${s.running.map((r) => pick(r, ['id'])).join(', ')}). Stop it first.`);
-  if (s.left < MIN_TO_START) die(`only ${s.left} min left of the ${HARD_CAP}-min hard cap this cycle. Ask the founder.`, 3);
+  if (s.running.length)
+    die(
+      `a session is already running (${s.running.map((r) => pick(r, ['id'])).join(', ')}). Stop it first.`,
+    );
+  if (s.left < MIN_TO_START)
+    die(`only ${s.left} min left of the ${HARD_CAP}-min hard cap this cycle. Ask the founder.`, 3);
   const minutes = Math.min(MAX_SESSION, s.left);
-  const passthrough = argv.filter((a) => !a.startsWith('--max-duration-minutes') && !a.startsWith('--max-idle-time-minutes'));
+  const passthrough = argv.filter(
+    (a) => !a.startsWith('--max-duration-minutes') && !a.startsWith('--max-idle-time-minutes'),
+  );
   const args = [
-    'simulator:start', '--platform', 'ios', '--type', 'agent-device', '--non-interactive',
-    '--max-duration-minutes', String(minutes), '--max-idle-time-minutes', String(MAX_IDLE),
+    'simulator:start',
+    '--platform',
+    'ios',
+    '--type',
+    'agent-device',
+    '--non-interactive',
+    '--max-duration-minutes',
+    String(minutes),
+    '--max-idle-time-minutes',
+    String(MAX_IDLE),
     ...passthrough,
   ];
-  console.log(`starting session capped at ${minutes} min (idle stop ${MAX_IDLE} min); ${s.left} min left before hard cap`);
+  console.log(
+    `starting session capped at ${minutes} min (idle stop ${MAX_IDLE} min); ${s.left} min left before hard cap`,
+  );
   process.stdout.write(eas(args));
   console.log('\nREMEMBER: run "node scripts/sim-budget.mjs stop" as soon as you are done.');
 }
@@ -181,5 +215,10 @@ function start(argv) {
 const [cmd, ...rest] = process.argv.slice(2);
 if (cmd === 'status') status();
 else if (cmd === 'start') start(rest);
-else if (cmd === 'stop') stop(rest[rest.indexOf('--id') + 1] && rest.includes('--id') ? rest[rest.indexOf('--id') + 1] : undefined);
+else if (cmd === 'stop')
+  stop(
+    rest[rest.indexOf('--id') + 1] && rest.includes('--id')
+      ? rest[rest.indexOf('--id') + 1]
+      : undefined,
+  );
 else die('usage: sim-budget.mjs status | start --build-id <id> [--name ..] | stop [--id <id>]', 1);

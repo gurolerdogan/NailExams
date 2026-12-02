@@ -7,7 +7,14 @@ import type { ExamLevel } from '../../types/models';
 
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'OnboardingExamLevel'>;
 
-const LEVELS: { label: string; value: ExamLevel; age: string; subjects: string; topics: string; desc: string }[] = [
+const LEVELS: {
+  label: string;
+  value: ExamLevel;
+  age: string;
+  subjects: string;
+  topics: string;
+  desc: string;
+}[] = [
   {
     label: 'GCSE',
     value: 'GCSE',
@@ -37,7 +44,6 @@ export default function OnboardingExamLevelScreen({ navigation }: Props) {
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.container}>
-
         {/* Hero */}
         <View style={styles.hero}>
           <Image
@@ -107,7 +113,6 @@ export default function OnboardingExamLevelScreen({ navigation }: Props) {
             <Text style={styles.nextBtnText}>Continue →</Text>
           </Pressable>
         </View>
-
       </View>
     </SafeAreaView>
   );
@@ -124,7 +129,13 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     marginBottom: 18,
   },
-  title: { fontSize: 22, fontWeight: '700', color: '#1C1C1E', marginBottom: 8, textAlign: 'center' },
+  title: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#1C1C1E',
+    marginBottom: 8,
+    textAlign: 'center',
+  },
   subtitle: { fontSize: 14, color: '#888', textAlign: 'center', lineHeight: 21 },
 
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginBottom: 28 },

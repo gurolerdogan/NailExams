@@ -29,14 +29,14 @@ import {
 import { computeWeeklyStats, weekStartOf } from '../../utils/weeklyCard';
 
 export const WINDOW_DAYS = 10;
-export const DEFAULT_MINUTES = 18 * 60;      // 18:00
-export const EARLIEST_MINUTES = 7 * 60;      // 07:00
-export const LATEST_MINUTES = 21 * 60 + 30;  // 21:30
-export const BACKOFF_AFTER = 2;              // ignored reminders before every-other-day
-export const MIN_SAMPLE_DAYS = 3;            // check-in days needed before we trust the learned time
+export const DEFAULT_MINUTES = 18 * 60; // 18:00
+export const EARLIEST_MINUTES = 7 * 60; // 07:00
+export const LATEST_MINUTES = 21 * 60 + 30; // 21:30
+export const BACKOFF_AFTER = 2; // ignored reminders before every-other-day
+export const MIN_SAMPLE_DAYS = 3; // check-in days needed before we trust the learned time
 export const LEARN_LOOKBACK_DAYS = 28;
 export const ROUND_TO_MINUTES = 15;
-export const WEEKLY_HOUR = 20;               // Sunday 8pm
+export const WEEKLY_HOUR = 20; // Sunday 8pm
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -139,7 +139,8 @@ export function learnUsualMinutes(attempts: PracticeAttempt[], now: Date): numbe
   if (samples.length < MIN_SAMPLE_DAYS) return DEFAULT_MINUTES;
 
   const mid = Math.floor(samples.length / 2);
-  const median = samples.length % 2 ? samples[mid] : Math.round((samples[mid - 1] + samples[mid]) / 2);
+  const median =
+    samples.length % 2 ? samples[mid] : Math.round((samples[mid - 1] + samples[mid]) / 2);
   const rounded = Math.floor(median / ROUND_TO_MINUTES) * ROUND_TO_MINUTES;
   return Math.min(LATEST_MINUTES, Math.max(EARLIEST_MINUTES, rounded));
 }
@@ -171,7 +172,11 @@ export function remindersAreOver(examDates: ExamDate[] | undefined, now: Date): 
 // ── Back-off ────────────────────────────────────────────────────────────────
 
 /** Delivered main reminders since the student's last check-in. */
-export function ignoredSinceLastCheckin(sentTimes: number[], attempts: PracticeAttempt[], now: Date): number {
+export function ignoredSinceLastCheckin(
+  sentTimes: number[],
+  attempts: PracticeAttempt[],
+  now: Date,
+): number {
   const lastCheckin = attempts.reduce((m, a) => Math.max(m, a.ts), 0);
   return sentTimes.filter((t) => t > lastCheckin && t <= now.getTime()).length;
 }
@@ -234,8 +239,11 @@ export function buildReminderSchedule(input: ReminderInput): ReminderSlot[] {
 
   let ignored = ignoredSinceLastCheckin(input.sentTimes, attempts, now);
   const lastCheckin = attempts.reduce((m, a) => Math.max(m, a.ts), 0);
-  const lastSent = input.sentTimes.filter((t) => t > lastCheckin && t <= now.getTime()).sort((a, b) => b - a)[0];
-  let lastSlotDay: number | null = lastSent !== undefined ? dayDiff(today, new Date(lastSent)) : null;
+  const lastSent = input.sentTimes
+    .filter((t) => t > lastCheckin && t <= now.getTime())
+    .sort((a, b) => b - a)[0];
+  let lastSlotDay: number | null =
+    lastSent !== undefined ? dayDiff(today, new Date(lastSent)) : null;
 
   const slots: ReminderSlot[] = [];
   for (let d = 0; d < WINDOW_DAYS; d++) {
@@ -344,5 +352,10 @@ export function buildWeeklySummary(
   }
   const pool = stats.turnedGreen.length > 0 ? WEEKLY_SUMMARY_GREEN : WEEKLY_SUMMARY;
   const msg = pick(pool, seed);
-  return { date, title: fill(msg.title, vars), body: fill(msg.body, vars), data: { type: 'weekly' } };
+  return {
+    date,
+    title: fill(msg.title, vars),
+    body: fill(msg.body, vars),
+    data: { type: 'weekly' },
+  };
 }

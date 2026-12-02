@@ -7,9 +7,9 @@
 const TIPS_LOW: string[] = [
   'Close your notes and write out everything you remember about this topic. Then check what you missed.',
   'Can you explain this topic to an imaginary 12-year-old? Start talking and see where you get stuck.',
-  'Write the key idea in one sentence without jargon. If you can\'t, that\'s the gap to work on.',
+  "Write the key idea in one sentence without jargon. If you can't, that's the gap to work on.",
   'Draw a diagram that shows how the parts of this topic connect. No labels allowed at first.',
-  'Make a quick mind-map from scratch — don\'t look at your notes until you\'re done.',
+  "Make a quick mind-map from scratch — don't look at your notes until you're done.",
   'Write down three questions this topic should answer. Can you answer all three from memory?',
 ];
 
@@ -23,7 +23,7 @@ const TIPS_MID: string[] = [
 ];
 
 const TIPS_FAST_LANE: string[] = [
-  'You\'ve studied this several times — try a completely different format. Draw a diagram instead of writing notes.',
+  "You've studied this several times — try a completely different format. Draw a diagram instead of writing notes.",
   'Teach it out loud to the room. Speaking activates different memory pathways than reading.',
   'Find one past paper question on this topic and do it under timed conditions. Struggle is the signal.',
   'Write down exactly what confuses you about this topic. Naming the confusion is step one.',
@@ -44,11 +44,7 @@ function hashTopicId(topicId: string): number {
  * The same student always sees the same tip for the same topic
  * at the same confidence level — it only changes when confidence improves.
  */
-export function getTipForSession(
-  confidence: number,
-  isFastLane: boolean,
-  topicId: string,
-): string {
+export function getTipForSession(confidence: number, isFastLane: boolean, topicId: string): string {
   const hash = hashTopicId(topicId + String(confidence) + String(isFastLane));
 
   if (isFastLane) {

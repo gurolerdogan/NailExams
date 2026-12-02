@@ -20,11 +20,17 @@ beforeEach(async () => {
 afterEach(() => jest.useRealTimers());
 
 it('a 1.8 student who saw streak_3/7/30 keeps all three with no qualifying 2.0 history', async () => {
-  await AsyncStorage.setItem(`${STORAGE_KEYS.badgesSeenV1}_u1`, JSON.stringify(['streak_3', 'streak_7', 'streak_30']));
+  await AsyncStorage.setItem(
+    `${STORAGE_KEYS.badgesSeenV1}_u1`,
+    JSON.stringify(['streak_3', 'streak_7', 'streak_30']),
+  );
   // one check-in only: the re-based rules alone would award none of them
-  await AsyncStorage.setItem(`NE_ATTEMPTS_V1_u1`, JSON.stringify([
-    { id: 'a', subjectId: 's', topicId: 't', ts: Date.now() - 1000, confidence: 3 },
-  ]));
+  await AsyncStorage.setItem(
+    `NE_ATTEMPTS_V1_u1`,
+    JSON.stringify([
+      { id: 'a', subjectId: 's', topicId: 't', ts: Date.now() - 1000, confidence: 3 },
+    ]),
+  );
   const earned = await loadEarnedBadgeIds();
   expect(earned).toEqual(expect.arrayContaining(['streak_3', 'streak_7', 'streak_30']));
   expect(await checkForNewBadges()).not.toEqual(expect.arrayContaining(['streak_3']));
@@ -40,6 +46,8 @@ it('a brand-new student does not get them for free', async () => {
 it('no badge copy uses streak / in-a-row / loss language', () => {
   for (const b of BADGE_CATALOG) {
     if (!b.id.startsWith('streak_')) continue;
-    expect(`${b.name} ${b.description}`).not.toMatch(/streak|in a row|every day|don.t|lose|miss|break/i);
+    expect(`${b.name} ${b.description}`).not.toMatch(
+      /streak|in a row|every day|don.t|lose|miss|break/i,
+    );
   }
 });

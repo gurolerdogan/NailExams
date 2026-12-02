@@ -24,7 +24,8 @@ type FirebaseExtra = {
 };
 
 function getExtra(): FirebaseExtra {
-  const expoConfig = Constants.expoConfig ?? (Constants.manifest2?.extra?.expoClient as any) ?? Constants.manifest;
+  const expoConfig =
+    Constants.expoConfig ?? (Constants.manifest2?.extra?.expoClient as any) ?? Constants.manifest;
   return ((expoConfig as any)?.extra ?? {}) as FirebaseExtra;
 }
 
@@ -46,12 +47,12 @@ export function getFirebaseApp(): FirebaseApp {
   const firebase = extra.firebase ?? {};
 
   const cfg = {
-    apiKey:            firebase.apiKey            ?? '',
-    authDomain:        firebase.authDomain        ?? '',
-    projectId:         firebase.projectId         ?? '',
-    storageBucket:     firebase.storageBucket     ?? '',
+    apiKey: firebase.apiKey ?? '',
+    authDomain: firebase.authDomain ?? '',
+    projectId: firebase.projectId ?? '',
+    storageBucket: firebase.storageBucket ?? '',
     messagingSenderId: firebase.messagingSenderId ?? '',
-    appId:             firebase.appId             ?? '',
+    appId: firebase.appId ?? '',
   };
 
   assertFirebaseConfig(cfg);

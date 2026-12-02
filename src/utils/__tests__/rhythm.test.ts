@@ -9,18 +9,32 @@ jest.mock('@react-native-async-storage/async-storage', () => ({}));
 const NOW = new Date(2026, 11, 10, 15, 0);
 const at = (m: number, d: number, h = 18) => new Date(2026, m - 1, d, h, 0).getTime();
 let n = 0;
-const a = (ts: number, topicId = 't1'): PracticeAttempt => ({ id: `a${n++}`, subjectId: 's1', topicId, ts, confidence: 3 });
+const a = (ts: number, topicId = 't1'): PracticeAttempt => ({
+  id: `a${n++}`,
+  subjectId: 's1',
+  topicId,
+  ts,
+  confidence: 3,
+});
 
 describe('computeWeeklyRhythm', () => {
   it('counts distinct check-in days this Mon–Sun week, not check-ins', () => {
-    const r = computeWeeklyRhythm([a(at(12, 7)), a(at(12, 7, 20), 't2'), a(at(12, 9)), a(at(12, 6))], NOW, 5);
+    const r = computeWeeklyRhythm(
+      [a(at(12, 7)), a(at(12, 7, 20), 't2'), a(at(12, 9)), a(at(12, 6))],
+      NOW,
+      5,
+    );
     expect(r.daysThisWeek).toBe(2); // Sun 6 Dec belongs to last week
     expect(r.target).toBe(5);
     expect(rhythmLabel(r)).toBe('2 of 5 days');
   });
 
   it('a missed day never lowers anything (no loss aversion)', () => {
-    const before = computeWeeklyRhythm([a(at(12, 1)), a(at(12, 2)), a(at(12, 3))], new Date(2026, 11, 3, 21), 5);
+    const before = computeWeeklyRhythm(
+      [a(at(12, 1)), a(at(12, 2)), a(at(12, 3))],
+      new Date(2026, 11, 3, 21),
+      5,
+    );
     const after = computeWeeklyRhythm([a(at(12, 1)), a(at(12, 2)), a(at(12, 3))], NOW, 5); // a week later, nothing new
     expect(after.rhythmWeeks).toBe(before.rhythmWeeks);
     expect(after.revisionDays).toBe(before.revisionDays);
@@ -28,9 +42,14 @@ describe('computeWeeklyRhythm', () => {
 
   it('rhythm weeks need min(3, study days) check-in days, and need not be consecutive', () => {
     const attempts = [
-      a(at(11, 2)), a(at(11, 3)), a(at(11, 4)),       // week of 2 Nov: 3 days
-      a(at(11, 16)), a(at(11, 17)),                   // week of 16 Nov: 2 days
-      a(at(12, 7)), a(at(12, 8)), a(at(12, 9)),       // this week: 3 days
+      a(at(11, 2)),
+      a(at(11, 3)),
+      a(at(11, 4)), // week of 2 Nov: 3 days
+      a(at(11, 16)),
+      a(at(11, 17)), // week of 16 Nov: 2 days
+      a(at(12, 7)),
+      a(at(12, 8)),
+      a(at(12, 9)), // this week: 3 days
     ];
     expect(computeWeeklyRhythm(attempts, NOW, 5).rhythmWeeks).toBe(2);
     expect(computeWeeklyRhythm(attempts, NOW, 2).rhythmWeeks).toBe(3); // 2-day plan: 2 days is a rhythm
@@ -50,7 +69,13 @@ describe('computeWeeklyRhythm', () => {
 
 describe('rhythm popup copy (Children’s Code: no streak, no loss aversion, no "!")', () => {
   const banned = /streak|don.t|lose|lost|break|miss|tomorrow|keep it going|!/i;
-  it.each([[1, 5], [2, 5], [5, 5], [6, 5], [1, 1]])('%i of %i days', (days, target) => {
+  it.each([
+    [1, 5],
+    [2, 5],
+    [5, 5],
+    [6, 5],
+    [1, 1],
+  ])('%i of %i days', (days, target) => {
     const c = rhythmPopupCopy(days, target);
     expect(`${c.title} ${c.body}`).not.toMatch(banned);
   });
@@ -67,7 +92,11 @@ describe('rhythm popup copy (Children’s Code: no streak, no loss aversion, no 
 });
 
 describe('re-based streak badges', () => {
-  const rhythm = (rhythmWeeks: number, revisionDays: number) => ({ daysThisWeek: 0, rhythmWeeks, revisionDays });
+  const rhythm = (rhythmWeeks: number, revisionDays: number) => ({
+    daysThisWeek: 0,
+    rhythmWeeks,
+    revisionDays,
+  });
   const earned = (r: ReturnType<typeof rhythm>) => computeEarnedBadges([], [], [], null, r, null);
 
   it('streak_3 = one week with a rhythm; streak_7 = 4 weeks; streak_30 = 30 different days', () => {

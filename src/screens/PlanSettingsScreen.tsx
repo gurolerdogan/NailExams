@@ -20,7 +20,12 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { usePlus } from '../context/PlusContext';
 import { loadTopics } from '../services/storage/nailexamsStorage';
-import { loadPlanConfig, savePlanConfig, savePlan, loadPlan } from '../services/storage/planStorage';
+import {
+  loadPlanConfig,
+  savePlanConfig,
+  savePlan,
+  loadPlan,
+} from '../services/storage/planStorage';
 import { loadAttempts } from '../services/storage/practiceStorage';
 import { generatePlan } from '../services/plan/generateWeeklyPlan';
 import { logEvent } from '../services/logging/logEvent';
@@ -30,6 +35,8 @@ import type { PlanConfig, PlanSession, TopicOrder, WeeklyPlan } from '../types/p
 import type { Topic } from '../types/models';
 import type { AppTabParamList } from '../navigation/TabNavigator';
 import { TILE_PALETTE } from '../constants/palette';
+import { planExamDatesFromProfile, topicAwarePapersFor } from '../utils/examDates';
+import { topicsForPlan } from '../utils/readiness';
 import type { Theme } from '../themes';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -59,8 +66,18 @@ const DEFAULT_CONFIG: PlanConfig = {
 };
 
 const MONTH_NAMES = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
 const DAY_HEADERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
@@ -91,7 +108,10 @@ function createStyles(theme: Theme) {
       marginBottom: 4,
     },
     modeOption: {
-      flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: 'center',
+      flex: 1,
+      paddingVertical: 9,
+      borderRadius: 10,
+      alignItems: 'center',
     },
     modeOptionActive: { backgroundColor: theme.colors.buttonPrimaryBg },
     modeOptionText: { fontSize: 13, fontWeight: '500', color: theme.colors.pillInactiveText },
@@ -99,74 +119,146 @@ function createStyles(theme: Theme) {
 
     // Section label
     sectionLabel: {
-      fontSize: 11, fontWeight: '600', textTransform: 'uppercase',
-      letterSpacing: 0.6, color: theme.colors.sectionLabel,
-      marginTop: 24, marginBottom: 8, marginLeft: 2,
+      fontSize: 11,
+      fontWeight: '600',
+      textTransform: 'uppercase',
+      letterSpacing: 0.6,
+      color: theme.colors.sectionLabel,
+      marginTop: 24,
+      marginBottom: 8,
+      marginLeft: 2,
     },
 
     // Chips
     chipRow: { flexDirection: 'row', gap: 8 },
     chip: {
-      flex: 1, backgroundColor: theme.colors.cardBg, borderRadius: theme.radii.button, paddingVertical: 11,
-      alignItems: 'center', borderWidth: 1, borderColor: theme.colors.cardBorder,
+      flex: 1,
+      backgroundColor: theme.colors.cardBg,
+      borderRadius: theme.radii.button,
+      paddingVertical: 11,
+      alignItems: 'center',
+      borderWidth: 1,
+      borderColor: theme.colors.cardBorder,
     },
     chipSquare: {
-      width: 60, height: 48, backgroundColor: theme.colors.cardBg, borderRadius: theme.radii.button,
-      alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.colors.cardBorder,
+      width: 60,
+      height: 48,
+      backgroundColor: theme.colors.cardBg,
+      borderRadius: theme.radii.button,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: theme.colors.cardBorder,
     },
-    chipActive: { backgroundColor: theme.colors.buttonPrimaryBg, borderColor: theme.colors.buttonPrimaryBg },
+    chipActive: {
+      backgroundColor: theme.colors.buttonPrimaryBg,
+      borderColor: theme.colors.buttonPrimaryBg,
+    },
     chipText: { fontSize: 14, fontWeight: '500', color: theme.colors.textPrimary },
     chipTextActive: { color: theme.colors.buttonPrimaryText },
 
     // Auto — subjects card
     card: { backgroundColor: theme.colors.cardBg, borderRadius: 16, overflow: 'hidden' },
     subjectRow: {
-      flexDirection: 'row', alignItems: 'center',
-      paddingHorizontal: 14, paddingVertical: 12, gap: 10,
-      borderBottomWidth: 0.5, borderBottomColor: theme.colors.divider,
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      gap: 10,
+      borderBottomWidth: 0.5,
+      borderBottomColor: theme.colors.divider,
     },
     subjectRowLast: { borderBottomWidth: 0 },
     subjectDot: {
-      width: 28, height: 28, borderRadius: 8,
-      alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+      width: 28,
+      height: 28,
+      borderRadius: 8,
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
     },
     subjectDotInner: { width: 8, height: 8, borderRadius: 4 },
     subjectName: { flex: 1, fontSize: 14, fontWeight: '500', color: theme.colors.textPrimary },
     subjectCount: { fontSize: 12, color: theme.colors.textMuted },
     checkbox: {
-      width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: theme.colors.cardBorder,
-      alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+      width: 22,
+      height: 22,
+      borderRadius: 6,
+      borderWidth: 1.5,
+      borderColor: theme.colors.cardBorder,
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
     },
-    checkboxChecked: { backgroundColor: theme.colors.buttonPrimaryBg, borderColor: theme.colors.buttonPrimaryBg },
+    checkboxChecked: {
+      backgroundColor: theme.colors.buttonPrimaryBg,
+      borderColor: theme.colors.buttonPrimaryBg,
+    },
     checkmark: { fontSize: 12, color: theme.colors.buttonPrimaryText, fontWeight: '700' },
     emptyHint: { padding: 16, fontSize: 13, color: theme.colors.textMuted, textAlign: 'center' },
 
     // Auto — topic order cards
     orderCard: {
-      flexDirection: 'row', alignItems: 'flex-start', gap: 12,
-      backgroundColor: theme.colors.cardBg, borderRadius: 14, padding: 14, marginBottom: 8,
-      borderWidth: 1.5, borderColor: 'transparent',
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 12,
+      backgroundColor: theme.colors.cardBg,
+      borderRadius: 14,
+      padding: 14,
+      marginBottom: 8,
+      borderWidth: 1.5,
+      borderColor: 'transparent',
     },
     orderCardActive: { borderColor: theme.colors.buttonPrimaryBg },
-    orderTitle: { fontSize: 14, fontWeight: '600', color: theme.colors.textPrimary, marginBottom: 3 },
+    orderTitle: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: theme.colors.textPrimary,
+      marginBottom: 3,
+    },
     orderDesc: { fontSize: 12, color: theme.colors.textSecondary, lineHeight: 18 },
     radio: {
-      width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: theme.colors.cardBorder,
-      alignItems: 'center', justifyContent: 'center', marginTop: 1, flexShrink: 0,
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      borderWidth: 1.5,
+      borderColor: theme.colors.cardBorder,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 1,
+      flexShrink: 0,
     },
     radioSelected: { borderColor: theme.colors.buttonPrimaryBg },
-    radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: theme.colors.buttonPrimaryBg },
+    radioDot: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+      backgroundColor: theme.colors.buttonPrimaryBg,
+    },
 
     estimate: {
-      textAlign: 'center', fontSize: 12, color: theme.colors.textSecondary,
-      marginTop: 16, marginBottom: 8, lineHeight: 18,
+      textAlign: 'center',
+      fontSize: 12,
+      color: theme.colors.textSecondary,
+      marginTop: 16,
+      marginBottom: 8,
+      lineHeight: 18,
     },
-    warning: { textAlign: 'center', fontSize: 12, color: '#E24B4A', marginTop: 16, marginBottom: 8 },
+    warning: {
+      textAlign: 'center',
+      fontSize: 12,
+      color: '#E24B4A',
+      marginTop: 16,
+      marginBottom: 8,
+    },
 
     // Shared primary button
     primaryBtn: {
-      backgroundColor: theme.colors.buttonPrimaryBg, borderRadius: 16, paddingVertical: 15,
-      alignItems: 'center', marginTop: 8,
+      backgroundColor: theme.colors.buttonPrimaryBg,
+      borderRadius: 16,
+      paddingVertical: 15,
+      alignItems: 'center',
+      marginTop: 8,
     },
     primaryBtnDisabled: { opacity: 0.4 },
     primaryBtnText: { fontSize: 15, fontWeight: '600', color: theme.colors.buttonPrimaryText },
@@ -174,20 +266,29 @@ function createStyles(theme: Theme) {
     // Manual — calendar
     calendarCard: { backgroundColor: theme.colors.cardBg, borderRadius: 16, padding: 14 },
     monthHeader: {
-      flexDirection: 'row', alignItems: 'center',
-      justifyContent: 'space-between', marginBottom: 10,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 10,
     },
     monthNavBtn: { padding: 6 },
     monthNavText: { fontSize: 22, color: '#185FA5', fontWeight: '300' },
     monthLabel: { fontSize: 14, fontWeight: '600', color: theme.colors.textPrimary },
     calGrid: { flexDirection: 'row', flexWrap: 'wrap' },
     calDayHeader: {
-      width: '14.28%', textAlign: 'center', fontSize: 10,
-      fontWeight: '500', color: theme.colors.textMuted, paddingBottom: 6,
+      width: '14.28%',
+      textAlign: 'center',
+      fontSize: 10,
+      fontWeight: '500',
+      color: theme.colors.textMuted,
+      paddingBottom: 6,
     },
     calDayCell: {
-      width: '14.28%', aspectRatio: 1,
-      alignItems: 'center', justifyContent: 'center', borderRadius: 8,
+      width: '14.28%',
+      aspectRatio: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 8,
     },
     calDayCellOut: { opacity: 0.2 },
     calDayCellToday: { backgroundColor: theme.colors.buttonPrimaryBg },
@@ -201,49 +302,80 @@ function createStyles(theme: Theme) {
     dot: { width: 4, height: 4, borderRadius: 2 },
 
     manualCount: {
-      textAlign: 'center', fontSize: 12, color: theme.colors.textSecondary,
-      marginTop: 14, marginBottom: 4, lineHeight: 18,
+      textAlign: 'center',
+      fontSize: 12,
+      color: theme.colors.textSecondary,
+      marginTop: 14,
+      marginBottom: 4,
+      lineHeight: 18,
     },
 
     // Sheet
     sheetOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
     sheet: {
-      backgroundColor: theme.colors.cardBg, borderTopLeftRadius: 24, borderTopRightRadius: 24,
-      paddingTop: 12, height: SHEET_HEIGHT,
+      backgroundColor: theme.colors.cardBg,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      paddingTop: 12,
+      height: SHEET_HEIGHT,
     },
     sheetHandle: {
-      width: 36, height: 4, backgroundColor: theme.colors.cardBorder, borderRadius: 2,
-      alignSelf: 'center', marginBottom: 12,
+      width: 36,
+      height: 4,
+      backgroundColor: theme.colors.cardBorder,
+      borderRadius: 2,
+      alignSelf: 'center',
+      marginBottom: 12,
     },
     sheetHeader: {
-      flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between',
-      paddingHorizontal: 16, paddingBottom: 12,
-      borderBottomWidth: 0.5, borderBottomColor: theme.colors.divider,
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      paddingHorizontal: 16,
+      paddingBottom: 12,
+      borderBottomWidth: 0.5,
+      borderBottomColor: theme.colors.divider,
     },
     sheetTitle: { fontSize: 16, fontWeight: '600', color: theme.colors.textPrimary },
     sheetSubtitle: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 },
     sheetDoneBtn: {
-      backgroundColor: theme.colors.buttonPrimaryBg, borderRadius: 10,
-      paddingHorizontal: 14, paddingVertical: 7, marginTop: 2,
+      backgroundColor: theme.colors.buttonPrimaryBg,
+      borderRadius: 10,
+      paddingHorizontal: 14,
+      paddingVertical: 7,
+      marginTop: 2,
     },
     sheetDoneBtnText: { fontSize: 13, fontWeight: '600', color: theme.colors.buttonPrimaryText },
     sheetScroll: { flex: 1 },
     sheetEmpty: {
-      textAlign: 'center', color: theme.colors.textMuted, fontSize: 13, padding: 32,
+      textAlign: 'center',
+      color: theme.colors.textMuted,
+      fontSize: 13,
+      padding: 32,
     },
     sheetSubjectHeader: {
-      flexDirection: 'row', alignItems: 'center', gap: 8,
-      paddingHorizontal: 16, paddingVertical: 8, marginTop: 6,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      marginTop: 6,
     },
     sheetSubjectDot: { width: 8, height: 8, borderRadius: 4 },
     sheetSubjectName: {
-      fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5,
+      fontSize: 11,
+      fontWeight: '700',
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
     },
     sheetTopicRow: {
-      flexDirection: 'row', alignItems: 'center',
-      paddingHorizontal: 16, paddingVertical: 13,
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      paddingVertical: 13,
       backgroundColor: theme.colors.cardBg,
-      borderBottomWidth: 0.5, borderBottomColor: theme.colors.divider,
+      borderBottomWidth: 0.5,
+      borderBottomColor: theme.colors.divider,
     },
     sheetTopicRowSelected: { backgroundColor: '#F0FDF4' },
     sheetTopicRowLast: { borderBottomWidth: 0 },
@@ -267,21 +399,21 @@ export default function PlanSettingsScreen() {
 
   // ── shared ───────────────────────────────────────────────────────────────────
   const [planMode, setPlanMode] = useState<PlanMode>('auto');
-  const [topics, setTopics]     = useState<Topic[]>([]);
-  const [busy, setBusy]         = useState(false);
+  const [topics, setTopics] = useState<Topic[]>([]);
+  const [busy, setBusy] = useState(false);
   const [hasActivePlan, setHasActivePlan] = useState(false);
 
   // ── auto-generate ────────────────────────────────────────────────────────────
   const [config, setConfig] = useState<PlanConfig>(DEFAULT_CONFIG);
 
   // ── manual plan ──────────────────────────────────────────────────────────────
-  const [manualDuration, setManualDuration]   = useState<30 | 60 | 90>(30);
-  const [manualSessions, setManualSessions]   = useState<PlanSession[]>([]);
-  const [calMonth, setCalMonth]               = useState(() => new Date().getMonth());
-  const [calYear, setCalYear]                 = useState(() => new Date().getFullYear());
+  const [manualDuration, setManualDuration] = useState<30 | 60 | 90>(30);
+  const [manualSessions, setManualSessions] = useState<PlanSession[]>([]);
+  const [calMonth, setCalMonth] = useState(() => new Date().getMonth());
+  const [calYear, setCalYear] = useState(() => new Date().getFullYear());
 
   // sheet
-  const [sheetDay, setSheetDay]         = useState<string | null>(null);
+  const [sheetDay, setSheetDay] = useState<string | null>(null);
   const [sheetVisible, setSheetVisible] = useState(false);
   const slideAnim = useRef(new Animated.Value(500)).current;
 
@@ -294,7 +426,9 @@ export default function PlanSettingsScreen() {
 
   const load = useCallback(async () => {
     const [savedConfig, allTopics, existingPlan] = await Promise.all([
-      loadPlanConfig(), loadTopics(), loadPlan(),
+      loadPlanConfig(),
+      loadTopics(),
+      loadPlan(),
     ]);
     setTopics(allTopics);
     setHasActivePlan(!!existingPlan && existingPlan.sessions.length > 0);
@@ -304,14 +438,18 @@ export default function PlanSettingsScreen() {
         ? savedConfig.subjectIds.filter((id) => currentSubjects.some((s) => s.id === id))
         : currentSubjects.map((s) => s.id);
     setConfig({ ...savedConfig, subjectIds });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // intentionally empty — uses subjectsRef to avoid reset on context re-renders
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   // ── date anchors ─────────────────────────────────────────────────────────────
   const today = useMemo(() => {
-    const d = new Date(); d.setHours(0, 0, 0, 0); return d;
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d;
   }, []);
 
   const planStartISO = useMemo(() => toISODate(today), [today]);
@@ -330,10 +468,15 @@ export default function PlanSettingsScreen() {
 
   const totalTopics = config.subjectIds.reduce((acc, id) => acc + topicCountFor(id), 0);
   const plannedSlots = estimatePlanSessions(
-    today, config.durationDays, config.studyDays, config.topicsPerDay, Infinity,
+    today,
+    config.durationDays,
+    config.studyDays,
+    config.topicsPerDay,
+    Infinity,
   );
   const estimatedSessions = Math.min(plannedSlots, totalTopics);
-  const canGenerate = config.subjectIds.length > 0 && totalTopics > 0 && config.studyDays.length > 0;
+  const canGenerate =
+    config.subjectIds.length > 0 && totalTopics > 0 && config.studyDays.length > 0;
 
   const toggleSubject = (id: string) =>
     setConfig((prev) => ({
@@ -355,15 +498,21 @@ export default function PlanSettingsScreen() {
   const changeCalMonth = (dir: 1 | -1) => {
     let m = calMonth + dir;
     let y = calYear;
-    if (m > 11) { m = 0; y++; }
-    if (m < 0)  { m = 11; y--; }
+    if (m > 11) {
+      m = 0;
+      y++;
+    }
+    if (m < 0) {
+      m = 11;
+      y--;
+    }
     setCalMonth(m);
     setCalYear(y);
   };
 
   const calendarCells = useMemo(() => {
     const firstDay = new Date(calYear, calMonth, 1);
-    const offset   = dayOfWeekMon(firstDay);
+    const offset = dayOfWeekMon(firstDay);
     const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
     const cells: Array<{ day: number | null }> = [];
     for (let i = 0; i < offset; i++) cells.push({ day: null });
@@ -373,7 +522,7 @@ export default function PlanSettingsScreen() {
 
   const sessionDotsByDate = useMemo(() => {
     const idxOf = new Map(subjects.map((s, i) => [s.id, i]));
-    const map   = new Map<string, string[]>();
+    const map = new Map<string, string[]>();
     for (const s of manualSessions) {
       const dots = map.get(s.date) ?? [];
       if (dots.length < 3) {
@@ -391,14 +540,22 @@ export default function PlanSettingsScreen() {
     setSheetVisible(true);
     slideAnim.setValue(500);
     Animated.spring(slideAnim, {
-      toValue: 0, useNativeDriver: true, damping: 22, stiffness: 180,
+      toValue: 0,
+      useNativeDriver: true,
+      damping: 22,
+      stiffness: 180,
     }).start();
   };
 
   const closeSheet = () => {
     Animated.timing(slideAnim, {
-      toValue: 500, duration: 220, useNativeDriver: true,
-    }).start(() => { setSheetVisible(false); setSheetDay(null); });
+      toValue: 500,
+      duration: 220,
+      useNativeDriver: true,
+    }).start(() => {
+      setSheetVisible(false);
+      setSheetDay(null);
+    });
   };
 
   const isTopicInDay = (topicId: string) =>
@@ -412,7 +569,7 @@ export default function PlanSettingsScreen() {
       );
     } else {
       const subject = subjects.find((s) => s.id === subjectId)!;
-      const topic   = topics.find((t) => t.id === topicId)!;
+      const topic = topics.find((t) => t.id === topicId)!;
       if (!subject || !topic) return;
       const ts = now();
       setManualSessions((prev) => [
@@ -437,7 +594,18 @@ export default function PlanSettingsScreen() {
       setBusy(true);
       await savePlanConfig(config);
       const attempts = await loadAttempts();
-      const plan = generatePlan({ subjects, topics, config, attempts, examDates: profile?.examDates ?? [] });
+      const plan = generatePlan({
+        subjects,
+        topics: topicsForPlan({ subjects, topics, hiddenPaperIds: profile?.hiddenPaperIds }),
+        config,
+        attempts,
+        examDates: planExamDatesFromProfile(
+          subjects,
+          profile,
+          new Date(),
+          topicAwarePapersFor(topics),
+        ),
+      });
       await savePlan(plan);
       await logEvent('plan_generated', {
         durationDays: config.durationDays,
@@ -498,7 +666,7 @@ export default function PlanSettingsScreen() {
         sessions: manualSessions.length,
         durationDays: manualDuration,
       });
-      tabNav.goBack();      // pop PlanSettings so Settings tab shows SettingsHome on return
+      tabNav.goBack(); // pop PlanSettings so Settings tab shows SettingsHome on return
       tabNav.navigate('Plan');
     } catch (e: any) {
       Alert.alert('Failed to save plan', String(e?.message ?? e));
@@ -538,13 +706,15 @@ export default function PlanSettingsScreen() {
       <Text style={styles.sectionLabel}>Subjects</Text>
       <View style={styles.card}>
         {subjects.length === 0 ? (
-          <Text style={styles.emptyHint}>No subjects yet. Add some in Settings → Edit Subjects.</Text>
+          <Text style={styles.emptyHint}>
+            No subjects yet. Add some in Settings → Edit Subjects.
+          </Text>
         ) : (
           subjects.map((subject, idx) => {
-            const checked  = config.subjectIds.includes(subject.id);
-            const palette  = TILE_PALETTE[idx % TILE_PALETTE.length];
-            const count    = topicCountFor(subject.id);
-            const isLast   = idx === subjects.length - 1;
+            const checked = config.subjectIds.includes(subject.id);
+            const palette = TILE_PALETTE[idx % TILE_PALETTE.length];
+            const count = topicCountFor(subject.id);
+            const isLast = idx === subjects.length - 1;
             return (
               <Pressable
                 key={subject.id}
@@ -554,7 +724,9 @@ export default function PlanSettingsScreen() {
                 <View style={[styles.subjectDot, { backgroundColor: palette.bg }]}>
                   <View style={[styles.subjectDotInner, { backgroundColor: palette.text }]} />
                 </View>
-                <Text style={styles.subjectName} numberOfLines={1}>{subject.name}</Text>
+                <Text style={styles.subjectName} numberOfLines={1}>
+                  {subject.name}
+                </Text>
                 <Text style={styles.subjectCount}>{count} topics</Text>
                 <View style={[styles.checkbox, checked && styles.checkboxChecked]}>
                   {checked && <Text style={styles.checkmark}>✓</Text>}
@@ -603,7 +775,7 @@ export default function PlanSettingsScreen() {
 
       <Text style={styles.sectionLabel}>Study days</Text>
       <View style={styles.chipRow}>
-        {(['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] as const).map((label, i) => {
+        {(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const).map((label, i) => {
           const active = config.studyDays.includes(i);
           return (
             <Pressable
@@ -635,8 +807,7 @@ export default function PlanSettingsScreen() {
       {canGenerate ? (
         <Text style={styles.estimate}>
           ~{estimatedSessions} sessions across {config.durationDays} days
-          {estimatedSessions < plannedSlots
-            ? ' (topics run out before the end)' : ''}
+          {estimatedSessions < plannedSlots ? ' (topics run out before the end)' : ''}
         </Text>
       ) : (
         <Text style={styles.warning}>Select at least one subject to continue.</Text>
@@ -698,7 +869,9 @@ export default function PlanSettingsScreen() {
             >
               <Text style={styles.monthNavText}>‹</Text>
             </Pressable>
-            <Text style={styles.monthLabel}>{MONTH_NAMES[calMonth]} {calYear}</Text>
+            <Text style={styles.monthLabel}>
+              {MONTH_NAMES[calMonth]} {calYear}
+            </Text>
             <Pressable
               style={[styles.monthNavBtn, !canGoNext && { opacity: 0.25 }]}
               onPress={() => canGoNext && changeCalMonth(1)}
@@ -710,37 +883,41 @@ export default function PlanSettingsScreen() {
           {/* Day-of-week headers */}
           <View style={styles.calGrid}>
             {DAY_HEADERS.map((h, i) => (
-              <Text key={i} style={styles.calDayHeader}>{h}</Text>
+              <Text key={i} style={styles.calDayHeader}>
+                {h}
+              </Text>
             ))}
 
             {/* Day cells */}
             {calendarCells.map((cell, i) => {
               if (!cell.day) return <View key={`e-${i}`} style={styles.calDayCell} />;
               const iso = toISODate(new Date(calYear, calMonth, cell.day));
-              const inRange  = iso >= planStartISO && iso <= planEndISO;
-              const isToday  = iso === todayISO;
+              const inRange = iso >= planStartISO && iso <= planEndISO;
+              const isToday = iso === todayISO;
               const isActive = iso === sheetDay;
-              const dots     = sessionDotsByDate.get(iso) ?? [];
+              const dots = sessionDotsByDate.get(iso) ?? [];
               const hasSessions = dots.length > 0;
               return (
                 <Pressable
                   key={cell.day}
                   style={[
                     styles.calDayCell,
-                    !inRange          && styles.calDayCellOut,
-                    inRange && isToday   && styles.calDayCellToday,
+                    !inRange && styles.calDayCellOut,
+                    inRange && isToday && styles.calDayCellToday,
                     inRange && isActive && !isToday && styles.calDayCellActive,
                     inRange && hasSessions && !isToday && !isActive && styles.calDayCellHas,
                   ]}
                   disabled={!inRange}
                   onPress={() => openSheet(iso)}
                 >
-                  <Text style={[
-                    styles.calDayCellText,
-                    !inRange             && styles.calDayCellTextOut,
-                    inRange && isToday   && styles.calDayCellTextToday,
-                    inRange && isActive && !isToday && styles.calDayCellTextActive,
-                  ]}>
+                  <Text
+                    style={[
+                      styles.calDayCellText,
+                      !inRange && styles.calDayCellTextOut,
+                      inRange && isToday && styles.calDayCellTextToday,
+                      inRange && isActive && !isToday && styles.calDayCellTextActive,
+                    ]}
+                  >
                     {cell.day}
                   </Text>
                   {dots.length > 0 && (
@@ -763,7 +940,10 @@ export default function PlanSettingsScreen() {
         </Text>
 
         <Pressable
-          style={[styles.primaryBtn, (busy || manualSessions.length === 0) && styles.primaryBtnDisabled]}
+          style={[
+            styles.primaryBtn,
+            (busy || manualSessions.length === 0) && styles.primaryBtnDisabled,
+          ]}
           onPress={onFinishManual}
           disabled={busy || manualSessions.length === 0}
         >
@@ -777,13 +957,13 @@ export default function PlanSettingsScreen() {
   const renderSheet = () => {
     const dayLabel = sheetDay
       ? new Date(sheetDay + 'T00:00:00').toLocaleDateString(undefined, {
-          weekday: 'long', day: 'numeric', month: 'short',
+          weekday: 'long',
+          day: 'numeric',
+          month: 'short',
         })
       : '';
 
-    const hasAnyTopics = subjects.some(
-      (s) => topics.some((t) => t.subjectId === s.id),
-    );
+    const hasAnyTopics = subjects.some((s) => topics.some((t) => t.subjectId === s.id));
 
     return (
       <Modal visible={sheetVisible} transparent animationType="none" onRequestClose={closeSheet}>
@@ -806,7 +986,9 @@ export default function PlanSettingsScreen() {
             {/* Topic list */}
             <ScrollView style={styles.sheetScroll} showsVerticalScrollIndicator={false}>
               {!hasAnyTopics ? (
-                <Text style={styles.sheetEmpty}>No topics yet. Add subjects with topics first.</Text>
+                <Text style={styles.sheetEmpty}>
+                  No topics yet. Add subjects with topics first.
+                </Text>
               ) : (
                 subjects.map((subject, idx) => {
                   const palette = TILE_PALETTE[idx % TILE_PALETTE.length];
@@ -824,19 +1006,22 @@ export default function PlanSettingsScreen() {
                       </View>
                       {subjectTopics.map((topic, tidx) => {
                         const selected = isTopicInDay(topic.id);
-                        const isLast   = tidx === subjectTopics.length - 1;
+                        const isLast = tidx === subjectTopics.length - 1;
                         return (
                           <Pressable
                             key={topic.id}
                             style={[
                               styles.sheetTopicRow,
                               selected && styles.sheetTopicRowSelected,
-                              isLast   && styles.sheetTopicRowLast,
+                              isLast && styles.sheetTopicRowLast,
                             ]}
                             onPress={() => toggleTopic(subject.id, topic.id)}
                           >
                             <Text
-                              style={[styles.sheetTopicName, selected && styles.sheetTopicNameSelected]}
+                              style={[
+                                styles.sheetTopicName,
+                                selected && styles.sheetTopicNameSelected,
+                              ]}
                               numberOfLines={1}
                             >
                               {topic.name}
@@ -877,7 +1062,9 @@ export default function PlanSettingsScreen() {
                   setPlanMode(m);
                 }}
               >
-                <Text style={[styles.modeOptionText, planMode === m && styles.modeOptionTextActive]}>
+                <Text
+                  style={[styles.modeOptionText, planMode === m && styles.modeOptionTextActive]}
+                >
                   {m === 'auto' ? 'Auto-generate' : `Plan manually${locked ? ' ✦' : ''}`}
                 </Text>
               </Pressable>

@@ -13,15 +13,39 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
-jest.mock('expo-file-system/legacy', () => ({ documentDirectory: 'file:///docs/', deleteAsync: jest.fn(async () => {}) }));
+jest.mock('expo-file-system/legacy', () => ({
+  documentDirectory: 'file:///docs/',
+  deleteAsync: jest.fn(async () => {}),
+}));
 
 const DAY = 24 * 60 * 60 * 1000;
-const subject: Subject = { id: 's1', name: 'Biology', examLevel: 'GCSE', createdAt: 0, updatedAt: 0 };
-const topic = (id: string, confidence: Topic['confidence'] = 0, lastPracticedAt?: number): Topic =>
-  ({ id, subjectId: 's1', name: `Cells: ${id}`, confidence, lastPracticedAt, createdAt: 0, updatedAt: 0 });
+const subject: Subject = {
+  id: 's1',
+  name: 'Biology',
+  examLevel: 'GCSE',
+  createdAt: 0,
+  updatedAt: 0,
+};
+const topic = (
+  id: string,
+  confidence: Topic['confidence'] = 0,
+  lastPracticedAt?: number,
+): Topic => ({
+  id,
+  subjectId: 's1',
+  name: `Cells: ${id}`,
+  confidence,
+  lastPracticedAt,
+  createdAt: 0,
+  updatedAt: 0,
+});
 const many = Array.from({ length: 60 }, (_, i) => topic(`t${i}`));
 const config: PlanConfig = {
-  durationDays: 30, subjectIds: ['s1'], topicsPerDay: 2, topicOrder: 'subjects-first', studyDays: [0, 1, 2, 3, 4],
+  durationDays: 30,
+  subjectIds: ['s1'],
+  topicsPerDay: 2,
+  topicOrder: 'subjects-first',
+  studyDays: [0, 1, 2, 3, 4],
 };
 
 /** A plan exactly as 1.8 stored it: no `mode`, no `rolledOn`. */
@@ -41,7 +65,15 @@ describe('upgrade from 1.8', () => {
     const p = plan18(start);
     const now = start + 16 * DAY; // Wed 9 Dec
     jest.setSystemTime(now);
-    const rolled = rollPlan({ plan: p, subjects: [subject], topics: many, config, attempts: [], blurts: [], now })!;
+    const rolled = rollPlan({
+      plan: p,
+      subjects: [subject],
+      topics: many,
+      config,
+      attempts: [],
+      blurts: [],
+      now,
+    })!;
     expect(rolled).not.toBeNull();
     const upTo = (pl: WeeklyPlan) => pl.sessions.filter((s) => s.date <= '2026-12-09');
     expect(upTo(rolled)).toEqual(upTo(p));
@@ -50,9 +82,23 @@ describe('upgrade from 1.8', () => {
   });
 
   it('a 1.8 manual plan (topicsPerDay 0, no mode) is never rolled', () => {
-    const p = { ...plan18(new Date(2026, 10, 23, 9).getTime()), topicsPerDay: 0, sessionsPerDay: 0 };
+    const p = {
+      ...plan18(new Date(2026, 10, 23, 9).getTime()),
+      topicsPerDay: 0,
+      sessionsPerDay: 0,
+    };
     jest.setSystemTime(new Date(2026, 11, 9, 9));
-    expect(rollPlan({ plan: p, subjects: [subject], topics: many, config, attempts: [], blurts: [], force: true })).toBeNull();
+    expect(
+      rollPlan({
+        plan: p,
+        subjects: [subject],
+        topics: many,
+        config,
+        attempts: [],
+        blurts: [],
+        force: true,
+      }),
+    ).toBeNull();
   });
 });
 
@@ -62,7 +108,15 @@ describe('DST (Europe/London)', () => {
     const p = plan18(start);
     const now = new Date(2027, 2, 27, 23, 30).getTime(); // Sat 27 Mar, 23:30 (clocks go forward 28th)
     jest.setSystemTime(now);
-    const rolled = rollPlan({ plan: p, subjects: [subject], topics: many, config, attempts: [], blurts: [], now })!;
+    const rolled = rollPlan({
+      plan: p,
+      subjects: [subject],
+      topics: many,
+      config,
+      attempts: [],
+      blurts: [],
+      now,
+    })!;
     const dates = rolled.sessions.map((s) => s.date);
     expect(dates.every((d) => d <= '2027-04-13')).toBe(true); // 15 Mar + 29 days
     const perDay = new Map<string, number>();
@@ -77,7 +131,15 @@ describe('DST (Europe/London)', () => {
     const p = plan18(start);
     const now = new Date(2026, 9, 24, 23, 30).getTime(); // Sat 24 Oct (clocks go back 25th)
     jest.setSystemTime(now);
-    const rolled = rollPlan({ plan: p, subjects: [subject], topics: many, config, attempts: [], blurts: [], now })!;
+    const rolled = rollPlan({
+      plan: p,
+      subjects: [subject],
+      topics: many,
+      config,
+      attempts: [],
+      blurts: [],
+      now,
+    })!;
     const dates = rolled.sessions.map((s) => s.date);
     expect(dates.every((d) => d <= '2026-11-10')).toBe(true);
     expect(dates).toContain('2026-10-26');
@@ -94,12 +156,22 @@ describe('ensureRolledPlan vs a plan replaced mid-roll', () => {
   it('a manual plan saved while a roll is in flight is not overwritten', async () => {
     jest.useRealTimers(); // AsyncStorage mock resolves on microtasks; keep it simple
     const auto = generatePlan({
-      subjects: [subject], topics: many, config, start: new Date(Date.now() - 3 * DAY),
+      subjects: [subject],
+      topics: many,
+      config,
+      start: new Date(Date.now() - 3 * DAY),
     });
     await saveSubjects([subject]);
     await saveTopics(many);
     await savePlan(auto);
-    const manual: WeeklyPlan = { ...auto, id: 'manual-1', mode: 'manual', topicsPerDay: 0, sessionsPerDay: 0, sessions: [] };
+    const manual: WeeklyPlan = {
+      ...auto,
+      id: 'manual-1',
+      mode: 'manual',
+      topicsPerDay: 0,
+      sessionsPerDay: 0,
+      sessions: [],
+    };
 
     const rolling = ensureRolledPlan({ force: true });
     await savePlan(manual);

@@ -37,7 +37,11 @@ type BlurtsRoute = RouteProp<PracticeStackParamList, 'Blurts'>;
 type BlurtsNav = NativeStackNavigationProp<PracticeStackParamList, 'Blurts'>;
 
 // Amber for both "some" and "not much": a row of red dots in your own history reads as a report card.
-const MARK_COLOR: Record<SelfMark, string> = { most: '#1D9E75', some: '#EF9F27', not_much: '#EF9F27' };
+const MARK_COLOR: Record<SelfMark, string> = {
+  most: '#1D9E75',
+  some: '#EF9F27',
+  not_much: '#EF9F27',
+};
 
 function domainOf(name: string): string {
   const i = name.indexOf(': ');
@@ -61,16 +65,37 @@ function fmtBytes(n: number): string {
 function createStyles(theme: Theme) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: theme.colors.screenBg },
-    header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      paddingTop: 12,
+      paddingBottom: 8,
+    },
     backBtn: { width: 60 },
     backText: { fontSize: 14, fontWeight: '500', color: '#185FA5' },
-    headerTitle: { flex: 1, textAlign: 'center', fontSize: 15, fontWeight: '600', color: theme.colors.textPrimary },
+    headerTitle: {
+      flex: 1,
+      textAlign: 'center',
+      fontSize: 15,
+      fontWeight: '600',
+      color: theme.colors.textPrimary,
+    },
     content: { paddingHorizontal: 16, paddingBottom: 32 },
     intro: { fontSize: 12, color: theme.colors.textSecondary, lineHeight: 18, marginBottom: 14 },
-    card: { backgroundColor: theme.colors.cardBg, borderRadius: 14, overflow: 'hidden', marginBottom: 12 },
+    card: {
+      backgroundColor: theme.colors.cardBg,
+      borderRadius: 14,
+      overflow: 'hidden',
+      marginBottom: 12,
+    },
     row: {
-      flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12,
-      borderBottomWidth: 0.5, borderBottomColor: theme.colors.cardBorder,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      padding: 12,
+      borderBottomWidth: 0.5,
+      borderBottomColor: theme.colors.cardBorder,
     },
     rowLast: { borderBottomWidth: 0 },
     dot: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
@@ -78,21 +103,47 @@ function createStyles(theme: Theme) {
     rowMeta: { fontSize: 11, color: theme.colors.textMuted, marginTop: 2 },
     count: { fontSize: 12, fontWeight: '700', color: theme.colors.accent },
     domain: {
-      fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6,
-      color: theme.colors.sectionLabel, marginTop: 6, marginBottom: 6, paddingHorizontal: 4,
+      fontSize: 11,
+      fontWeight: '700',
+      textTransform: 'uppercase',
+      letterSpacing: 0.6,
+      color: theme.colors.sectionLabel,
+      marginTop: 6,
+      marginBottom: 6,
+      paddingHorizontal: 4,
     },
-    topicTitle: { fontSize: 13, fontWeight: '700', color: theme.colors.textPrimary, padding: 12, paddingBottom: 4 },
+    topicTitle: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: theme.colors.textPrimary,
+      padding: 12,
+      paddingBottom: 4,
+    },
     strip: { paddingHorizontal: 12, paddingBottom: 12, gap: 8 },
     page: {
-      width: 120, borderRadius: 10, borderWidth: 1, borderColor: theme.colors.cardBorder,
-      backgroundColor: theme.colors.screenBg, overflow: 'hidden',
+      width: 120,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: theme.colors.cardBorder,
+      backgroundColor: theme.colors.screenBg,
+      overflow: 'hidden',
     },
     pageImg: { width: '100%', height: 90, backgroundColor: '#00000010' },
     pageText: { fontSize: 10, color: theme.colors.textSecondary, padding: 6, height: 90 },
-    pageFoot: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6, paddingVertical: 5 },
+    pageFoot: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 6,
+      paddingVertical: 5,
+    },
     markDot: { width: 7, height: 7, borderRadius: 4 },
     pageFootText: { fontSize: 10, color: theme.colors.textMuted },
-    historyItem: { padding: 12, borderBottomWidth: 0.5, borderBottomColor: theme.colors.cardBorder },
+    historyItem: {
+      padding: 12,
+      borderBottomWidth: 0.5,
+      borderBottomColor: theme.colors.cardBorder,
+    },
     historyHead: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
     historyHeadText: { fontSize: 12, fontWeight: '600', color: theme.colors.textPrimary },
     historyCmp: { fontSize: 11, color: theme.colors.textMuted, fontStyle: 'italic' },
@@ -105,7 +156,12 @@ function createStyles(theme: Theme) {
     modalDelete: { fontSize: 15, fontWeight: '600', color: '#F09595' },
     modalImg: { flex: 1, width: '100%' },
     modalText: { fontSize: 15, color: '#FFFFFF', lineHeight: 22, padding: 20 },
-    modalMeta: { fontSize: 12, color: 'rgba(255,255,255,0.6)', textAlign: 'center', paddingBottom: 24 },
+    modalMeta: {
+      fontSize: 12,
+      color: 'rgba(255,255,255,0.6)',
+      textAlign: 'center',
+      paddingBottom: 24,
+    },
   });
 }
 
@@ -127,30 +183,47 @@ export default function BlurtsScreen() {
     setTopics(t);
     setBytes(await blurtFolderBytes().catch(() => 0));
   }, []);
-  useFocusEffect(useCallback(() => { void load(); }, [load]));
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
 
   const topicById = useMemo(() => new Map(topics.map((t) => [t.id, t])), [topics]);
-  const subject = subjects.find((s) => s.id === (subjectId ?? topicById.get(topicId ?? '')?.subjectId));
+  const subject = subjects.find(
+    (s) => s.id === (subjectId ?? topicById.get(topicId ?? '')?.subjectId),
+  );
   const topic = topicId ? topicById.get(topicId) : undefined;
 
   const onDelete = (b: Blurt) => {
     Alert.alert('Delete this page?', 'It is removed from this phone. This cannot be undone.', [
       { text: 'Cancel', style: 'cancel' },
       {
-        text: 'Delete', style: 'destructive',
-        onPress: async () => { await deleteBlurt(b.id); setOpen(null); await load(); },
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          await deleteBlurt(b.id);
+          setOpen(null);
+          await load();
+        },
       },
     ]);
   };
 
   const renderPage = (b: Blurt) => (
     <Pressable key={b.id} style={styles.page} onPress={() => setOpen(b)}>
-      {b.photoFile
-        ? <Image source={{ uri: photoUri(b.photoFile) }} style={styles.pageImg} resizeMode="cover" />
-        : <Text style={styles.pageText} numberOfLines={7}>{b.text ?? ''}</Text>}
+      {b.photoFile ? (
+        <Image source={{ uri: photoUri(b.photoFile) }} style={styles.pageImg} resizeMode="cover" />
+      ) : (
+        <Text style={styles.pageText} numberOfLines={7}>
+          {b.text ?? ''}
+        </Text>
+      )}
       <View style={styles.pageFoot}>
         <View style={[styles.markDot, { backgroundColor: MARK_COLOR[b.selfMark] }]} />
-        <Text style={styles.pageFootText}>{fmtDate(b.ts)} · {SELF_MARK_LABEL[b.selfMark]}</Text>
+        <Text style={styles.pageFootText}>
+          {fmtDate(b.ts)} · {SELF_MARK_LABEL[b.selfMark]}
+        </Text>
       </View>
     </Pressable>
   );
@@ -162,26 +235,55 @@ export default function BlurtsScreen() {
   if (topicId) {
     title = topic ? shortName(topic.name) : 'Topic';
     const list = blurts.filter((b) => b.topicId === topicId).sort((a, b) => a.ts - b.ts);
-    body = list.length === 0 ? (
-      <EmptyState icon="document-text-outline" title="No pages yet" body="Prove it on this topic and your page lands here." />
-    ) : (
-      <View style={styles.card}>
-        {list.map((b, i) => {
-          const cmp = compareToLastTime(list[i - 1]?.selfMark, b.selfMark);
-          return (
-            <Pressable key={b.id} style={[styles.historyItem, i === list.length - 1 && styles.rowLast]} onPress={() => setOpen(b)}>
-              <View style={styles.historyHead}>
-                <View style={[styles.markDot, { backgroundColor: MARK_COLOR[b.selfMark] }]} />
-                <Text style={styles.historyHeadText}>{fmtDate(b.ts)} · {SELF_MARK_LABEL[b.selfMark]}</Text>
-                {cmp && <Text style={styles.historyCmp}>{cmp === 'more' ? 'more than before' : cmp === 'same' ? 'same as before' : 'less than before'}</Text>}
-              </View>
-              {b.photoFile && <Image source={{ uri: photoUri(b.photoFile) }} style={styles.historyImg} resizeMode="cover" />}
-              {!!b.text && <Text style={styles.historyText} numberOfLines={b.photoFile ? 3 : 12}>{b.text}</Text>}
-            </Pressable>
-          );
-        })}
-      </View>
-    );
+    body =
+      list.length === 0 ? (
+        <EmptyState
+          icon="document-text-outline"
+          title="No pages yet"
+          body="Prove it on this topic and your page lands here."
+        />
+      ) : (
+        <View style={styles.card}>
+          {list.map((b, i) => {
+            const cmp = compareToLastTime(list[i - 1]?.selfMark, b.selfMark);
+            return (
+              <Pressable
+                key={b.id}
+                style={[styles.historyItem, i === list.length - 1 && styles.rowLast]}
+                onPress={() => setOpen(b)}
+              >
+                <View style={styles.historyHead}>
+                  <View style={[styles.markDot, { backgroundColor: MARK_COLOR[b.selfMark] }]} />
+                  <Text style={styles.historyHeadText}>
+                    {fmtDate(b.ts)} · {SELF_MARK_LABEL[b.selfMark]}
+                  </Text>
+                  {cmp && (
+                    <Text style={styles.historyCmp}>
+                      {cmp === 'more'
+                        ? 'more than before'
+                        : cmp === 'same'
+                          ? 'same as before'
+                          : 'less than before'}
+                    </Text>
+                  )}
+                </View>
+                {b.photoFile && (
+                  <Image
+                    source={{ uri: photoUri(b.photoFile) }}
+                    style={styles.historyImg}
+                    resizeMode="cover"
+                  />
+                )}
+                {!!b.text && (
+                  <Text style={styles.historyText} numberOfLines={b.photoFile ? 3 : 12}>
+                    {b.text}
+                  </Text>
+                )}
+              </Pressable>
+            );
+          })}
+        </View>
+      );
   } else if (subjectId) {
     title = subject?.name ?? 'Subject';
     const mine = blurts.filter((b) => b.subjectId === subjectId);
@@ -197,53 +299,80 @@ export default function BlurtsScreen() {
       byDomain.set(d, topicsMap);
     }
     const domains = [...byDomain.entries()].sort(([a], [b]) => a.localeCompare(b));
-    body = domains.length === 0 ? (
-      <EmptyState icon="document-text-outline" title="No pages yet" body="Prove it on a topic and your page lands here, filed by topic." />
-    ) : (
-      <>
-        <Text style={styles.intro}>Your exam-week pack: every blurt for this subject, filed by topic.</Text>
-        {domains.map(([domain, topicsMap]) => (
-          <View key={domain}>
-            <Text style={styles.domain}>{domain}</Text>
-            <View style={styles.card}>
-              {[...topicsMap.entries()].map(([tid, list]) => (
-                <View key={tid}>
-                  <Pressable onPress={() => navigation.push('Blurts', { topicId: tid })}>
-                    <Text style={styles.topicTitle}>{shortName(topicById.get(tid)?.name ?? '')} ›</Text>
-                  </Pressable>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
-                    {[...list].sort((a, b) => b.ts - a.ts).map(renderPage)}
-                  </ScrollView>
-                </View>
-              ))}
+    body =
+      domains.length === 0 ? (
+        <EmptyState
+          icon="document-text-outline"
+          title="No pages yet"
+          body="Prove it on a topic and your page lands here, filed by topic."
+        />
+      ) : (
+        <>
+          <Text style={styles.intro}>
+            Your exam-week pack: every blurt for this subject, filed by topic.
+          </Text>
+          {domains.map(([domain, topicsMap]) => (
+            <View key={domain}>
+              <Text style={styles.domain}>{domain}</Text>
+              <View style={styles.card}>
+                {[...topicsMap.entries()].map(([tid, list]) => (
+                  <View key={tid}>
+                    <Pressable onPress={() => navigation.push('Blurts', { topicId: tid })}>
+                      <Text style={styles.topicTitle}>
+                        {shortName(topicById.get(tid)?.name ?? '')} ›
+                      </Text>
+                    </Pressable>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={styles.strip}
+                    >
+                      {[...list].sort((a, b) => b.ts - a.ts).map(renderPage)}
+                    </ScrollView>
+                  </View>
+                ))}
+              </View>
             </View>
-          </View>
-        ))}
-      </>
-    );
+          ))}
+        </>
+      );
   } else {
     const counts = new Map<string, number>();
     for (const b of blurts) counts.set(b.subjectId, (counts.get(b.subjectId) ?? 0) + 1);
     const withPages = subjects.filter((s) => (counts.get(s.id) ?? 0) > 0);
-    body = withPages.length === 0 ? (
-      <EmptyState icon="document-text-outline" title="No pages yet" body="Prove it on a topic: blurt from memory, then check your notes. Your pages collect here." />
-    ) : (
-      <View style={styles.card}>
-        {withPages.map((s, i) => (
-          <Pressable
-            key={s.id}
-            style={[styles.row, i === withPages.length - 1 && styles.rowLast]}
-            onPress={() => navigation.push('Blurts', { subjectId: s.id })}
-          >
-            <View style={[styles.dot, { backgroundColor: TILE_PALETTE[subjects.indexOf(s) % TILE_PALETTE.length].bg }]} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.rowTitle} numberOfLines={1}>{s.name}</Text>
-            </View>
-            <Text style={styles.count}>{counts.get(s.id)} {counts.get(s.id) === 1 ? 'page' : 'pages'}</Text>
-          </Pressable>
-        ))}
-      </View>
-    );
+    body =
+      withPages.length === 0 ? (
+        <EmptyState
+          icon="document-text-outline"
+          title="No pages yet"
+          body="Prove it on a topic: blurt from memory, then check your notes. Your pages collect here."
+        />
+      ) : (
+        <View style={styles.card}>
+          {withPages.map((s, i) => (
+            <Pressable
+              key={s.id}
+              style={[styles.row, i === withPages.length - 1 && styles.rowLast]}
+              onPress={() => navigation.push('Blurts', { subjectId: s.id })}
+            >
+              <View
+                style={[
+                  styles.dot,
+                  { backgroundColor: TILE_PALETTE[subjects.indexOf(s) % TILE_PALETTE.length].bg },
+                ]}
+              />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.rowTitle} numberOfLines={1}>
+                  {s.name}
+                </Text>
+              </View>
+              <Text style={styles.count}>
+                {counts.get(s.id)} {counts.get(s.id) === 1 ? 'page' : 'pages'}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      );
   }
 
   return (
@@ -252,7 +381,9 @@ export default function BlurtsScreen() {
         <Pressable onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Text style={styles.backText}>‹ Back</Text>
         </Pressable>
-        <Text style={styles.headerTitle} numberOfLines={1}>{title}</Text>
+        <Text style={styles.headerTitle} numberOfLines={1}>
+          {title}
+        </Text>
         <View style={styles.backBtn} />
       </View>
       <ScrollView contentContainerStyle={styles.content}>
@@ -268,11 +399,19 @@ export default function BlurtsScreen() {
         {open && (
           <SafeAreaView style={styles.modalBg}>
             <View style={styles.modalBar}>
-              <Pressable onPress={() => setOpen(null)}><Text style={styles.modalBtn}>Close</Text></Pressable>
-              <Pressable onPress={() => onDelete(open)}><Text style={styles.modalDelete}>Delete</Text></Pressable>
+              <Pressable onPress={() => setOpen(null)}>
+                <Text style={styles.modalBtn}>Close</Text>
+              </Pressable>
+              <Pressable onPress={() => onDelete(open)}>
+                <Text style={styles.modalDelete}>Delete</Text>
+              </Pressable>
             </View>
             {open.photoFile ? (
-              <Image source={{ uri: photoUri(open.photoFile) }} style={styles.modalImg} resizeMode="contain" />
+              <Image
+                source={{ uri: photoUri(open.photoFile) }}
+                style={styles.modalImg}
+                resizeMode="contain"
+              />
             ) : null}
             {!!open.text && (
               <ScrollView style={open.photoFile ? { maxHeight: 160 } : { flex: 1 }}>
@@ -280,7 +419,9 @@ export default function BlurtsScreen() {
               </ScrollView>
             )}
             <Text style={styles.modalMeta}>
-              {topicById.get(open.topicId) ? shortName(topicById.get(open.topicId)!.name) : ''} · {fmtDate(open.ts)} · {SELF_MARK_LABEL[open.selfMark]} · said {open.felt} · saved {open.saved}
+              {topicById.get(open.topicId) ? shortName(topicById.get(open.topicId)!.name) : ''} ·{' '}
+              {fmtDate(open.ts)} · {SELF_MARK_LABEL[open.selfMark]} · said {open.felt} · saved{' '}
+              {open.saved}
             </Text>
           </SafeAreaView>
         )}
