@@ -67,7 +67,8 @@
       "**/__tests__/**/*.test.ts?(x)"
     ],
     "modulePathIgnorePatterns": [
-      "<rootDir>/org/"
+      "<rootDir>/org/",
+      "<rootDir>/.claude/"
     ],
     "globalSetup": "<rootDir>/jest.globalSetup.js",
     "setupFiles": [

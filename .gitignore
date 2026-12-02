@@ -50,3 +50,6 @@ yarn-error.*
 
 # Agent org company memory (strategy, metrics, memos) — local only, repo is public
 org/
+
+# Agent worktrees (local only)
+.claude/worktrees/

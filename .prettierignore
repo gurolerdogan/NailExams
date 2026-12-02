@@ -4,3 +4,4 @@ build
 .expo
 expo-env.d.ts
 
+.claude/
