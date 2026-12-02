@@ -6,10 +6,7 @@ type Props = {
   subtitle?: string;
 };
 
-export default function LoadingScreen({
-  title = 'Loading…',
-  subtitle,
-}: Props) {
+export default function LoadingScreen({ title = 'Loading…', subtitle }: Props) {
   return (
     <View style={styles.container}>
       <ActivityIndicator size="large" />

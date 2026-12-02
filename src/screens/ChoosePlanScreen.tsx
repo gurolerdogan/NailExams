@@ -26,7 +26,7 @@ import { logEvent } from '../services/logging/logEvent';
 import type { Theme } from '../themes';
 
 const PRIVACY_POLICY_URL = 'https://gurolerdogan.github.io/NailExams/privacy';
-const TERMS_URL          = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
+const TERMS_URL = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
 
 function createStyles(theme: Theme) {
   return StyleSheet.create({
@@ -70,7 +70,8 @@ function createStyles(theme: Theme) {
 
     recommendedBadge: {
       position: 'absolute',
-      top: 0, right: 0,
+      top: 0,
+      right: 0,
       backgroundColor: theme.colors.buttonPrimaryBg,
       paddingHorizontal: 12,
       paddingVertical: 4,
@@ -85,23 +86,43 @@ function createStyles(theme: Theme) {
 
     planRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     radio: {
-      width: 22, height: 22, borderRadius: 11,
-      borderWidth: 2, borderColor: theme.colors.cardBorder,
-      alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+      width: 22,
+      height: 22,
+      borderRadius: 11,
+      borderWidth: 2,
+      borderColor: theme.colors.cardBorder,
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
     },
     radioSelected: { borderColor: theme.colors.buttonPrimaryBg },
-    radioDot: { width: 11, height: 11, borderRadius: 6, backgroundColor: theme.colors.buttonPrimaryBg },
+    radioDot: {
+      width: 11,
+      height: 11,
+      borderRadius: 6,
+      backgroundColor: theme.colors.buttonPrimaryBg,
+    },
 
     planInfo: { flex: 1 },
-    planTitle: { fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 2 },
+    planTitle: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: theme.colors.textPrimary,
+      marginBottom: 2,
+    },
     planSubtitle: { fontSize: 12, color: theme.colors.textMuted },
     planPrice: { alignItems: 'flex-end' },
     planPriceMain: { fontSize: 18, fontWeight: '700', color: theme.colors.textPrimary },
     planPriceUnit: { fontSize: 11, color: theme.colors.textMuted },
     planSaving: {
-      fontSize: 11, fontWeight: '600', color: '#27500A',
-      backgroundColor: '#EAF3DE', borderRadius: 6,
-      paddingHorizontal: 6, paddingVertical: 2, marginTop: 4,
+      fontSize: 11,
+      fontWeight: '600',
+      color: '#27500A',
+      backgroundColor: '#EAF3DE',
+      borderRadius: 6,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      marginTop: 4,
     },
 
     ctaBtn: {
@@ -118,16 +139,23 @@ function createStyles(theme: Theme) {
     restoreText: { fontSize: 13, color: theme.colors.textMuted },
 
     legal: {
-      textAlign: 'center', fontSize: 11, color: theme.colors.textMuted,
-      lineHeight: 16, marginBottom: 12,
+      textAlign: 'center',
+      fontSize: 11,
+      color: theme.colors.textMuted,
+      lineHeight: 16,
+      marginBottom: 12,
     },
     legalLinks: {
-      flexDirection: 'row', justifyContent: 'center',
-      alignItems: 'center', gap: 8,
+      flexDirection: 'row',
+      justifyContent: 'center',
+      alignItems: 'center',
+      gap: 8,
     },
     legalLink: {
-      fontSize: 12, color: theme.colors.accent,
-      fontWeight: '500', textDecorationLine: 'underline',
+      fontSize: 12,
+      color: theme.colors.accent,
+      fontWeight: '500',
+      textDecorationLine: 'underline',
     },
     legalLinkSep: { fontSize: 12, color: theme.colors.textMuted },
   });
@@ -135,34 +163,36 @@ function createStyles(theme: Theme) {
 
 export default function ChoosePlanScreen() {
   const navigation = useNavigation();
-  const { theme }  = useTheme();
+  const { theme } = useTheme();
   const { isPlus: userIsPlus, refreshPlus } = usePlus();
 
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const [offerings, setOfferings]     = useState<Awaited<ReturnType<typeof getOfferings>>>(null);
+  const [offerings, setOfferings] = useState<Awaited<ReturnType<typeof getOfferings>>>(null);
   const [selectedPkg, setSelectedPkg] = useState<PurchasesPackage | null>(null);
-  const [loading, setLoading]         = useState(true);
-  const [purchasing, setPurchasing]   = useState(false);
-  const [restoring, setRestoring]     = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [purchasing, setPurchasing] = useState(false);
+  const [restoring, setRestoring] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     const o = await getOfferings();
     setOfferings(o);
     // Pre-select annual
-    const annual = o?.current?.annual ?? o?.current?.availablePackages.find(
-      (p) => p.packageType === PACKAGE_TYPE.ANNUAL,
-    );
+    const annual =
+      o?.current?.annual ??
+      o?.current?.availablePackages.find((p) => p.packageType === PACKAGE_TYPE.ANNUAL);
     setSelectedPkg(annual ?? o?.current?.availablePackages[0] ?? null);
     setLoading(false);
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const packages = offerings?.current?.availablePackages ?? [];
-  const monthly  = packages.find((p) => p.packageType === PACKAGE_TYPE.MONTHLY);
-  const annual   = packages.find((p) => p.packageType === PACKAGE_TYPE.ANNUAL);
+  const monthly = packages.find((p) => p.packageType === PACKAGE_TYPE.MONTHLY);
+  const annual = packages.find((p) => p.packageType === PACKAGE_TYPE.ANNUAL);
 
   // Derive per-month equivalent for annual plan
   const annualPerMonth = useMemo(() => {
@@ -202,18 +232,18 @@ export default function ChoosePlanScreen() {
 
   if (!isRevenueCatConfigured()) {
     return (
-      <ScrollView style={styles.container} contentContainerStyle={[styles.content, { alignItems: 'center', paddingTop: 60 }]}>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={[styles.content, { alignItems: 'center', paddingTop: 60 }]}
+      >
         <Text style={{ fontSize: 32 }}>🔧</Text>
-        <Text style={[styles.legal, { marginTop: 12 }]}>
-          Purchases not configured yet.
-        </Text>
+        <Text style={[styles.legal, { marginTop: 12 }]}>Purchases not configured yet.</Text>
       </ScrollView>
     );
   }
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-
       {/* Current status */}
       {userIsPlus && (
         <View style={styles.statusBadge}>
@@ -228,11 +258,13 @@ export default function ChoosePlanScreen() {
         <ActivityIndicator color={theme.colors.accent} style={{ marginVertical: 32 }} />
       ) : (
         <View style={styles.plansContainer}>
-
           {/* Annual — recommended */}
           {annual && (
             <Pressable
-              style={[styles.planCard, selectedPkg?.identifier === annual.identifier && styles.planCardSelected]}
+              style={[
+                styles.planCard,
+                selectedPkg?.identifier === annual.identifier && styles.planCardSelected,
+              ]}
               onPress={() => setSelectedPkg(annual)}
             >
               <View style={styles.recommendedBadge}>
@@ -240,8 +272,15 @@ export default function ChoosePlanScreen() {
               </View>
 
               <View style={[styles.planRow, { marginTop: 8 }]}>
-                <View style={[styles.radio, selectedPkg?.identifier === annual.identifier && styles.radioSelected]}>
-                  {selectedPkg?.identifier === annual.identifier && <View style={styles.radioDot} />}
+                <View
+                  style={[
+                    styles.radio,
+                    selectedPkg?.identifier === annual.identifier && styles.radioSelected,
+                  ]}
+                >
+                  {selectedPkg?.identifier === annual.identifier && (
+                    <View style={styles.radioDot} />
+                  )}
                 </View>
                 <View style={styles.planInfo}>
                   <Text style={styles.planTitle}>NailExams Plus — Annual</Text>
@@ -261,12 +300,22 @@ export default function ChoosePlanScreen() {
           {/* Monthly */}
           {monthly && (
             <Pressable
-              style={[styles.planCard, selectedPkg?.identifier === monthly.identifier && styles.planCardSelected]}
+              style={[
+                styles.planCard,
+                selectedPkg?.identifier === monthly.identifier && styles.planCardSelected,
+              ]}
               onPress={() => setSelectedPkg(monthly)}
             >
               <View style={styles.planRow}>
-                <View style={[styles.radio, selectedPkg?.identifier === monthly.identifier && styles.radioSelected]}>
-                  {selectedPkg?.identifier === monthly.identifier && <View style={styles.radioDot} />}
+                <View
+                  style={[
+                    styles.radio,
+                    selectedPkg?.identifier === monthly.identifier && styles.radioSelected,
+                  ]}
+                >
+                  {selectedPkg?.identifier === monthly.identifier && (
+                    <View style={styles.radioDot} />
+                  )}
                 </View>
                 <View style={styles.planInfo}>
                   <Text style={styles.planTitle}>NailExams Plus — Monthly</Text>
@@ -294,12 +343,13 @@ export default function ChoosePlanScreen() {
         onPress={onSubscribe}
         disabled={purchasing || loading || !selectedPkg}
       >
-        {purchasing
-          ? <ActivityIndicator color={theme.colors.buttonPrimaryText} />
-          : <Text style={styles.ctaText}>
-              {selectedPkg ? `Subscribe · ${selectedPkg.product.priceString}` : 'Subscribe'}
-            </Text>
-        }
+        {purchasing ? (
+          <ActivityIndicator color={theme.colors.buttonPrimaryText} />
+        ) : (
+          <Text style={styles.ctaText}>
+            {selectedPkg ? `Subscribe · ${selectedPkg.product.priceString}` : 'Subscribe'}
+          </Text>
+        )}
       </Pressable>
 
       {/* Restore */}
@@ -309,9 +359,9 @@ export default function ChoosePlanScreen() {
 
       {/* Legal */}
       <Text style={styles.legal}>
-        Payment charged to your Apple ID at confirmation. Subscription renews automatically
-        unless cancelled at least 24 hours before the end of the current period.
-        Manage or cancel in your Apple ID Settings.
+        Payment charged to your Apple ID at confirmation. Subscription renews automatically unless
+        cancelled at least 24 hours before the end of the current period. Manage or cancel in your
+        Apple ID Settings.
       </Text>
       <View style={styles.legalLinks}>
         <Pressable onPress={() => void Linking.openURL(TERMS_URL)} hitSlop={8}>
@@ -322,7 +372,6 @@ export default function ChoosePlanScreen() {
           <Text style={styles.legalLink}>Privacy Policy</Text>
         </Pressable>
       </View>
-
     </ScrollView>
   );
 }

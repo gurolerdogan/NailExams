@@ -1,13 +1,19 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Notifications from 'expo-notifications';
 
 import AuthNavigator from './AuthNavigator';
 import OnboardingNavigator from './OnboardingNavigator';
 import TabNavigator from './TabNavigator';
+import { navigationRef } from './navigationRef';
 import { useAuth } from '../context/AuthContext';
 import LoadingScreen from '../components/LoadingScreen';
 import WalkthroughScreen from '../screens/WalkthroughScreen';
+import { loadTopics } from '../services/storage/nailexamsStorage';
+import { logEvent } from '../services/logging/logEvent';
+import { cancelAllReminders, rescheduleAll } from '../services/notifications/notificationService';
+import { resolveTapTarget, tapType } from '../services/notifications/notificationTap';
 
 // Stored outside STORAGE_KEYS so wipeAll() never clears it —
 // the walkthrough is a one-time device experience, not user data.
@@ -17,7 +23,13 @@ export default function RootNavigator() {
   const { user, initializing, onboardingComplete } = useAuth();
 
   const [walkthroughChecked, setWalkthroughChecked] = useState(false);
-  const [walkthroughDone, setWalkthroughDone]       = useState(false);
+  const [walkthroughDone, setWalkthroughDone] = useState(false);
+  const [navReady, setNavReady] = useState(false);
+  const [tapNonce, setTapNonce] = useState(0);
+  const pendingTap = useRef<unknown>(null);
+  const handledTaps = useRef(new Set<string>());
+
+  const tabsMounted = !!user && onboardingComplete;
 
   useEffect(() => {
     AsyncStorage.getItem(WALKTHROUGH_KEY).then((val) => {
@@ -25,6 +37,64 @@ export default function RootNavigator() {
       setWalkthroughChecked(true);
     });
   }, []);
+
+  // Reminders belong to a signed-in, onboarded student: build them once that's true,
+  // clear them on sign-out and whenever a signed-in user isn't onboarded (Reset onboarding,
+  // or a sign-up left mid-onboarding). canSchedule() also refuses until onboarding is done.
+  useEffect(() => {
+    if (initializing) return;
+    if (tabsMounted) void rescheduleAll();
+    else void cancelAllReminders();
+  }, [initializing, tabsMounted]);
+
+  // ── Notification taps (cold start + while running) ─────────────────────────
+  const onResponse = useCallback((r: Notifications.NotificationResponse) => {
+    if (r.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+    const key = `${r.notification.request.identifier}:${r.notification.date}`;
+    if (handledTaps.current.has(key)) return;
+    handledTaps.current.add(key);
+    const data = r.notification.request.content.data;
+    // Approved event (DECISIONS batch 2): type only, never topic or content.
+    void logEvent('notification_opened', { type: tapType(data) });
+    pendingTap.current = data ?? {};
+    setTapNonce((n) => n + 1);
+  }, []);
+
+  useEffect(() => {
+    void Notifications.getLastNotificationResponseAsync()
+      .then((r) => {
+        if (r) onResponse(r);
+        return Notifications.clearLastNotificationResponseAsync();
+      })
+      .catch(() => {});
+    const sub = Notifications.addNotificationResponseReceivedListener(onResponse);
+    return () => sub.remove();
+  }, [onResponse]);
+
+  useEffect(() => {
+    if (!navReady || !tabsMounted || pendingTap.current === null) return;
+    const data = pendingTap.current;
+    pendingTap.current = null;
+    void (async () => {
+      const topics = await loadTopics();
+      const target = resolveTapTarget(data, new Set(topics.map((t) => t.id)));
+      if (!navigationRef.isReady()) return;
+      // Never yank a student out of a running session.
+      if (navigationRef.getCurrentRoute()?.name === 'Session') return;
+      if (target.kind === 'session') {
+        navigationRef.navigate('Practice', {
+          screen: 'Session',
+          initial: false,
+          params: { topicId: target.topicId, subjectId: target.subjectId, returnTo: 'Home' },
+        });
+      } else {
+        navigationRef.navigate('Home', {
+          screen: 'HomeMain',
+          params: target.kind === 'weeklyCard' ? { weeklyCard: Date.now() } : undefined,
+        });
+      }
+    })();
+  }, [navReady, tabsMounted, tapNonce]);
 
   const handleWalkthroughDone = async () => {
     await AsyncStorage.setItem(WALKTHROUGH_KEY, 'true');
@@ -40,12 +110,8 @@ export default function RootNavigator() {
   }
 
   return (
-    <NavigationContainer>
-      {!user
-        ? <AuthNavigator />
-        : !onboardingComplete
-          ? <OnboardingNavigator />
-          : <TabNavigator />}
+    <NavigationContainer ref={navigationRef} onReady={() => setNavReady(true)}>
+      {!user ? <AuthNavigator /> : !onboardingComplete ? <OnboardingNavigator /> : <TabNavigator />}
     </NavigationContainer>
   );
 }

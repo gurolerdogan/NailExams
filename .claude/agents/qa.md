@@ -69,6 +69,7 @@ purchases, and the native timer animation. Write these as a **smoke-test checkli
 ## Output
 
 Write `org/qa/<version>-report.md`:
+
 ```
 # QA <version> — <date>
 Verdict: SHIP | SHIP WITH FIXES | NO-SHIP

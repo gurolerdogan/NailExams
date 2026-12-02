@@ -26,11 +26,11 @@ async function tryRequestReview(trigger: string): Promise<void> {
 }
 
 /**
- * Call after streak is computed on HomeScreen.
- * Prompts when the user hits a 7-day streak for the first time.
+ * Call after the weekly rhythm is computed on HomeScreen (2.0, replaces the 7-day streak).
+ * Prompts once the student has had a rhythm (3+ check-in days) in 2 different weeks.
  */
-export async function maybePromptOnStreak(streak: number): Promise<void> {
-  if (streak >= 7) await tryRequestReview('streak_7');
+export async function maybePromptOnRhythm(rhythmWeeks: number): Promise<void> {
+  if (rhythmWeeks >= 2) await tryRequestReview('rhythm_2w');
 }
 
 /**

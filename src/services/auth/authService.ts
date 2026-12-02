@@ -50,26 +50,75 @@ export async function logout(): Promise<void> {
   await signOut(auth);
   // Only revoke Google access in builds that have the native module
   if (!IS_EXPO_GO) {
-    try { await googleSignin().revokeAccess(); } catch { /* not signed in via Google */ }
+    try {
+      await googleSignin().revokeAccess();
+    } catch {
+      /* not signed in via Google */
+    }
   }
 }
+
+/** How long "Yes, delete" waits for Firebase before telling the student to retry. */
+export const DELETE_ACCOUNT_TIMEOUT_MS = 20_000;
+/** Error code thrown by deleteAccount when Firebase doesn't answer in time. */
+export const DELETE_TIMEOUT_CODE = 'app/delete-timeout';
 
 /**
  * Permanently deletes the Firebase Auth account and wipes all local data.
  * Firebase's onAuthStateChanged fires with null after this, automatically
  * returning the user to the auth screen.
  *
+ * Local data is wiped ONLY after Firebase confirms the deletion.
+ *
  * May throw auth/requires-recent-login if the session is stale — in that
  * case tell the user to sign out and sign back in before retrying.
+ * Throws DELETE_TIMEOUT_CODE if Firebase doesn't answer within timeoutMs; the
+ * student stays signed in with data intact. If Firebase does finish later, the
+ * account is gone, so the local wipe runs then.
  */
-export async function deleteAccount(): Promise<void> {
+export async function deleteAccount(timeoutMs: number = DELETE_ACCOUNT_TIMEOUT_MS): Promise<void> {
   const auth = getFirebaseAuth();
   const user = auth.currentUser;
   if (!user) throw new Error('No authenticated user found.');
-  const uid = user.uid;     // capture first: deleteUser triggers sign-out, which clears the active storage scope
-  await deleteUser(user);   // permanent — throws auth/requires-recent-login if stale session
-  await wipeAllForUser(uid); // clear this user's local data (scoped + legacy unscoped keys)
-  await Notifications.cancelAllScheduledNotificationsAsync().catch(() => {}); // stop reminders for a deleted account
+  const uid = user.uid; // capture first: deleteUser triggers sign-out, which clears the active storage scope
+  const wipeLocal = async () => {
+    await wipeAllForUser(uid); // clear this user's local data (scoped + legacy unscoped keys)
+    await Notifications.cancelAllScheduledNotificationsAsync().catch(() => {}); // stop reminders for a deleted account
+  };
+
+  const deletion = deleteUser(user); // permanent — throws auth/requires-recent-login if stale session
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(
+        Object.assign(new Error('Account deletion timed out.'), { code: DELETE_TIMEOUT_CODE }),
+      );
+    }, timeoutMs);
+  });
+  try {
+    await Promise.race([deletion, timeout]);
+  } catch (e: any) {
+    if (e?.code === DELETE_TIMEOUT_CODE) {
+      // The request may still land. If it does, the account no longer exists: finish the wipe then.
+      deletion.then(wipeLocal).catch(() => {});
+    }
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+  await wipeLocal();
+}
+
+/** The alert text for a failed deleteAccount(). */
+export function deleteAccountErrorMessage(e: unknown): string {
+  const code = (e as { code?: unknown } | null)?.code;
+  if (code === 'auth/requires-recent-login') {
+    return 'For security, please sign out and sign back in, then try again.';
+  }
+  if (code === DELETE_TIMEOUT_CODE || code === 'auth/network-request-failed') {
+    return 'Could not delete account. Check your connection and try again.';
+  }
+  return 'Could not delete account. Please try again.';
 }
 
 export async function requestPasswordReset(email: string): Promise<void> {

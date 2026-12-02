@@ -39,13 +39,23 @@
       "extends": "preview",
       "ios": {
         "simulator": true
+      },
+      "env": {
+        "APP_ENV": "staging",
+        "STAGING_FIREBASE_API_KEY": "AIzaSyCs8s-S3Y7ojDMYLw_5gjzXQmJzqtyQqa4",
+        "STAGING_FIREBASE_AUTH_DOMAIN": "nailexams-staging.firebaseapp.com",
+        "STAGING_FIREBASE_PROJECT_ID": "nailexams-staging",
+        "STAGING_FIREBASE_STORAGE_BUCKET": "nailexams-staging.firebasestorage.app",
+        "STAGING_FIREBASE_MESSAGING_SENDER_ID": "593316716526",
+        "STAGING_FIREBASE_APP_ID": "1:593316716526:web:875eb4230a8025f92a78ff"
       }
     }
   },
   "submit": {
     "production": {
       "ios": {
-        "appleId": "gurolerdogan@gmail.com"
+        "appleId": "gurolerdogan@gmail.com",
+        "ascAppId": "6768341925"
       }
     }
   }

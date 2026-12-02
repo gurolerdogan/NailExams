@@ -20,7 +20,11 @@ export default function AuthNavigator() {
     <Stack.Navigator screenOptions={{ headerTitleAlign: 'center' }}>
       <Stack.Screen name="Login" component={LoginScreen} />
       <Stack.Screen name="SignUp" component={SignUpScreen} options={{ title: 'Create account' }} />
-      <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} options={{ title: 'Reset password' }} />
+      <Stack.Screen
+        name="ForgotPassword"
+        component={ForgotPasswordScreen}
+        options={{ title: 'Reset password' }}
+      />
       <Stack.Screen
         name="PasswordResetConfirmation"
         component={PasswordResetConfirmationScreen}

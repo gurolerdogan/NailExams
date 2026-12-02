@@ -1,13 +1,14 @@
 import type { Subject, Topic, UserProfile } from '../../types/models';
 import type { PracticeAttempt } from '../../types/practice';
 import type { WeeklyPlan } from '../../types/plan';
-import type { BadgeId } from '../../types/badges';
+import { BADGE_BY_ID, type BadgeId } from '../../types/badges';
 import { getJson, setJson } from '../storage/storage';
 import { STORAGE_KEYS } from '../storage/keys';
 import { loadAttempts } from '../storage/practiceStorage';
 import { loadTopics, loadSubjects, loadProfile } from '../storage/nailexamsStorage';
 import { loadPlan } from '../storage/planStorage';
-import { computeCheckinStreak } from '../../utils/streak';
+import { computeWeeklyRhythm, type WeeklyRhythm } from '../../utils/rhythm';
+import { buildCheckinIndex, isSessionDone, type CheckinIndex } from '../../utils/sessionDone';
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -24,19 +25,15 @@ function mondayOfWeek(d: Date): Date {
   return m;
 }
 
-function weekCheckedIn(
-  plan: WeeklyPlan,
-  topics: Topic[],
-  weekStart: Date,
-): boolean {
+/** Every session planned in the week was checked in on its own date (src/utils/sessionDone.ts). */
+function weekCheckedIn(plan: WeeklyPlan, checkins: CheckinIndex, weekStart: Date): boolean {
   const weekEnd = new Date(weekStart.getTime() + WEEK_MS);
   const weekSessions = plan.sessions.filter((s) => {
     const d = new Date(s.date + 'T00:00:00');
     return d >= weekStart && d < weekEnd;
   });
   if (weekSessions.length === 0) return false;
-  const confMap = new Map(topics.map((t) => [t.id, t.confidence ?? 0]));
-  return weekSessions.every((s) => (confMap.get(s.topicId) ?? 0) > 0);
+  return weekSessions.every((s) => isSessionDone(s, checkins));
 }
 
 // ── Core computation ─────────────────────────────────────────────────────────
@@ -46,7 +43,7 @@ export function computeEarnedBadges(
   topics: Topic[],
   attempts: PracticeAttempt[],
   plan: WeeklyPlan | null,
-  streak: number,
+  rhythm: Pick<WeeklyRhythm, 'daysThisWeek' | 'rhythmWeeks' | 'revisionDays'>,
   profile: UserProfile | null,
 ): Set<BadgeId> {
   const earned = new Set<BadgeId>();
@@ -55,33 +52,34 @@ export function computeEarnedBadges(
   // First steps
   if (attempts.length >= 1) earned.add('first_checkin');
   if (subjects.length >= 1) earned.add('subject_added');
-  if (plan !== null)        earned.add('plan_created');
+  if (plan !== null) earned.add('plan_created');
   if ((profile?.examDates ?? []).length >= 1) earned.add('exam_set');
 
-  // Streak
-  if (streak >= 3)  earned.add('streak_3');
-  if (streak >= 7)  earned.add('streak_7');
-  if (streak >= 30) earned.add('streak_30');
+  // Weekly rhythm (cumulative: never lost by missing a day)
+  if (rhythm.rhythmWeeks >= 1) earned.add('streak_3');
+  if (rhythm.rhythmWeeks >= 4) earned.add('streak_7');
+  if (rhythm.revisionDays >= 30) earned.add('streak_30');
 
   // Volume (total attempts)
-  if (attempts.length >= 10)  earned.add('checkins_10');
-  if (attempts.length >= 50)  earned.add('checkins_50');
+  if (attempts.length >= 10) earned.add('checkins_10');
+  if (attempts.length >= 50) earned.add('checkins_50');
   if (attempts.length >= 200) earned.add('checkins_200');
 
   // Week complete
   if (plan) {
+    const checkins = buildCheckinIndex(attempts);
     const today = new Date();
     // Check last 8 weeks
     for (let w = 0; w < 8; w++) {
       const weekStart = new Date(today.getTime() - w * WEEK_MS);
-      if (weekCheckedIn(plan, topics, mondayOfWeek(weekStart))) {
+      if (weekCheckedIn(plan, checkins, mondayOfWeek(weekStart))) {
         earned.add('week_complete');
         // Check 4-week run
         if (w === 0) {
           let consecutiveWeeks = 1;
           for (let prev = 1; prev <= 3; prev++) {
             const prevWeek = new Date(today.getTime() - prev * WEEK_MS);
-            if (weekCheckedIn(plan, topics, mondayOfWeek(prevWeek))) consecutiveWeeks++;
+            if (weekCheckedIn(plan, checkins, mondayOfWeek(prevWeek))) consecutiveWeeks++;
             else break;
           }
           if (consecutiveWeeks >= 4) earned.add('four_week_run');
@@ -116,7 +114,10 @@ export function computeEarnedBadges(
       const base = sorted[i].ts;
       for (let j = i + 1; j < sorted.length; j++) {
         if (sorted[j].ts - base > WEEK_MS) break;
-        if (sorted[j].confidence >= 4) { earned.add('big_jump'); break; }
+        if (sorted[j].confidence >= 4) {
+          earned.add('big_jump');
+          break;
+        }
       }
     }
   }
@@ -127,21 +128,30 @@ export function computeEarnedBadges(
     let hadHighConf = false;
     let droppedLow = false;
     for (const a of sorted) {
-      if (a.confidence >= 3) { if (droppedLow) { earned.add('comeback'); break; } hadHighConf = true; }
+      if (a.confidence >= 3) {
+        if (droppedLow) {
+          earned.add('comeback');
+          break;
+        }
+        hadHighConf = true;
+      }
       if (a.confidence <= 2 && hadHighConf) droppedLow = true;
     }
   }
 
   // Ready to go: all subjects above conf 3 with exam in ≤7 days
   if ((profile?.examDates ?? []).length > 0) {
-    const upcoming = (profile!.examDates!).filter((ed) => {
+    const upcoming = profile!.examDates!.filter((ed) => {
       const days = Math.round((new Date(ed.date + 'T00:00:00').getTime() - now) / 86400000);
       return days >= 0 && days <= 7;
     });
-    if (upcoming.length > 0 && upcoming.every((ed) => {
-      const subTopics = topics.filter((t) => t.subjectId === ed.subjectId);
-      return subTopics.length > 0 && subTopics.every((t) => (t.confidence ?? 0) >= 3);
-    })) {
+    if (
+      upcoming.length > 0 &&
+      upcoming.every((ed) => {
+        const subTopics = topics.filter((t) => t.subjectId === ed.subjectId);
+        return subTopics.length > 0 && subTopics.every((t) => (t.confidence ?? 0) >= 3);
+      })
+    ) {
       earned.add('ready_to_go');
     }
   }
@@ -173,12 +183,21 @@ export async function markBadgesSeen(ids: BadgeId[]): Promise<void> {
 }
 
 export async function loadEarnedBadgeIds(): Promise<BadgeId[]> {
-  const [subjects, topics, attempts, plan, profile] = await Promise.all([
-    loadSubjects(), loadTopics(), loadAttempts(), loadPlan(), loadProfile(),
+  const [subjects, topics, attempts, plan, profile, seen] = await Promise.all([
+    loadSubjects(),
+    loadTopics(),
+    loadAttempts(),
+    loadPlan(),
+    loadProfile(),
+    loadSeen(),
   ]);
-  const streak = computeCheckinStreak(attempts);
+  // Badge thresholds use RHYTHM_DAYS (3) regardless of plan study days, so they mean the same for everyone.
+  const rhythm = computeWeeklyRhythm(attempts, new Date(), 7);
 
-  const earned = computeEarnedBadges(subjects, topics, attempts, plan, streak, profile);
+  const earned = computeEarnedBadges(subjects, topics, attempts, plan, rhythm, profile);
+  // Every badge a student has seen stays earned. Rules changed in 2.0 (weekly rhythm, a session is done
+  // only if checked in on its date), and taking a badge away is a loss mechanic (Children's Code Std 13).
+  for (const id of seen) if (BADGE_BY_ID.has(id)) earned.add(id);
 
   // Check progress_shared flag
   const shared = await getJson<boolean>(STORAGE_KEYS.progressShared, false);

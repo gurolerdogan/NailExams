@@ -22,14 +22,21 @@ export type PlanConfig = {
 
 export type WeeklyPlan = {
   id: string;
-  planStart: string;    // YYYY-MM-DD — today when generated
-  weekStart: string;    // kept for calendar compat, equals planStart
+  planStart: string; // YYYY-MM-DD — today when generated
+  weekStart: string; // kept for calendar compat, equals planStart
   durationDays: number;
   subjectIds: string[];
   topicsPerDay: number;
   topicOrder: TopicOrder;
   sessionsPerDay: number; // mirrors topicsPerDay, kept for compat
   sessions: PlanSession[];
+  /**
+   * 2.0+. 'manual' plans (Plus) are never regenerated. Missing on older plans: treat
+   * topicsPerDay === 0 as manual (that is how ≤1.7 saved them).
+   */
+  mode?: 'auto' | 'manual';
+  /** YYYY-MM-DD of the last rolling regeneration (auto plans only). */
+  rolledOn?: string;
   createdAt: number;
   updatedAt: number;
 };

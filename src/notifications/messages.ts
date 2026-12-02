@@ -1,12 +1,14 @@
 /**
- * Push notification copy — edit freely.
+ * Push notification copy. Edit freely, but follow org/BRAND_VOICE.md:
+ * short, specific, warm. Never shame, guilt, fear or loss aversion (UK Children's Code):
+ * no "don't break your streak", no "you're falling behind", no fake urgency.
  *
- * PLAN_REMINDERS  → sent when the user has a plan with unchecked topics today.
- *   Use {count} for the number of unchecked topics.
- *   Use {s} for the plural suffix ("" or "s").
- *
- * GENERIC_REMINDERS → sent when there is no plan set up, or all today's
- *   topics are already checked in.
+ * Placeholders:
+ *   {topic}   topic name             {subject} subject name
+ *   {when}    "Tonight" (usual time 17:00+) or "Today"
+ *   {more}    " 1 more planned too." or ""   (other topics planned that day)
+ *   {checkins} {green} {topics}      weekly summary counts
+ *   {s} {gs} {ts}                    plural suffixes for checkins / green / topics
  */
 
 export type NotificationMessage = {
@@ -14,67 +16,79 @@ export type NotificationMessage = {
   body: string;
 };
 
-export const PLAN_REMINDERS: NotificationMessage[] = [
-  {
-    title: 'NailExams 📚',
-    body: "You've got {count} topic{s} to check in on today. Future you says thanks!",
-  },
-  {
-    title: 'NailExams ⚡',
-    body: '{count} topic{s} on today\'s plan — a quick confidence rating keeps the streak alive.',
-  },
-  {
-    title: 'NailExams 🎯',
-    body: "Those {count} topic{s} won't revise themselves… you've totally got this.",
-  },
-  {
-    title: 'NailExams 🧠',
-    body: 'Check-in time! {count} topic{s} waiting for your honest self-assessment today.',
-  },
-  {
-    title: 'NailExams 🏆',
-    body: '{count} topic{s} on the list. Top of the class incoming — go check in!',
-  },
+/** Main reminder when the plan has a topic that day. Title carries the topic. */
+export const PLANNED_REMINDERS: NotificationMessage[] = [
+  { title: '{when}: {topic} ({subject})', body: 'One focused session is plenty.{more}' },
+  { title: '{when}: {topic} ({subject})', body: 'Ready when you are. Ten minutes counts.{more}' },
+  { title: '{when}: {topic} ({subject})', body: 'Have a go, then rate how it felt.{more}' },
+  { title: '{when}: {topic} ({subject})', body: 'Quick session, honest rating, done.{more}' },
 ];
 
 /**
- * WEEKLY_SUMMARY → sent every Sunday at 8 pm with a summary of the week.
- * Use {checkins} for check-ins that week, {streak} for current streak.
+ * 2.0 "Prove it": main reminder when the plan has a topic that day and blurting is on
+ * (`blurt_enabled` flag, fail-open). Invites a blurt; no pressure, no loss aversion, no "!".
  */
+export const BLURT_PLANNED_REMINDERS: NotificationMessage[] = [
+  {
+    title: '{when}: {topic} ({subject})',
+    body: 'Write what you remember, then check your notes.{more}',
+  },
+  {
+    title: '{when}: {topic} ({subject})',
+    body: 'Notes away. What do you remember? 3 minutes.{more}',
+  },
+  { title: '{when}: {topic} ({subject})', body: 'Rate it, then prove it. 3 minutes.{more}' },
+  { title: '{when}: {topic} ({subject})', body: 'Quick blurt, honest mark, done.{more}' },
+];
+
+/** Main reminder when there is no plan for that day (or no plan at all). */
+export const GENERIC_REMINDERS: NotificationMessage[] = [
+  { title: 'NailExams', body: 'Pick one topic and see how it feels.' },
+  { title: 'NailExams', body: 'Got ten minutes? One topic is plenty.' },
+  { title: 'NailExams', body: 'Fancy a quick check-in? Any topic counts.' },
+  { title: 'NailExams', body: 'Know what to revise today: open your plan.' },
+];
+
+/**
+ * Sent once, on the first reminder after two in a row went by without a check-in.
+ * From then on reminders come every other day until the student checks in again.
+ */
+export const BACKOFF_REMINDER: NotificationMessage = {
+  title: 'NailExams',
+  body: "We'll nudge you every other day for now. Come back whenever suits you.",
+};
+
+/** The user-chosen extra reminder (rolling one-shots; generic so it doesn't repeat the main one). */
+export const EXTRA_REMINDERS: NotificationMessage[] = [
+  { title: 'NailExams', body: 'Your reminder: a quick session whenever you’re ready.' },
+];
+
+/** Weekly summary, Sunday 8pm, when the week had at least one check-in. */
 export const WEEKLY_SUMMARY: NotificationMessage[] = [
   {
-    title: 'Your week in NailExams 📊',
-    body: '{checkins} check-in{s} this week · {streak} day streak. Keep the momentum going!',
+    title: 'Your week in NailExams',
+    body: '{checkins} check-in{s} across {topics} topic{ts}. Tap to see your week.',
   },
   {
-    title: 'Weekly recap 📚',
-    body: 'You checked in {checkins} topic{s} this week. {streak} days strong!',
-  },
-  {
-    title: 'NailExams weekly update 🎯',
-    body: '{checkins} topic{s} checked in this week — {streak} day streak and counting.',
+    title: 'Week done',
+    body: '{checkins} check-in{s} this week. Tap to see what you covered.',
   },
 ];
 
-export const GENERIC_REMINDERS: NotificationMessage[] = [
+/** Weekly summary variant when topics turned green that week. */
+export const WEEKLY_SUMMARY_GREEN: NotificationMessage[] = [
   {
-    title: 'NailExams 📅',
-    body: 'Build a study plan and start tracking your confidence — takes about 2 minutes!',
+    title: 'Your week in NailExams',
+    body: '{green} topic{gs} turned green this week. Tap to see your week.',
   },
   {
-    title: 'NailExams 🚀',
-    body: 'Exam season is always closer than you think. Ready to plan your revision?',
+    title: 'Nice week',
+    body: '{green} topic{gs} went green from {checkins} check-in{s}. Tap to see them.',
   },
-  {
-    title: 'NailExams 💡',
-    body: 'Top tip: students who track confidence revise smarter, not harder.',
-  },
-  {
-    title: 'NailExams 📝',
-    body: 'Set up your study plan and know exactly which topics to hit next.',
-  },
-  {
-    title: 'NailExams ⏰',
-    body: 'A few minutes of checking in now = a lot less panic later. Open NailExams!',
-  },
+];
+
+/** Weekly summary for a week with no check-ins: a fresh start, never a telling-off. */
+export const WEEKLY_FRESH_START: NotificationMessage[] = [
+  { title: 'New week, fresh start', body: 'One topic is all it takes to get going.' },
+  { title: 'New week, fresh start', body: 'Pick something you half-know and give it ten minutes.' },
 ];

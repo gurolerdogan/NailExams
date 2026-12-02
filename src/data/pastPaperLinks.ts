@@ -13,26 +13,20 @@ const PAST_PAPER_LINKS: Record<ExamLevel, Record<string, string>> = {
       'https://www.aqa.org.uk/subjects/english/gcse/english-8700/assessment-resources',
     'AQA English Literature':
       'https://www.aqa.org.uk/subjects/english/gcse/english-8702/assessment-resources',
-    'AQA Biology':
-      'https://www.aqa.org.uk/subjects/biology/gcse/biology-8461/assessment-resources',
+    'AQA Biology': 'https://www.aqa.org.uk/subjects/biology/gcse/biology-8461/assessment-resources',
     'AQA Chemistry':
       'https://www.aqa.org.uk/subjects/chemistry/gcse/chemistry-8462/assessment-resources',
-    'AQA Physics':
-      'https://www.aqa.org.uk/subjects/physics/gcse/physics-8463/assessment-resources',
+    'AQA Physics': 'https://www.aqa.org.uk/subjects/physics/gcse/physics-8463/assessment-resources',
     'AQA Combined Science':
       'https://www.aqa.org.uk/subjects/science/gcse/science-8464/assessment-resources',
     'AQA Computer Science':
       'https://www.aqa.org.uk/subjects/computer-science/gcse/computer-science-8525/assessment-resources',
-    'AQA History':
-      'https://www.aqa.org.uk/subjects/history/gcse/history-8145/assessment-resources',
+    'AQA History': 'https://www.aqa.org.uk/subjects/history/gcse/history-8145/assessment-resources',
     'AQA Geography':
       'https://www.aqa.org.uk/subjects/geography/gcse/geography-8035/assessment-resources',
-    'AQA French':
-      'https://www.aqa.org.uk/subjects/french/gcse/french-8652/assessment-resources',
-    'AQA Spanish':
-      'https://www.aqa.org.uk/subjects/spanish/gcse/spanish-8692/assessment-resources',
-    'AQA German':
-      'https://www.aqa.org.uk/subjects/german/gcse/german-8662/assessment-resources',
+    'AQA French': 'https://www.aqa.org.uk/subjects/french/gcse/french-8652/assessment-resources',
+    'AQA Spanish': 'https://www.aqa.org.uk/subjects/spanish/gcse/spanish-8692/assessment-resources',
+    'AQA German': 'https://www.aqa.org.uk/subjects/german/gcse/german-8662/assessment-resources',
     'AQA Business':
       'https://www.aqa.org.uk/subjects/business/gcse/business-8132/assessment-resources',
     'AQA Psychology':
@@ -41,12 +35,10 @@ const PAST_PAPER_LINKS: Record<ExamLevel, Record<string, string>> = {
       'https://www.aqa.org.uk/subjects/sociology/gcse/sociology-8192/assessment-resources',
     'AQA Religious Studies':
       'https://www.aqa.org.uk/subjects/religious-studies/gcse/religious-studies-8062/assessment-resources',
-    'AQA Drama':
-      'https://www.aqa.org.uk/subjects/drama/gcse/drama-8261/assessment-resources',
+    'AQA Drama': 'https://www.aqa.org.uk/subjects/drama/gcse/drama-8261/assessment-resources',
     'AQA Art and Design':
       'https://www.aqa.org.uk/subjects/art-and-design/gcse/art-and-design-8201/assessment-resources',
-    'AQA Music':
-      'https://www.aqa.org.uk/subjects/music/gcse/music-8271/assessment-resources',
+    'AQA Music': 'https://www.aqa.org.uk/subjects/music/gcse/music-8271/assessment-resources',
     'AQA Physical Education':
       'https://www.aqa.org.uk/subjects/physical-education/gcse/physical-education-8582/assessment-resources',
     'AQA Media Studies':
@@ -151,28 +143,24 @@ const PAST_PAPER_LINKS: Record<ExamLevel, Record<string, string>> = {
       'https://www.aqa.org.uk/subjects/sociology/a-level/sociology-7192/assessment-resources',
     'AQA Business':
       'https://www.aqa.org.uk/subjects/business/a-level/business-7132/assessment-resources',
-    'AQA French':
-      'https://www.aqa.org.uk/subjects/french/a-level/french-7652/assessment-resources',
+    'AQA French': 'https://www.aqa.org.uk/subjects/french/a-level/french-7652/assessment-resources',
     'AQA Spanish':
       'https://www.aqa.org.uk/subjects/spanish/a-level/spanish-7692/assessment-resources',
-    'AQA German':
-      'https://www.aqa.org.uk/subjects/german/a-level/german-7662/assessment-resources',
+    'AQA German': 'https://www.aqa.org.uk/subjects/german/a-level/german-7662/assessment-resources',
     'AQA Politics':
       'https://www.aqa.org.uk/subjects/politics/a-level/politics-7152/assessment-resources',
     'AQA Religious Studies':
       'https://www.aqa.org.uk/subjects/religious-studies/a-level/religious-studies-7062/assessment-resources',
     'AQA Art and Design':
       'https://www.aqa.org.uk/subjects/art-and-design/a-level/art-and-design-7202/assessment-resources',
-    'AQA Music':
-      'https://www.aqa.org.uk/subjects/music/a-level/music-7272/assessment-resources',
+    'AQA Music': 'https://www.aqa.org.uk/subjects/music/a-level/music-7272/assessment-resources',
     'AQA Physical Education':
       'https://www.aqa.org.uk/subjects/physical-education/a-level/physical-education-7582/assessment-resources',
     'AQA Drama and Theatre':
       'https://www.aqa.org.uk/subjects/drama/a-level/drama-7262/assessment-resources',
     'AQA Design and Technology':
       'https://www.aqa.org.uk/subjects/design-and-technology/a-level/design-and-technology-7552/assessment-resources',
-    'AQA Law':
-      'https://www.aqa.org.uk/subjects/law/a-level/law-7162/assessment-resources',
+    'AQA Law': 'https://www.aqa.org.uk/subjects/law/a-level/law-7162/assessment-resources',
     'Edexcel Maths':
       'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/mathematics-2017.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
     'Edexcel Further Maths':
@@ -249,20 +237,38 @@ const PAST_PAPER_LINKS: Record<ExamLevel, Record<string, string>> = {
       'https://www.ocr.org.uk/qualifications/as-and-a-level/religious-studies-h173-h573-from-2016/assessment/',
     'OCR Law':
       'https://www.ocr.org.uk/qualifications/as-and-a-level/law-h018-h418-from-2020/assessment/',
-    'Math':
-      'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=7357&subject=Mathematics&year=&component=',
+    Math: 'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=7357&subject=Mathematics&year=&component=',
     'Further Math':
       'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=7367&subject=Further+Mathematics&year=&component=',
-    'Physics':
+    Physics:
       'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=7408&subject=Physics&year=&component=',
-    'Chemistry':
+    Chemistry:
       'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=7405&subject=Chemistry&year=&component=',
-    'Biology':
+    Biology:
       'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=7402&subject=Biology&year=&component=',
     'Computer Science':
       'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=7517&subject=Computer+Science&year=&component=',
-    'Economics':
+    Economics:
       'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=7136&subject=Economics&year=&component=',
+    // Pearson Edexcel International (IAL): qualification pages, past-papers filter
+    'Edexcel International Maths':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/mathematics-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel International Further Maths':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/mathematics-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel International Physics':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/physics-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel International Chemistry':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/chemistry-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel International Biology':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/biology-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel International Economics':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/economics-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel International Business':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/business-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel International Accounting':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/accounting-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+    'Edexcel International Psychology':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/psychology-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
   },
 };
 
