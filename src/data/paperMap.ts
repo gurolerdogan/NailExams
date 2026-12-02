@@ -2213,6 +2213,48 @@ export function getPapers(
   return papers && papers.length > 0 ? papers : [WHOLE_SUBJECT_PAPER];
 }
 
+/** Non-exam assessment (coursework) topics: they sit in no paper. */
+export const NON_EXAM_TOPIC = /^(NEA|Coursework)\b/i;
+
+/** Share of a subject's stored (exam) topics that must land in a paper for its map to be used. */
+export const PAPER_MATCH_THRESHOLD = 0.8;
+
+const normName = (s: string) => s.trim().toLowerCase();
+
+/**
+ * Papers for a subject AS THE STUDENT HAS IT: the map is joined to stored topics by name, and
+ * devices that added the subject on an older catalogue (1.7.0) hold older topic names (QA R6-1).
+ * The map is used only when at least PAPER_MATCH_THRESHOLD of the stored exam topics land in a
+ * named (non-'ALL') paper AND no named paper ends up with 0 topics. Otherwise the subject gets the
+ * single "Whole subject" bar, so it is never shown wrong. No stored topics → the plain map.
+ * Stored topics never change after seeding, so the result is stable per subject.
+ */
+export function papersForTopics(
+  subjectName: string,
+  examLevel: ExamLevel,
+  topicNames: string[],
+  map: Record<string, Paper[]> = PAPER_MAP,
+): Paper[] {
+  const papers = getPapers(subjectName, examLevel, map);
+  if (papers.length === 1 && papers[0].id === WHOLE_SUBJECT_PAPER_ID) return papers;
+  const exam = topicNames.filter((n) => !NON_EXAM_TOPIC.test(n)).map(normName);
+  if (exam.length === 0) return papers;
+  const named = papers.filter((p) => p.topics !== 'ALL') as (Paper & { topics: string[] })[];
+  if (named.length === 0) return papers;
+  const stored = new Set(exam);
+  const inNamed = new Set<string>();
+  for (const p of named) {
+    let hits = 0;
+    for (const t of p.topics) {
+      const k = normName(t);
+      if (stored.has(k)) { hits++; inNamed.add(k); }
+    }
+    if (hits === 0) return [WHOLE_SUBJECT_PAPER];
+  }
+  const matched = exam.filter((n) => inNamed.has(n)).length;
+  return matched / exam.length >= PAPER_MATCH_THRESHOLD ? papers : [WHOLE_SUBJECT_PAPER];
+}
+
 /**
  * Key for a student's paper in `UserProfile.hiddenPaperIds`: `<subjectId>:<paperId>`.
  * Namespaced by the stored subject id because paper ids ('p1', 'all') repeat across subjects;

@@ -13,12 +13,13 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { saveProfile } from '../services/storage/nailexamsStorage';
+import { loadTopics, saveProfile } from '../services/storage/nailexamsStorage';
 import { logEvent } from '../services/logging/logEvent';
 import { now } from '../utils/time';
-import { getPaperDate, setPaperDate } from '../utils/examDates';
+import { getPaperDate, setPaperDate, topicAwarePapersFor } from '../utils/examDates';
+import type { Topic } from '../types/models';
 import { boardShort, isInternationalSubject, subjectDisplayName } from '../utils/subjectDisplay';
-import { getPapers, paperKey, paperShortLabel, WHOLE_SUBJECT_PAPER_ID } from '../data/paperMap';
+import { paperKey, paperShortLabel, WHOLE_SUBJECT_PAPER_ID } from '../data/paperMap';
 import { TILE_PALETTE } from '../constants/palette';
 import { EXAM_DATES_COPY as COPY } from '../constants/readinessCopy';
 import { BackButton, type SettingsStackParamList } from '../navigation/SettingsNavigator';
@@ -119,6 +120,11 @@ export default function ExamDatesScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<SettingsStackParamList, 'ExamDates'>>();
 
   const examDates = profile?.examDates;
+  // Papers as the student has them: old (1.7.0) topic names that match the map poorly get the
+  // single "Whole subject" row, same as on Ready (QA R6-1).
+  const [topics, setTopics] = useState<Topic[]>([]);
+  useEffect(() => { void loadTopics().then(setTopics); }, [subjects]);
+  const papersFor = useMemo(() => topicAwarePapersFor(topics), [topics]);
   const hidden = useMemo(() => new Set(profile?.hiddenPaperIds ?? []), [profile]);
   const hasIal = subjects.some((s) => isInternationalSubject(s.name));
 
@@ -172,7 +178,7 @@ export default function ExamDatesScreen() {
   const save = async (subjectId: string, paperId: string, date: string | null) => {
     const subject = subjects.find((s) => s.id === subjectId);
     if (!profile || !subject) return;
-    const next = setPaperDate({ examDates: profile.examDates, subject, paperId, date });
+    const next = setPaperDate({ examDates: profile.examDates, subject, paperId, date, papersFor });
     await saveProfile({ ...profile, examDates: next, updatedAt: now() });
     await refreshUserData();
     if (date) void logEvent('paper_date_set', { paper_id: paperId });
@@ -211,7 +217,7 @@ export default function ExamDatesScreen() {
 
   const pickerSubject = picker ? subjects.find((s) => s.id === picker.subjectId) : undefined;
   const pickerPaper = picker && pickerSubject
-    ? getPapers(pickerSubject.name, pickerSubject.examLevel).find((p) => p.id === picker.paperId)
+    ? papersFor(pickerSubject).find((p) => p.id === picker.paperId)
     : undefined;
   const pickerTitle = pickerSubject
     ? COPY.pickerTitle(subjectDisplayName(pickerSubject.name), pickerPaper ? paperShortLabel(pickerPaper) : null)
@@ -224,7 +230,7 @@ export default function ExamDatesScreen() {
 
       {subjects.map((s, idx) => {
         const palette = TILE_PALETTE[idx % TILE_PALETTE.length];
-        const papers  = getPapers(s.name, s.examLevel);
+        const papers  = papersFor(s);
         const name    = subjectDisplayName(s.name);
         const mapped  = !(papers.length === 1 && papers[0].id === WHOLE_SUBJECT_PAPER_ID);
         const legacy  = mapped && (examDates ?? []).some(

@@ -1,7 +1,7 @@
 import type { ExamDate, Subject, Topic } from '../types/models';
 import { paperKey, type Paper } from '../data/paperMap';
 import { getTopicWeight } from './catalog';
-import { daysBetween, defaultPapersFor, getPaperDate, type PaperResolver } from './examDates';
+import { daysBetween, getPaperDate, topicAwarePapersFor, type PaperResolver } from './examDates';
 
 /**
  * Exam readiness (2.0). Spec: org/specs/2.0-readiness.md. Pure functions; nothing is stored.
@@ -89,7 +89,7 @@ export function subjectReadiness(params: {
   papersFor?: PaperResolver;
 }): PaperReadiness[] {
   const { subject, todayISO } = params;
-  const papersFor = params.papersFor ?? defaultPapersFor;
+  const papersFor = params.papersFor ?? topicAwarePapersFor(params.topics);
   const hidden = new Set(params.hiddenPaperIds ?? []);
   const subjectTopics = params.topics.filter((t) => t.subjectId === subject.id);
   return papersFor(subject).map((paper) => {
@@ -197,7 +197,7 @@ export function hiddenTopicIds(params: {
   const out = new Set<string>();
   const hidden = new Set(params.hiddenPaperIds ?? []);
   if (hidden.size === 0) return out;
-  const papersFor = params.papersFor ?? defaultPapersFor;
+  const papersFor = params.papersFor ?? topicAwarePapersFor(params.topics);
   for (const s of params.subjects) {
     const papers = papersFor(s);
     const hiddenPapers = papers.filter((p) => hidden.has(paperKey(s.id, p.id)));

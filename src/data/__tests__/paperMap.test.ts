@@ -1,10 +1,11 @@
 /* 2.0 paper map guard (R3). PAPER_MAP is joined to students' topics by NAME, so a typo silently
  * drops a topic from a paper's readiness. These tests fail the build instead. */
-import { PAPER_MAP, WHOLE_SUBJECT_PAPER_ID, getPapers, type Paper } from '../paperMap';
+import {
+  NON_EXAM_TOPIC, PAPER_MAP, WHOLE_SUBJECT_PAPER_ID, getPapers, papersForTopics, type Paper,
+} from '../paperMap';
 import { ALEVEL_TOPIC_CATALOG, type CatalogTopic } from '../gcseTopicCatalog';
 
 /** Non-exam assessment topics: allowed to sit in no paper (decision 2 Dec, R5). */
-const NON_EXAM_TOPIC = /^(NEA|Coursework)\b/i;
 
 /** Problems with a paper map against a catalogue (exported shape for product's draft files too). */
 function paperMapProblems(map: Record<string, Paper[]>, catalog: Record<string, CatalogTopic[]>): string[] {
@@ -102,5 +103,46 @@ describe('PAPER_MAP data (R5)', () => {
 
   it('subjects decided to stay "Whole subject" for 2.0 have no map', () => {
     for (const s of Object.keys(PAPER_MAP)) expect(s).not.toMatch(/English Literature|History|Geography/);
+  });
+});
+
+describe('papersForTopics (QA R6-1: old topic names fall back to "Whole subject")', () => {
+  const MAP: Record<string, Paper[]> = {
+    S: [
+      { id: 'p1', name: 'P1', short: 'P1', topics: ['a', 'b', 'c', 'd', 'e'] },
+      { id: 'p2', name: 'P2', short: 'P2', topics: ['f', 'g', 'h', 'i', 'j'] },
+      { id: 'p3', name: 'P3', short: 'P3', topics: 'ALL' },
+    ],
+  };
+  const ids = (names: string[]) => papersForTopics('S', 'A_LEVEL', names, MAP).map((p) => p.id);
+
+  it('current catalogue names (new adds) keep the map for every mapped subject', () => {
+    for (const subject of Object.keys(PAPER_MAP)) {
+      const names = ALEVEL_TOPIC_CATALOG[subject].map(([n]) => n);
+      expect([subject, papersForTopics(subject, 'A_LEVEL', names)]).toEqual([subject, PAPER_MAP[subject]]);
+    }
+  });
+
+  it('>= 80% matched and every named paper has a topic → map', () => {
+    expect(ids(['a', 'b', 'c', 'd', 'f', 'g', 'h', 'i', 'old1', 'old2'])).toEqual(['p1', 'p2', 'p3']);
+  });
+
+  it('< 80% matched → Whole subject', () => {
+    expect(ids(['a', 'b', 'c', 'f', 'g', 'h', 'i', 'old1', 'old2', 'old3'])).toEqual(['all']);
+  });
+
+  it('a named paper with 0 matches → Whole subject, even at a high match rate', () => {
+    expect(ids(['a', 'b', 'c', 'd', 'e'])).toEqual(['all']);
+  });
+
+  it('NEA topics are not counted; no stored topics → plain map; unmapped/GCSE → Whole subject', () => {
+    expect(ids(['a', 'f', 'NEA: project', 'Coursework: essay'])).toEqual(['p1', 'p2', 'p3']);
+    expect(ids([])).toEqual(['p1', 'p2', 'p3']);
+    expect(papersForTopics('S', 'GCSE', ['a'], MAP).map((p) => p.id)).toEqual(['all']);
+    expect(papersForTopics('Nope', 'A_LEVEL', ['a'], MAP).map((p) => p.id)).toEqual(['all']);
+  });
+
+  it('matching ignores case and surrounding spaces, like topicsForPaper', () => {
+    expect(ids([' A ', 'B', 'f', 'G'])).toEqual(['p1', 'p2', 'p3']);
   });
 });

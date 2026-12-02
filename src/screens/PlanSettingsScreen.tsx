@@ -30,7 +30,7 @@ import type { PlanConfig, PlanSession, TopicOrder, WeeklyPlan } from '../types/p
 import type { Topic } from '../types/models';
 import type { AppTabParamList } from '../navigation/TabNavigator';
 import { TILE_PALETTE } from '../constants/palette';
-import { planExamDatesFromProfile } from '../utils/examDates';
+import { planExamDatesFromProfile, topicAwarePapersFor } from '../utils/examDates';
 import { topicsForPlan } from '../utils/readiness';
 import type { Theme } from '../themes';
 
@@ -444,7 +444,7 @@ export default function PlanSettingsScreen() {
         topics: topicsForPlan({ subjects, topics, hiddenPaperIds: profile?.hiddenPaperIds }),
         config,
         attempts,
-        examDates: planExamDatesFromProfile(subjects, profile, new Date()),
+        examDates: planExamDatesFromProfile(subjects, profile, new Date(), topicAwarePapersFor(topics)),
       });
       await savePlan(plan);
       await logEvent('plan_generated', {

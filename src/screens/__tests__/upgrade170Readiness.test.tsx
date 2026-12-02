@@ -31,6 +31,7 @@ import {
   earliestUpcomingExamDates,
   planExamDatesFromProfile,
   setPaperDate,
+  topicAwarePapersFor,
   visibleExamDates,
 } from '../../utils/examDates';
 import {
@@ -316,7 +317,8 @@ describe('1.7.0 → 2.0: Ready renders from 1.7.0 data', () => {
 
     // readiness_home_viewed: counts only.
     const viewed = mockLog.mock.calls.find((c) => c[0] === 'readiness_home_viewed');
-    expect(viewed?.[1]).toEqual({ subjects: 3, papers_with_dates: 7 });
+    // Biology P1–P3 (3) + Politics (1: its 1.7.0 names fall back to "Whole subject", R6-1) + Physics (1).
+    expect(viewed?.[1]).toEqual({ subjects: 3, papers_with_dates: 5 });
     r.unmount();
   });
 
@@ -470,18 +472,27 @@ describe('1.7.0 → 2.0: stored topic names vs the paper map (topics join by nam
     expect(p1 + p2).toBeGreaterThan(20);
   });
 
-  // QA finding R6-1: 1.7.0 devices hold pre-589ba6a topic names; paperMap uses the new names.
-  // Edexcel Politics: 3 of 22 stored topics match any paper, so C3 has no topics at all and
-  // check-ins on 19 topics never move a bar. Flip to `it` once old names are aliased/migrated.
-  it.failing('every 1.7.0 topic of a mapped subject without an ALL paper lands in at least one paper', () => {
+  // QA finding R6-1 (fixed): 1.7.0 devices hold pre-589ba6a topic names; paperMap uses the new
+  // names. Edexcel Politics matched 3 of 22. The papers a student SEES now come from
+  // topicAwarePapersFor: a poor match (< 80% or any named paper at 0) falls back to "Whole subject".
+  const effectivePapersOf = (s: Subject) => topicAwarePapersFor(aTopics)(s);
+
+  it('every 1.7.0 topic of a mapped subject without an ALL paper lands in at least one paper', () => {
     const own = aTopics.filter((x) => x.subjectId === POL);
-    const inSome = new Set(papersOf(pol).flatMap((p) => topicsForPaper(p, own)).map((x) => x.id));
+    const inSome = new Set(effectivePapersOf(pol).flatMap((p) => topicsForPaper(p, own)).map((x) => x.id));
     expect(inSome.size).toBe(own.length);
   });
 
-  it.failing('no visible paper of a 1.7.0 mapped subject is left with zero topics', () => {
+  it('no visible paper of a 1.7.0 mapped subject is left with zero topics', () => {
     const own = aTopics.filter((x) => x.subjectId === POL);
-    for (const p of papersOf(pol)) expect(topicsForPaper(p, own).length).toBeGreaterThan(0);
+    for (const p of effectivePapersOf(pol)) expect(topicsForPaper(p, own).length).toBeGreaterThan(0);
+  });
+
+  it('R6-1: 1.7.0 Edexcel Politics falls back to one "Whole subject" bar on Ready; AQA Biology keeps P1–P3', () => {
+    const rows = (s: Subject) => subjectReadiness({ subject: s, topics: aTopics, todayISO: TODAY });
+    expect(rows(pol).map((r) => r.paper.id)).toEqual(['all']);
+    expect(rows(pol)[0].total).toBe(aTopics.filter((x) => x.subjectId === POL).length);
+    expect(rows(bio).map((r) => r.paper.id)).toEqual(papersOf(bio).map((p) => p.id));
   });
 });
 
