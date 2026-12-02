@@ -24,7 +24,7 @@ export type SettingsStackParamList = {
   Paywall: undefined;
   Analytics: undefined;
   /** From Exam detail ("Edit exam date"): opens that paper's date picker straight away. */
-  ExamDates: { subjectId?: string; paperId?: string; fromExamDetail?: boolean } | undefined;
+  ExamDates: { subjectId?: string; paperId?: string; fromExamDetail?: boolean; nonce?: number } | undefined;
   ChoosePlan: undefined;
   Badges: undefined;
 };

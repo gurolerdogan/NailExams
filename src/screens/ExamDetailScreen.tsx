@@ -133,7 +133,7 @@ export default function ExamDetailScreen() {
       <View style={styles.links}>
         <Pressable
           onPress={() => tabNav.navigate('Settings', {
-            screen: 'ExamDates', params: { subjectId, paperId, fromExamDetail: true },
+            screen: 'ExamDates', params: { subjectId, paperId, fromExamDetail: true, nonce: Date.now() },
           })}
           hitSlop={6}
         >

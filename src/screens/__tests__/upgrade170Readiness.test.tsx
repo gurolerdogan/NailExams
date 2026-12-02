@@ -559,3 +559,26 @@ describe('hidden papers on upgraded data', () => {
     expect(kept.length).toBe(topics.length - m1Only.length);
   });
 });
+
+describe('QA R6-10: Edit exam date opens the picker every time', () => {
+  it('a second request for the same paper (new nonce) opens the picker again', async () => {
+    await seed1_7_0();
+    const { Modal } = jest.requireActual('react-native');
+    mockRouteParams = { subjectId: BIO, paperId: '7402-1', fromExamDetail: true, nonce: 1 };
+    const r = await renderScreen(ExamDatesScreen);
+    const modal = () => r.root.findAllByType(Modal)[0];
+    expect(modal().props.visible).toBe(true);
+    await act(async () => { modal().props.onRequestClose(); });
+    expect(modal().props.visible).toBe(false);
+
+    // Same params again (re-render, no new tap) → stays closed.
+    await act(async () => { r.update(<ExamDatesScreen />); });
+    expect(modal().props.visible).toBe(false);
+
+    // Exam detail → back → Edit exam date again on the same paper: new nonce.
+    mockRouteParams = { subjectId: BIO, paperId: '7402-1', fromExamDetail: true, nonce: 2 };
+    await act(async () => { r.update(<ExamDatesScreen />); });
+    expect(modal().props.visible).toBe(true);
+    r.unmount();
+  });
+});

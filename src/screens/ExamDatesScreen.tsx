@@ -168,7 +168,9 @@ export default function ExamDatesScreen() {
   useEffect(() => {
     const p = route.params;
     if (!p?.subjectId || !p.paperId) return;
-    const k = paperKey(p.subjectId, p.paperId);
+    // The nonce makes every "Edit exam date" tap a new request, even for the same paper while
+    // this screen is still mounted in the Settings stack (QA R6-10).
+    const k = `${paperKey(p.subjectId, p.paperId)}:${p.nonce ?? ''}`;
     if (openedFor.current === k || !subjects.some((s) => s.id === p.subjectId)) return;
     openedFor.current = k;
     openPicker(p.subjectId, p.paperId);
