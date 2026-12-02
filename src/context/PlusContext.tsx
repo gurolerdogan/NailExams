@@ -1,11 +1,4 @@
-import React, {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import Constants from 'expo-constants';
 import type { CustomerInfo } from 'react-native-purchases';
 import {
@@ -20,18 +13,18 @@ import {
 const PLUS_GATE_BYPASS = Constants.appOwnership === 'expo';
 
 // Subject limits — subjects are unlimited for all users; MAX is the hard UI cap
-export const FREE_SUBJECT_LIMIT        = 15;  // kept for back-compat, matches MAX
-export const FREE_SUBJECT_LIMIT_GCSE   = 15;
+export const FREE_SUBJECT_LIMIT = 15; // kept for back-compat, matches MAX
+export const FREE_SUBJECT_LIMIT_GCSE = 15;
 export const FREE_SUBJECT_LIMIT_ALEVEL = 5;
 
-export const MAX_SUBJECTS_GCSE         = 15;
-export const MAX_SUBJECTS_ALEVEL       = 5;
-export const WARN_SUBJECTS_GCSE        = 12;  // soft warning threshold
+export const MAX_SUBJECTS_GCSE = 15;
+export const MAX_SUBJECTS_ALEVEL = 5;
+export const WARN_SUBJECTS_GCSE = 12; // soft warning threshold
 
 type PlusState = {
   isPlus: boolean;
   customerInfo: CustomerInfo | null;
-  rcReady: boolean;         // false until first CustomerInfo fetch completes
+  rcReady: boolean; // false until first CustomerInfo fetch completes
   refreshPlus: () => Promise<void>;
 };
 
@@ -45,7 +38,7 @@ export function usePlus(): PlusState {
 
 export function PlusProvider({ children }: { children: React.ReactNode }) {
   const [customerInfo, setCustomerInfo] = useState<CustomerInfo | null>(null);
-  const [rcReady, setRcReady]           = useState(false);
+  const [rcReady, setRcReady] = useState(false);
 
   const refreshPlus = useCallback(async () => {
     if (!isRevenueCatConfigured()) {
@@ -58,7 +51,9 @@ export function PlusProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // Initial fetch
-  useEffect(() => { void refreshPlus(); }, [refreshPlus]);
+  useEffect(() => {
+    void refreshPlus();
+  }, [refreshPlus]);
 
   // Live updates from RevenueCat (e.g. after purchase, renewal)
   useEffect(() => {

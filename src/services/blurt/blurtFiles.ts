@@ -48,7 +48,10 @@ export async function storeProcessedPhoto(tempUri: string, blurtId: string): Pro
   return fileName;
 }
 
-export async function deletePhotoFile(fileName: string, uid: string | null = getActiveUserId()): Promise<void> {
+export async function deletePhotoFile(
+  fileName: string,
+  uid: string | null = getActiveUserId(),
+): Promise<void> {
   await FileSystem.deleteAsync(photoUri(fileName, uid), { idempotent: true });
 }
 

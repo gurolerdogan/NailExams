@@ -77,7 +77,9 @@ function assertFirebaseEnv(appEnv: string, env: FirebaseEnv): void {
       (prod.senderId && env.senderId === prod.senderId) ||
       (prod.appId && env.appId === prod.appId)
     ) {
-      throw new Error('APP_ENV=staging is using the production Firebase apiKey / sender id / appId.');
+      throw new Error(
+        'APP_ENV=staging is using the production Firebase apiKey / sender id / appId.',
+      );
     }
   } else if (values.some((v) => v.includes('staging'))) {
     throw new Error(`APP_ENV=${appEnv} must not use the staging Firebase project "${projectId}".`);
@@ -91,7 +93,9 @@ function assertFirebaseEnv(appEnv: string, env: FirebaseEnv): void {
     if (!env.storageBucket.startsWith(`${projectId}.`)) mismatch.push('FIREBASE_STORAGE_BUCKET');
     if (!env.appId.includes(`:${env.senderId}:`)) mismatch.push('FIREBASE_APP_ID');
     if (mismatch.length) {
-      throw new Error(`Firebase values don't match project "${projectId}": ${mismatch.join(', ')}.`);
+      throw new Error(
+        `Firebase values don't match project "${projectId}": ${mismatch.join(', ')}.`,
+      );
     }
   }
 }
@@ -119,31 +123,43 @@ export default (): ExpoConfig => {
     plugins: [
       'expo-web-browser',
       '@react-native-community/datetimepicker',
-      ['@react-native-google-signin/google-signin', {
-        iosUrlScheme: 'com.googleusercontent.apps.948483076530-npmq65i0lqnk6cah7trig8aainjgknmt',
-      }],
+      [
+        '@react-native-google-signin/google-signin',
+        {
+          iosUrlScheme: 'com.googleusercontent.apps.948483076530-npmq65i0lqnk6cah7trig8aainjgknmt',
+        },
+      ],
       // Blurt photos ("Prove it", 2.0). Photos never leave the device. No microphone: stills only.
-      ['expo-image-picker', {
-        cameraPermission: CAMERA_USAGE,
-        photosPermission: PHOTOS_USAGE,
-        microphonePermission: false,
-      }],
-      ['expo-notifications', {
-        icon: './assets/icon.png',
-        color: '#0A0A0C',
-        defaultChannel: 'default',
-      }],
+      [
+        'expo-image-picker',
+        {
+          cameraPermission: CAMERA_USAGE,
+          photosPermission: PHOTOS_USAGE,
+          microphonePermission: false,
+        },
+      ],
+      [
+        'expo-notifications',
+        {
+          icon: './assets/icon.png',
+          color: '#0A0A0C',
+          defaultChannel: 'default',
+        },
+      ],
       // Google Sign-In → AppCheckCore (Swift) imports GoogleUtilities + RecaptchaInterop,
       // which don't define modules. Without modular headers `pod install` fails on EAS:
       // "The following Swift pods cannot yet be integrated as static libraries".
-      ['expo-build-properties', {
-        ios: {
-          extraPods: [
-            { name: 'GoogleUtilities', modular_headers: true },
-            { name: 'RecaptchaInterop', modular_headers: true },
-          ],
+      [
+        'expo-build-properties',
+        {
+          ios: {
+            extraPods: [
+              { name: 'GoogleUtilities', modular_headers: true },
+              { name: 'RecaptchaInterop', modular_headers: true },
+            ],
+          },
         },
-      }],
+      ],
     ],
     splash: {
       image: './assets/splash.png',
@@ -169,7 +185,7 @@ export default (): ExpoConfig => {
     android: {
       package: 'com.gurolerdogan.nailexams',
       versionCode: 7,
-      googleServicesFile: './google-services.json',   // ← add this
+      googleServicesFile: './google-services.json', // ← add this
       adaptiveIcon: {
         foregroundImage: './assets/adaptive-icon.png',
         backgroundColor: '#0A0A0C',
@@ -192,8 +208,8 @@ export default (): ExpoConfig => {
         messagingSenderId: fb.senderId || undefined,
         appId: fb.appId || undefined,
       },
-      googleIosClientId:     process.env.GOOGLE_IOS_CLIENT_ID,
-      googleWebClientId:     process.env.GOOGLE_WEB_CLIENT_ID,
+      googleIosClientId: process.env.GOOGLE_IOS_CLIENT_ID,
+      googleWebClientId: process.env.GOOGLE_WEB_CLIENT_ID,
     },
   };
 };

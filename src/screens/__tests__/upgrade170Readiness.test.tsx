@@ -57,7 +57,11 @@ jest.mock('expo-file-system/legacy', () => ({
 }));
 
 // ── Screen dependencies ─────────────────────────────────────────────────────────
-const mockAuth: { profile: UserProfile | null; subjects: Subject[]; refreshUserData: () => Promise<void> } = {
+const mockAuth: {
+  profile: UserProfile | null;
+  subjects: Subject[];
+  refreshUserData: () => Promise<void>;
+} = {
   profile: null,
   subjects: [],
   refreshUserData: async () => {},
@@ -87,11 +91,16 @@ jest.mock('@react-navigation/native', () => {
 });
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('../../navigation/SettingsNavigator', () => ({ BackButton: () => null }));
-jest.mock('../../utils/reviewPrompt', () => ({ maybePromptOnRhythm: jest.fn(), maybePromptOnNailedIt: jest.fn() }));
+jest.mock('../../utils/reviewPrompt', () => ({
+  maybePromptOnRhythm: jest.fn(),
+  maybePromptOnNailedIt: jest.fn(),
+}));
 jest.mock('../../components/share/WeeklyCard', () => () => null);
 jest.mock('../../components/share/shareCard', () => ({ shareCardImage: jest.fn() }));
 const mockLog = jest.fn(async (..._args: unknown[]) => {});
-jest.mock('../../services/logging/logEvent', () => ({ logEvent: (...a: unknown[]) => mockLog(...a) }));
+jest.mock('../../services/logging/logEvent', () => ({
+  logEvent: (...a: unknown[]) => mockLog(...a),
+}));
 
 // Cold first render of HomeScreen can pass 5 s under a loaded parallel run (seen in R6 load runs).
 jest.setTimeout(30_000);
@@ -183,10 +192,21 @@ const POL = '1759345200001-pol170';
 const PHY = '1759345200002-phy170';
 const aSubjects: Subject[] = [
   { id: BIO, name: 'AQA Biology', examLevel: 'A_LEVEL', createdAt: CREATED, updatedAt: CREATED },
-  { id: POL, name: 'Edexcel Politics', examLevel: 'A_LEVEL', createdAt: CREATED, updatedAt: CREATED },
+  {
+    id: POL,
+    name: 'Edexcel Politics',
+    examLevel: 'A_LEVEL',
+    createdAt: CREATED,
+    updatedAt: CREATED,
+  },
   { id: PHY, name: 'Physics', examLevel: 'A_LEVEL', createdAt: CREATED, updatedAt: CREATED },
 ];
-const mk = (subjectId: string, prefix: string, names: string[], conf: (i: number) => number): Topic[] =>
+const mk = (
+  subjectId: string,
+  prefix: string,
+  names: string[],
+  conf: (i: number) => number,
+): Topic[] =>
   names.map((name, i) => ({
     id: `${prefix}-${i}`,
     subjectId,
@@ -205,7 +225,10 @@ const aTopics: Topic[] = [
 const aAttempts: PracticeAttempt[] = aTopics
   .filter((t) => (t.confidence ?? 0) > 0)
   .map((t, i) => ({
-    id: `att-${i}`, subjectId: t.subjectId, topicId: t.id, ts: t.lastPracticedAt!,
+    id: `att-${i}`,
+    subjectId: t.subjectId,
+    topicId: t.id,
+    ts: t.lastPracticedAt!,
     confidence: t.confidence as PracticeAttempt['confidence'],
   }));
 const OLD_DATES: ExamDate[] = [
@@ -214,10 +237,16 @@ const OLD_DATES: ExamDate[] = [
   { subjectId: PHY, date: '2027-06-15' },
 ];
 const aProfile: UserProfile = {
-  examLevel: 'A_LEVEL', examDates: OLD_DATES.map((e) => ({ ...e })), createdAt: CREATED, updatedAt: CREATED,
+  examLevel: 'A_LEVEL',
+  examDates: OLD_DATES.map((e) => ({ ...e })),
+  createdAt: CREATED,
+  updatedAt: CREATED,
 };
 const config: PlanConfig = {
-  durationDays: 30, subjectIds: [BIO, POL, PHY], topicsPerDay: 2, topicOrder: 'round-robin',
+  durationDays: 30,
+  subjectIds: [BIO, POL, PHY],
+  topicsPerDay: 2,
+  topicOrder: 'round-robin',
   studyDays: [0, 1, 2, 3, 4],
 };
 /** 1.7.0 auto plan generated Mon 23 Nov: 30 days, 2/day, Mon–Fri. No mode / rolledOn. */
@@ -232,19 +261,37 @@ function plan170(): WeeklyPlan {
     for (let j = 0; j < 2; j++) {
       const t = pool[k++ % pool.length];
       sessions.push({
-        id: `${ts}-${t.id}-${day}`, date: isoOf(d), subjectId: t.subjectId, topicId: t.id,
-        title: t.name, status: 'PLANNED', createdAt: ts, updatedAt: ts,
+        id: `${ts}-${t.id}-${day}`,
+        date: isoOf(d),
+        subjectId: t.subjectId,
+        topicId: t.id,
+        title: t.name,
+        status: 'PLANNED',
+        createdAt: ts,
+        updatedAt: ts,
       });
     }
   }
   return {
-    id: `${ts}-plan170`, planStart: '2026-11-23', weekStart: '2026-11-23', durationDays: 30,
-    subjectIds: [BIO, POL, PHY], topicsPerDay: 2, topicOrder: 'round-robin', sessionsPerDay: 2,
-    sessions, createdAt: ts, updatedAt: ts,
+    id: `${ts}-plan170`,
+    planStart: '2026-11-23',
+    weekStart: '2026-11-23',
+    durationDays: 30,
+    subjectIds: [BIO, POL, PHY],
+    topicsPerDay: 2,
+    topicOrder: 'round-robin',
+    sessionsPerDay: 2,
+    sessions,
+    createdAt: ts,
+    updatedAt: ts,
   };
 }
 
-async function seed1_7_0(extra?: { profile?: UserProfile; subjects?: Subject[]; topics?: Topic[] }) {
+async function seed1_7_0(extra?: {
+  profile?: UserProfile;
+  subjects?: Subject[];
+  topics?: Topic[];
+}) {
   await saveProfile(extra?.profile ?? aProfile);
   await saveSubjects(extra?.subjects ?? aSubjects);
   await saveTopics(extra?.topics ?? aTopics);
@@ -268,9 +315,14 @@ function texts(r: ReactTestRenderer): string[] {
 
 async function renderScreen(C: React.ComponentType): Promise<ReactTestRenderer> {
   let r!: ReactTestRenderer;
-  await act(async () => { r = TestRenderer.create(<C />); });
+  await act(async () => {
+    r = TestRenderer.create(<C />);
+  });
   // useReadiness: refreshUserData → loadTopics → state; HomeScreen load(): plan, attempts, config.
-  for (let i = 0; i < 5; i++) await act(async () => { await Promise.resolve(); });
+  for (let i = 0; i < 5; i++)
+    await act(async () => {
+      await Promise.resolve();
+    });
   return r;
 }
 
@@ -306,8 +358,10 @@ describe('1.7.0 → 2.0: Ready renders from 1.7.0 data', () => {
     expect(t.join(' | ')).toMatch(/Politics/);
     // Revise weakest is offered.
     const revise = r.root.findAll(
-      (n) => n.props.accessibilityRole === 'button' && typeof n.props.onPress === 'function'
-        && /percent|ready/i.test(String(n.props.accessibilityLabel ?? '')),
+      (n) =>
+        n.props.accessibilityRole === 'button' &&
+        typeof n.props.onPress === 'function' &&
+        /percent|ready/i.test(String(n.props.accessibilityLabel ?? '')),
     );
     expect(revise.length).toBeGreaterThan(0);
 
@@ -325,20 +379,37 @@ describe('1.7.0 → 2.0: Ready renders from 1.7.0 data', () => {
   it('Revise weakest opens Practice → Session on the weakest topic of the picked paper', async () => {
     await seed1_7_0();
     const r = await renderScreen(HomeScreen);
-    const btn = r.root.findAll(
-      (n) => n.props.accessibilityRole === 'button' && /percent/i.test(String(n.props.accessibilityLabel ?? ''))
-        && typeof n.props.onPress === 'function' && /Revise|Top up/i.test(JSON.stringify(texts({ root: n } as never))),
-    )[0] ?? r.root.findAll((n) => typeof n.props.accessibilityLabel === 'string'
-      && /ready/i.test(n.props.accessibilityLabel) && n.props.accessibilityRole === 'button')[0];
+    const btn =
+      r.root.findAll(
+        (n) =>
+          n.props.accessibilityRole === 'button' &&
+          /percent/i.test(String(n.props.accessibilityLabel ?? '')) &&
+          typeof n.props.onPress === 'function' &&
+          /Revise|Top up/i.test(JSON.stringify(texts({ root: n } as never))),
+      )[0] ??
+      r.root.findAll(
+        (n) =>
+          typeof n.props.accessibilityLabel === 'string' &&
+          /ready/i.test(n.props.accessibilityLabel) &&
+          n.props.accessibilityRole === 'button',
+      )[0];
     expect(btn).toBeDefined();
 
     // Expected pick, computed from the same 1.7.0 data.
     const rows = aSubjects.flatMap((s) =>
-      subjectReadiness({ subject: s, topics: aTopics, examDates: aProfile.examDates, todayISO: TODAY }));
+      subjectReadiness({
+        subject: s,
+        topics: aTopics,
+        examDates: aProfile.examDates,
+        todayISO: TODAY,
+      }),
+    );
     const pick = pickReviseWeakest(rows)!;
     expect(pick).not.toBeNull();
 
-    await act(async () => { btn.props.onPress(); });
+    await act(async () => {
+      btn.props.onPress();
+    });
     expect(mockLog).toHaveBeenCalledWith('revise_weakest_tapped', { source: 'home' });
     expect(mockNavigate).toHaveBeenCalledWith('Practice', {
       screen: 'Session',
@@ -356,11 +427,18 @@ describe('1.7.0 → 2.0: Ready renders from 1.7.0 data', () => {
       { id: 'g2', name: 'AQA Biology', examLevel: 'GCSE', createdAt: CREATED, updatedAt: CREATED },
     ];
     const gt: Topic[] = [
-      ...mk('g1', 'gm', ['Number: Fractions, decimals, percentages', 'Number: Ratio and proportion'], (i) => i * 5),
+      ...mk(
+        'g1',
+        'gm',
+        ['Number: Fractions, decimals, percentages', 'Number: Ratio and proportion'],
+        (i) => i * 5,
+      ),
       ...mk('g2', 'gb', ['Cell biology: Cell structure'], () => 3),
     ];
     const dates: ExamDate[] = [{ subjectId: 'g1', date: '2027-05-14' }];
-    const rows = g.flatMap((s) => subjectReadiness({ subject: s, topics: gt, examDates: dates, todayISO: TODAY }));
+    const rows = g.flatMap((s) =>
+      subjectReadiness({ subject: s, topics: gt, examDates: dates, todayISO: TODAY }),
+    );
     expect(rows.map((x) => [x.subjectId, x.paper.id, x.total, x.percent, x.date])).toEqual([
       ['g1', 'all', 2, 50, '2027-05-14'],
       ['g2', 'all', 1, 60, null],
@@ -372,7 +450,9 @@ describe('1.7.0 → 2.0: Ready renders from 1.7.0 data', () => {
 
 describe('1.7.0 → 2.0: the plan does not change', () => {
   it('the adapters hand the generator exactly the 1.x inputs (same topics array, same date entries)', () => {
-    expect(topicsForPlan({ subjects: aSubjects, topics: aTopics, hiddenPaperIds: undefined })).toBe(aTopics);
+    expect(topicsForPlan({ subjects: aSubjects, topics: aTopics, hiddenPaperIds: undefined })).toBe(
+      aTopics,
+    );
     expect(planExamDatesFromProfile(aSubjects, aProfile, NOW)).toEqual(OLD_DATES);
   });
 
@@ -382,10 +462,17 @@ describe('1.7.0 → 2.0: the plan does not change', () => {
     const rolled = await ensureRolledPlan();
     expect(rolled).not.toBeNull();
     const raw = rollPlan({
-      plan: old, subjects: aSubjects, topics: aTopics, config, attempts: aAttempts, blurts: [],
-      examDates: OLD_DATES, now: NOW.getTime(),
+      plan: old,
+      subjects: aSubjects,
+      topics: aTopics,
+      config,
+      attempts: aAttempts,
+      blurts: [],
+      examDates: OLD_DATES,
+      now: NOW.getTime(),
     })!;
-    const strip = (p: WeeklyPlan) => p.sessions.map((s) => [s.date, s.subjectId, s.topicId, s.status]);
+    const strip = (p: WeeklyPlan) =>
+      p.sessions.map((s) => [s.date, s.subjectId, s.topicId, s.status]);
     expect(strip(rolled!)).toEqual(strip(raw));
     const keptOld = old.sessions.filter((s) => s.date <= TODAY);
     expect(rolled!.sessions.filter((s) => s.date <= TODAY)).toEqual(keptOld);
@@ -400,22 +487,42 @@ describe('1.7.0 → 2.0: the plan does not change', () => {
 describe('1.7.0 → 2.0: editing one paper date splits the old subject-wide date', () => {
   it('pure: P2 edited → P1 and P3 keep the old date; other subjects untouched; plan date = earliest', () => {
     const bio = aSubjects[0];
-    const next = setPaperDate({ examDates: OLD_DATES, subject: bio, paperId: '7402-2', date: '2027-06-15' });
+    const next = setPaperDate({
+      examDates: OLD_DATES,
+      subject: bio,
+      paperId: '7402-2',
+      date: '2027-06-15',
+    });
     expect(next.filter((e) => e.subjectId === BIO)).toEqual([
       { subjectId: BIO, paperId: '7402-1', date: '2027-06-08' },
       { subjectId: BIO, paperId: '7402-2', date: '2027-06-15' },
       { subjectId: BIO, paperId: '7402-3', date: '2027-06-08' },
     ]);
-    expect(next.filter((e) => e.subjectId !== BIO)).toEqual(OLD_DATES.filter((e) => e.subjectId !== BIO));
-    expect(earliestUpcomingExamDates({ subjects: [bio], examDates: next, todayISO: TODAY }))
-      .toEqual([{ subjectId: BIO, date: '2027-06-08' }]);
+    expect(next.filter((e) => e.subjectId !== BIO)).toEqual(
+      OLD_DATES.filter((e) => e.subjectId !== BIO),
+    );
+    expect(
+      earliestUpcomingExamDates({ subjects: [bio], examDates: next, todayISO: TODAY }),
+    ).toEqual([{ subjectId: BIO, date: '2027-06-08' }]);
     // A legacy unbranded subject keeps the 1.x format (no paperId) when edited.
-    const phy = setPaperDate({ examDates: next, subject: aSubjects[2], paperId: 'all', date: '2027-06-20' });
-    expect(phy.filter((e) => e.subjectId === PHY)).toEqual([{ subjectId: PHY, date: '2027-06-20' }]);
+    const phy = setPaperDate({
+      examDates: next,
+      subject: aSubjects[2],
+      paperId: 'all',
+      date: '2027-06-20',
+    });
+    expect(phy.filter((e) => e.subjectId === PHY)).toEqual([
+      { subjectId: PHY, date: '2027-06-20' },
+    ]);
   });
 
   it('pure: clearing P1 keeps P2 and P3 on the old date', () => {
-    const next = setPaperDate({ examDates: OLD_DATES, subject: aSubjects[0], paperId: '7402-1', date: null });
+    const next = setPaperDate({
+      examDates: OLD_DATES,
+      subject: aSubjects[0],
+      paperId: '7402-1',
+      date: null,
+    });
     expect(next.filter((e) => e.subjectId === BIO).map((e) => [e.paperId, e.date])).toEqual([
       ['7402-2', '2027-06-08'],
       ['7402-3', '2027-06-08'],
@@ -430,23 +537,39 @@ describe('1.7.0 → 2.0: editing one paper date splits the old subject-wide date
     expect(t.filter((x) => /8 Jun/.test(x)).length).toBeGreaterThanOrEqual(3);
 
     const row = r.root.findAll(
-      (n) => typeof n.props.onPress === 'function' && /^Biology Paper 2/.test(String(n.props.accessibilityLabel ?? '')),
+      (n) =>
+        typeof n.props.onPress === 'function' &&
+        /^Biology Paper 2/.test(String(n.props.accessibilityLabel ?? '')),
     )[0];
     expect(row).toBeDefined();
-    await act(async () => { row.props.onPress(); });
+    await act(async () => {
+      row.props.onPress();
+    });
     // The picker opens on June 2027 (the existing date). Pick the 15th, then the Set button.
-    const day15 = r.root.findAll(
-      (n) => typeof n.props.onPress === 'function'
-        && n.findAllByType(Text).some((x) => x.props.children === 15),
-    ).pop()!;
-    await act(async () => { day15.props.onPress(); });
+    const day15 = r.root
+      .findAll(
+        (n) =>
+          typeof n.props.onPress === 'function' &&
+          n.findAllByType(Text).some((x) => x.props.children === 15),
+      )
+      .pop()!;
+    await act(async () => {
+      day15.props.onPress();
+    });
     const setBtn = r.root.findAll(
-      (n) => typeof n.props.onPress === 'function' && n.props.disabled === false
-        && n.findAllByType(Text).some((x) => /15 June/.test(String(x.props.children))),
+      (n) =>
+        typeof n.props.onPress === 'function' &&
+        n.props.disabled === false &&
+        n.findAllByType(Text).some((x) => /15 June/.test(String(x.props.children))),
     )[0];
     expect(setBtn).toBeDefined();
-    await act(async () => { await setBtn.props.onPress(); });
-    for (let i = 0; i < 3; i++) await act(async () => { await Promise.resolve(); });
+    await act(async () => {
+      await setBtn.props.onPress();
+    });
+    for (let i = 0; i < 3; i++)
+      await act(async () => {
+        await Promise.resolve();
+      });
 
     const saved = (await loadProfile())!.examDates!;
     expect(saved.filter((e) => e.subjectId === BIO)).toEqual([
@@ -454,7 +577,9 @@ describe('1.7.0 → 2.0: editing one paper date splits the old subject-wide date
       { subjectId: BIO, paperId: '7402-2', date: '2027-06-15' },
       { subjectId: BIO, paperId: '7402-3', date: '2027-06-08' },
     ]);
-    expect(saved.filter((e) => e.subjectId !== BIO)).toEqual(OLD_DATES.filter((e) => e.subjectId !== BIO));
+    expect(saved.filter((e) => e.subjectId !== BIO)).toEqual(
+      OLD_DATES.filter((e) => e.subjectId !== BIO),
+    );
     expect(mockLog).toHaveBeenCalledWith('paper_date_set', { paper_id: '7402-2' });
     r.unmount();
   });
@@ -479,13 +604,18 @@ describe('1.7.0 → 2.0: stored topic names vs the paper map (topics join by nam
 
   it('every 1.7.0 topic of a mapped subject without an ALL paper lands in at least one paper', () => {
     const own = aTopics.filter((x) => x.subjectId === POL);
-    const inSome = new Set(effectivePapersOf(pol).flatMap((p) => topicsForPaper(p, own)).map((x) => x.id));
+    const inSome = new Set(
+      effectivePapersOf(pol)
+        .flatMap((p) => topicsForPaper(p, own))
+        .map((x) => x.id),
+    );
     expect(inSome.size).toBe(own.length);
   });
 
   it('no visible paper of a 1.7.0 mapped subject is left with zero topics', () => {
     const own = aTopics.filter((x) => x.subjectId === POL);
-    for (const p of effectivePapersOf(pol)) expect(topicsForPaper(p, own).length).toBeGreaterThan(0);
+    for (const p of effectivePapersOf(pol))
+      expect(topicsForPaper(p, own).length).toBeGreaterThan(0);
   });
 
   it('R6-1: 1.7.0 Edexcel Politics falls back to one "Whole subject" bar on Ready; AQA Biology keeps P1–P3', () => {
@@ -500,33 +630,77 @@ describe('hidden papers on upgraded data', () => {
   it('hide Biology P1: out of readiness pick, plan dates and reminders; un-hide restores', () => {
     const key = paperKey(BIO, '7402-1');
     // Give P1 its own date so hiding it is observable in the plan/reminder date.
-    const dates = setPaperDate({ examDates: OLD_DATES, subject: aSubjects[0], paperId: '7402-1', date: '2026-12-10' });
+    const dates = setPaperDate({
+      examDates: OLD_DATES,
+      subject: aSubjects[0],
+      paperId: '7402-1',
+      date: '2026-12-10',
+    });
     const rowsHidden = aSubjects.flatMap((s) =>
-      subjectReadiness({ subject: s, topics: aTopics, examDates: dates, hiddenPaperIds: [key], todayISO: TODAY }));
+      subjectReadiness({
+        subject: s,
+        topics: aTopics,
+        examDates: dates,
+        hiddenPaperIds: [key],
+        todayISO: TODAY,
+      }),
+    );
     const pickH = pickReviseWeakest(rowsHidden)!;
     expect(pickH.row.key).not.toBe(key);
-    expect(earliestUpcomingExamDates({ subjects: aSubjects, examDates: dates, hiddenPaperIds: [key], todayISO: TODAY })
-      .find((e) => e.subjectId === BIO)!.date).toBe('2027-06-08');
-    const vis = examDatesForEndOfExams({ subjects: aSubjects, examDates: dates, hiddenPaperIds: [key] })!;
+    expect(
+      earliestUpcomingExamDates({
+        subjects: aSubjects,
+        examDates: dates,
+        hiddenPaperIds: [key],
+        todayISO: TODAY,
+      }).find((e) => e.subjectId === BIO)!.date,
+    ).toBe('2027-06-08');
+    const vis = examDatesForEndOfExams({
+      subjects: aSubjects,
+      examDates: dates,
+      hiddenPaperIds: [key],
+    })!;
     expect(vis.some((e) => e.subjectId === BIO && e.paperId === '7402-1')).toBe(false);
     // P3 is synoptic ('ALL') and still visible, so no Biology topic leaves the plan.
-    expect(topicsForPlan({ subjects: aSubjects, topics: aTopics, hiddenPaperIds: [key] })).toBe(aTopics);
+    expect(topicsForPlan({ subjects: aSubjects, topics: aTopics, hiddenPaperIds: [key] })).toBe(
+      aTopics,
+    );
 
     // Un-hide = the key removed → P1 date is back as the earliest, and readiness lists it again.
-    expect(earliestUpcomingExamDates({ subjects: aSubjects, examDates: dates, hiddenPaperIds: [], todayISO: TODAY })
-      .find((e) => e.subjectId === BIO)!.date).toBe('2026-12-10');
+    expect(
+      earliestUpcomingExamDates({
+        subjects: aSubjects,
+        examDates: dates,
+        hiddenPaperIds: [],
+        todayISO: TODAY,
+      }).find((e) => e.subjectId === BIO)!.date,
+    ).toBe('2026-12-10');
   });
 
-  it("reminders stop when the only upcoming exam left is a hidden paper", () => {
-    const s: Subject = { id: 'ial', name: 'Edexcel International Maths', examLevel: 'A_LEVEL', createdAt: 0, updatedAt: 0 };
+  it('reminders stop when the only upcoming exam left is a hidden paper', () => {
+    const s: Subject = {
+      id: 'ial',
+      name: 'Edexcel International Maths',
+      examLevel: 'A_LEVEL',
+      createdAt: 0,
+      updatedAt: 0,
+    };
     // R6-5: every visible unit needs a date for "over"; all sat already except hidden M1.
     const dates: ExamDate[] = [
-      ...['wma11', 'wma12', 'wma13', 'wma14', 'wst01'].map((paperId) => ({ subjectId: 'ial', paperId, date: '2026-11-20' })),
+      ...['wma11', 'wma12', 'wma13', 'wma14', 'wst01'].map((paperId) => ({
+        subjectId: 'ial',
+        paperId,
+        date: '2026-11-20',
+      })),
       { subjectId: 'ial', paperId: 'wme01', date: '2027-01-15' }, // hidden: doesn't sit M1
     ];
     const now = new Date(2026, 11, 4, 10);
     expect(remindersAreOver(dates, now)).toBe(false);
-    const vis = examDatesForEndOfExams({ subjects: [s], examDates: dates, hiddenPaperIds: [paperKey('ial', 'wme01')] });
+    const vis = examDatesForEndOfExams({
+      subjects: [s],
+      examDates: dates,
+      hiddenPaperIds: [paperKey('ial', 'wme01')],
+    });
     expect(remindersAreOver(vis, now)).toBe(true);
   });
 
@@ -534,7 +708,13 @@ describe('hidden papers on upgraded data', () => {
   // dates. Reminders + weekly summary stop for good and Ready says "All your exams are done." while
   // P3/P4/S1 (June) are still to sit, just without a date yet.
   it('an IAL student with only January unit dates still gets reminders after January', () => {
-    const s: Subject = { id: 'ial', name: 'Edexcel International Maths', examLevel: 'A_LEVEL', createdAt: 0, updatedAt: 0 };
+    const s: Subject = {
+      id: 'ial',
+      name: 'Edexcel International Maths',
+      examLevel: 'A_LEVEL',
+      createdAt: 0,
+      updatedAt: 0,
+    };
     const dates: ExamDate[] = [
       { subjectId: 'ial', paperId: 'wma11', date: '2027-01-08' },
       { subjectId: 'ial', paperId: 'wma12', date: '2027-01-14' },
@@ -544,16 +724,32 @@ describe('hidden papers on upgraded data', () => {
   });
 
   it('IAL Maths: hiding M1 drops mechanics topics from the plan; other units keep theirs', () => {
-    const s: Subject = { id: 'ial', name: 'Edexcel International Maths', examLevel: 'A_LEVEL', createdAt: 0, updatedAt: 0 };
+    const s: Subject = {
+      id: 'ial',
+      name: 'Edexcel International Maths',
+      examLevel: 'A_LEVEL',
+      createdAt: 0,
+      updatedAt: 0,
+    };
     const papers = getPapers(s.name, s.examLevel);
     const m1 = papers.find((p) => p.id === 'wme01')!;
     const names = papers.flatMap((p) => (p.topics === 'ALL' ? [] : p.topics));
     const topics: Topic[] = [...new Set(names)].map((name, i) => ({
-      id: `t${i}`, subjectId: 'ial', name, confidence: 0, createdAt: 0, updatedAt: 0,
+      id: `t${i}`,
+      subjectId: 'ial',
+      name,
+      confidence: 0,
+      createdAt: 0,
+      updatedAt: 0,
     }));
-    const kept = topicsForPlan({ subjects: [s], topics, hiddenPaperIds: [paperKey('ial', 'wme01')] });
-    const m1Only = (m1.topics as string[]).filter((n) =>
-      !papers.some((p) => p.id !== 'wme01' && p.topics !== 'ALL' && p.topics.includes(n)));
+    const kept = topicsForPlan({
+      subjects: [s],
+      topics,
+      hiddenPaperIds: [paperKey('ial', 'wme01')],
+    });
+    const m1Only = (m1.topics as string[]).filter(
+      (n) => !papers.some((p) => p.id !== 'wme01' && p.topics !== 'ALL' && p.topics.includes(n)),
+    );
     expect(m1Only.length).toBeGreaterThan(0);
     expect(kept.some((x) => m1Only.includes(x.name))).toBe(false);
     expect(kept.length).toBe(topics.length - m1Only.length);
@@ -568,16 +764,22 @@ describe('QA R6-10: Edit exam date opens the picker every time', () => {
     const r = await renderScreen(ExamDatesScreen);
     const modal = () => r.root.findAllByType(Modal)[0];
     expect(modal().props.visible).toBe(true);
-    await act(async () => { modal().props.onRequestClose(); });
+    await act(async () => {
+      modal().props.onRequestClose();
+    });
     expect(modal().props.visible).toBe(false);
 
     // Same params again (re-render, no new tap) → stays closed.
-    await act(async () => { r.update(<ExamDatesScreen />); });
+    await act(async () => {
+      r.update(<ExamDatesScreen />);
+    });
     expect(modal().props.visible).toBe(false);
 
     // Exam detail → back → Edit exam date again on the same paper: new nonce.
     mockRouteParams = { subjectId: BIO, paperId: '7402-1', fromExamDetail: true, nonce: 2 };
-    await act(async () => { r.update(<ExamDatesScreen />); });
+    await act(async () => {
+      r.update(<ExamDatesScreen />);
+    });
     expect(modal().props.visible).toBe(true);
     r.unmount();
   });

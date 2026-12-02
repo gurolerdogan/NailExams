@@ -22,16 +22,44 @@ const DAY = 24 * 60 * 60 * 1000;
 // Monday 7 Dec 2026, 10:00 local
 const MON = new Date(2026, 11, 7, 10, 0, 0).getTime();
 
-const subject: Subject = { id: 's1', name: 'Biology', examLevel: 'GCSE', createdAt: 0, updatedAt: 0 };
+const subject: Subject = {
+  id: 's1',
+  name: 'Biology',
+  examLevel: 'GCSE',
+  createdAt: 0,
+  updatedAt: 0,
+};
 function topic(id: string, confidence: Topic['confidence'] = 0, lastPracticedAt?: number): Topic {
-  return { id, subjectId: 's1', name: `Cells: ${id}`, confidence, lastPracticedAt, createdAt: 0, updatedAt: 0 };
+  return {
+    id,
+    subjectId: 's1',
+    name: `Cells: ${id}`,
+    confidence,
+    lastPracticedAt,
+    createdAt: 0,
+    updatedAt: 0,
+  };
 }
 const config: PlanConfig = {
-  durationDays: 30, subjectIds: ['s1'], topicsPerDay: 2, topicOrder: 'round-robin', studyDays: [0, 1, 2, 3, 4, 5, 6],
+  durationDays: 30,
+  subjectIds: ['s1'],
+  topicsPerDay: 2,
+  topicOrder: 'round-robin',
+  studyDays: [0, 1, 2, 3, 4, 5, 6],
 };
 
 function blurt(topicId: string, ts: number, over: Partial<Blurt> = {}): Blurt {
-  return { id: `b-${topicId}`, topicId, subjectId: 's1', attemptId: 'a', ts, selfMark: 'some', felt: 4, saved: 3, ...over };
+  return {
+    id: `b-${topicId}`,
+    topicId,
+    subjectId: 's1',
+    attemptId: 'a',
+    ts,
+    selfMark: 'some',
+    felt: 4,
+    saved: 3,
+    ...over,
+  };
 }
 
 beforeEach(() => {
@@ -61,22 +89,75 @@ describe('rollPlan', () => {
 
   it('never overwrites a manual plan', () => {
     const p = { ...autoPlanStartedDaysAgo(3, many), mode: 'manual' as const };
-    expect(rollPlan({ plan: p, subjects: [subject], topics: many, config, attempts: [], blurts: [], force: true })).toBeNull();
+    expect(
+      rollPlan({
+        plan: p,
+        subjects: [subject],
+        topics: many,
+        config,
+        attempts: [],
+        blurts: [],
+        force: true,
+      }),
+    ).toBeNull();
     const legacy = { ...autoPlanStartedDaysAgo(3, many), mode: undefined, topicsPerDay: 0 };
-    expect(rollPlan({ plan: legacy, subjects: [subject], topics: many, config, attempts: [], blurts: [], force: true })).toBeNull();
+    expect(
+      rollPlan({
+        plan: legacy,
+        subjects: [subject],
+        topics: many,
+        config,
+        attempts: [],
+        blurts: [],
+        force: true,
+      }),
+    ).toBeNull();
   });
 
   it('rolls at most once a day unless forced', () => {
     const p = autoPlanStartedDaysAgo(3, many);
-    const rolled = rollPlan({ plan: p, subjects: [subject], topics: many, config, attempts: [], blurts: [] })!;
+    const rolled = rollPlan({
+      plan: p,
+      subjects: [subject],
+      topics: many,
+      config,
+      attempts: [],
+      blurts: [],
+    })!;
     expect(rolled.rolledOn).toBe('2026-12-07');
-    expect(rollPlan({ plan: rolled, subjects: [subject], topics: many, config, attempts: [], blurts: [] })).toBeNull();
-    expect(rollPlan({ plan: rolled, subjects: [subject], topics: many, config, attempts: [], blurts: [], force: true })).not.toBeNull();
+    expect(
+      rollPlan({
+        plan: rolled,
+        subjects: [subject],
+        topics: many,
+        config,
+        attempts: [],
+        blurts: [],
+      }),
+    ).toBeNull();
+    expect(
+      rollPlan({
+        plan: rolled,
+        subjects: [subject],
+        topics: many,
+        config,
+        attempts: [],
+        blurts: [],
+        force: true,
+      }),
+    ).not.toBeNull();
   });
 
   it('keeps past days and today untouched and keeps the plan end date', () => {
     const p = autoPlanStartedDaysAgo(3, many);
-    const rolled = rollPlan({ plan: p, subjects: [subject], topics: many, config, attempts: [], blurts: [] })!;
+    const rolled = rollPlan({
+      plan: p,
+      subjects: [subject],
+      topics: many,
+      config,
+      attempts: [],
+      blurts: [],
+    })!;
     const upToToday = (pl: WeeklyPlan) => pl.sessions.filter((s) => s.date <= '2026-12-07');
     expect(upToToday(rolled)).toEqual(upToToday(p));
     expect(rolled.id).toBe(p.id);
@@ -88,7 +169,14 @@ describe('rollPlan', () => {
   it("doesn't repeat today's topics tomorrow", () => {
     const p = autoPlanStartedDaysAgo(1, many);
     const today = p.sessions.filter((s) => s.date === '2026-12-07').map((s) => s.topicId);
-    const rolled = rollPlan({ plan: p, subjects: [subject], topics: many, config, attempts: [], blurts: [] })!;
+    const rolled = rollPlan({
+      plan: p,
+      subjects: [subject],
+      topics: many,
+      config,
+      attempts: [],
+      blurts: [],
+    })!;
     const tomorrow = rolled.sessions.filter((s) => s.date === '2026-12-08').map((s) => s.topicId);
     expect(tomorrow.some((id) => today.includes(id))).toBe(false);
   });
@@ -99,7 +187,11 @@ describe('rollPlan', () => {
     const topics = [...many, gapTopic];
     const p = autoPlanStartedDaysAgo(5, topics);
     const rolled = rollPlan({
-      plan: p, subjects: [subject], topics, config, attempts: [],
+      plan: p,
+      subjects: [subject],
+      topics,
+      config,
+      attempts: [],
       blurts: [blurt('gap', MON - 3 * DAY + 1000)],
     })!;
     const tomorrow = rolled.sessions.filter((s) => s.date === '2026-12-08').map((s) => s.topicId);
@@ -108,18 +200,20 @@ describe('rollPlan', () => {
 
   it('returns null once the plan has ended', () => {
     const p = autoPlanStartedDaysAgo(30, many);
-    expect(rollPlan({ plan: p, subjects: [subject], topics: many, config, attempts: [], blurts: [] })).toBeNull();
+    expect(
+      rollPlan({ plan: p, subjects: [subject], topics: many, config, attempts: [], blurts: [] }),
+    ).toBeNull();
   });
 });
 
 describe('computeResurfaceIds', () => {
   it('orders gap first, then weakest; skips strong, not-due and unchecked topics', () => {
     const topics = [
-      topic('weak', 1, MON - 4 * DAY),      // due (3d)
-      topic('mid', 3, MON - 8 * DAY),       // due (7d)
-      topic('fresh', 1, MON - 1 * DAY),     // not due
-      topic('strong', 5, MON - 30 * DAY),   // strong, no gap → normal scheduling
-      topic('gap', 4, MON - 2 * DAY),       // gap → due after 2d
+      topic('weak', 1, MON - 4 * DAY), // due (3d)
+      topic('mid', 3, MON - 8 * DAY), // due (7d)
+      topic('fresh', 1, MON - 1 * DAY), // not due
+      topic('strong', 5, MON - 30 * DAY), // strong, no gap → normal scheduling
+      topic('gap', 4, MON - 2 * DAY), // gap → due after 2d
       topic('new', 0),
     ];
     const blurts = [blurt('gap', MON - 2 * DAY + 1000, { felt: 5, selfMark: 'some' })];
@@ -153,7 +247,12 @@ describe('ensureRolledPlan (storage)', () => {
     const topics = Array.from({ length: 20 }, (_, i) => topic(`t${i}`));
     await saveSubjects([subject]);
     await saveTopics(topics);
-    const manual: WeeklyPlan = { ...autoPlanStartedDaysAgo(2, topics), mode: 'manual', topicsPerDay: 0, sessionsPerDay: 0 };
+    const manual: WeeklyPlan = {
+      ...autoPlanStartedDaysAgo(2, topics),
+      mode: 'manual',
+      topicsPerDay: 0,
+      sessionsPerDay: 0,
+    };
     await savePlan(manual);
     const before = await AsyncStorage.getItem('NE_PLAN_V1_u1');
     expect(await ensureRolledPlan({ force: true })).toBeNull();

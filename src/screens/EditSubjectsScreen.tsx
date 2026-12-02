@@ -6,7 +6,12 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { loadTopics, saveProfile, saveSubjects } from '../services/storage/nailexamsStorage';
 import { toISODate } from '../utils/examDates';
-import { loadPlan, loadPlanConfig, savePlan, savePlanConfig } from '../services/storage/planStorage';
+import {
+  loadPlan,
+  loadPlanConfig,
+  savePlan,
+  savePlanConfig,
+} from '../services/storage/planStorage';
 import { loadAttempts } from '../services/storage/practiceStorage';
 import { uuid } from '../utils/id';
 import { now } from '../utils/time';
@@ -29,7 +34,12 @@ import {
 
 type Props = NativeStackScreenProps<SettingsStackParamList, 'EditSubjects'>;
 
-function confirmAsync(title: string, body: string, confirm: string, cancel: string): Promise<boolean> {
+function confirmAsync(
+  title: string,
+  body: string,
+  confirm: string,
+  cancel: string,
+): Promise<boolean> {
   return new Promise((resolve) => {
     Alert.alert(
       title,
@@ -75,7 +85,9 @@ export default function EditSubjectsScreen({ navigation }: Props) {
   const colors = useMemo(() => pickerColorsFromTheme(theme), [theme]);
 
   const level = profile?.examLevel;
-  const [picks, setPicks] = useState<SubjectPick[]>(() => (level ? picksFromSubjects(level, subjects) : []));
+  const [picks, setPicks] = useState<SubjectPick[]>(() =>
+    level ? picksFromSubjects(level, subjects) : [],
+  );
   const [busy, setBusy] = useState(false);
 
   if (!level) {

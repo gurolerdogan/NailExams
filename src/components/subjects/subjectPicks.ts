@@ -29,7 +29,11 @@ export type SubjectPick = {
   notSure: boolean;
 };
 
-export function makePick(entry: IndexedSubject, option: BoardOption, notSure: boolean): SubjectPick {
+export function makePick(
+  entry: IndexedSubject,
+  option: BoardOption,
+  notSure: boolean,
+): SubjectPick {
   return { subject: entry.subject, board: option.board, catalogName: option.catalogName, notSure };
 }
 
@@ -38,7 +42,9 @@ export function makePick(entry: IndexedSubject, option: BoardOption, notSure: bo
  * with the same stored name goes (QA R6-6: two pre-2.0 boards of one subject must not save twice).
  */
 export function upsertPick(picks: SubjectPick[], pick: SubjectPick): SubjectPick[] {
-  const next = picks.filter((p) => p.subject === pick.subject || p.catalogName !== pick.catalogName);
+  const next = picks.filter(
+    (p) => p.subject === pick.subject || p.catalogName !== pick.catalogName,
+  );
   const i = next.findIndex((p) => p.subject === pick.subject);
   if (i === -1) return [...next, pick];
   next[i] = pick;
@@ -68,7 +74,12 @@ export function picksFromSubjects(level: ExamLevel, subjects: Subject[]): Subjec
   for (const s of subjects) {
     const hit = findByCatalogName(level, s.name);
     const pick: SubjectPick = hit
-      ? { subject: hit.entry.subject, board: hit.board, catalogName: s.name, notSure: !!s.boardUnconfirmed }
+      ? {
+          subject: hit.entry.subject,
+          board: hit.board,
+          catalogName: s.name,
+          notSure: !!s.boardUnconfirmed,
+        }
       : { subject: legacyDisplaySubject(s.name), board: null, catalogName: s.name, notSure: false };
     // Two stored boards of one subject (possible pre-2.0): keep both, keyed apart.
     if (picks.some((p) => p.subject === pick.subject)) pick.subject = s.name;
@@ -89,7 +100,10 @@ export function hitsWarning(level: ExamLevel, countBeforeAdd: number): boolean {
 }
 
 export const CAP_COPY: Record<ExamLevel, { title: string; body: string }> = {
-  A_LEVEL: { title: '5 is the max', body: 'Most A Level students take 3 or 4. Remove one to add another.' },
+  A_LEVEL: {
+    title: '5 is the max',
+    body: 'Most A Level students take 3 or 4. Remove one to add another.',
+  },
   GCSE: { title: '15 is the max', body: 'Remove one to add another.' },
 };
 
@@ -138,9 +152,17 @@ export function diffSubjects(params: {
       const wasUnconfirmed = !!existing.boardUnconfirmed;
       if (wasUnconfirmed === p.notSure) return existing;
       const { boardUnconfirmed: _drop, ...rest } = existing;
-      return p.notSure ? { ...rest, boardUnconfirmed: true, updatedAt: ts } : { ...rest, updatedAt: ts };
+      return p.notSure
+        ? { ...rest, boardUnconfirmed: true, updatedAt: ts }
+        : { ...rest, updatedAt: ts };
     }
-    const fresh: Subject = { id: newId(), name: p.catalogName, examLevel: level, createdAt: ts, updatedAt: ts };
+    const fresh: Subject = {
+      id: newId(),
+      name: p.catalogName,
+      examLevel: level,
+      createdAt: ts,
+      updatedAt: ts,
+    };
     if (p.notSure) fresh.boardUnconfirmed = true;
     return fresh;
   });
@@ -158,7 +180,13 @@ export function diffSubjects(params: {
     const to = added.find((a) => findByCatalogName(level, a.name)?.entry.subject === fromSubject);
     const toBoard = to ? findByCatalogName(level, to.name)?.board : undefined;
     if (to && toBoard && !switches.some((sw) => sw.to.id === to.id)) {
-      switches.push({ subject: fromSubject, from, to, fromBoard: parsedFrom?.board ?? null, toBoard });
+      switches.push({
+        subject: fromSubject,
+        from,
+        to,
+        fromBoard: parsedFrom?.board ?? null,
+        toBoard,
+      });
     } else {
       removed.push(from);
     }
@@ -202,7 +230,9 @@ export function cleanProfileForDiff(
   profile: Pick<UserProfile, 'examDates' | 'hiddenPaperIds'>,
   diff: Pick<SubjectsDiff, 'removed' | 'switches'>,
 ): { examDates?: ExamDate[]; hiddenPaperIds?: string[]; datesLost: string[]; changed: boolean } {
-  const goneIds = new Set([...diff.removed, ...diff.switches.map((sw) => sw.from)].map((s) => s.id));
+  const goneIds = new Set(
+    [...diff.removed, ...diff.switches.map((sw) => sw.from)].map((s) => s.id),
+  );
   const before = profile.examDates;
   let examDates = before?.filter((e) => !goneIds.has(e.subjectId));
   const datesLost: string[] = [];
@@ -212,7 +242,9 @@ export function cleanProfileForDiff(
     if (wide) examDates = [...(examDates ?? []), { subjectId: sw.to.id, date: wide.date }];
     else if (old.length > 0) datesLost.push(sw.subject);
   }
-  const hiddenPaperIds = profile.hiddenPaperIds?.filter((k) => !goneIds.has(k.slice(0, k.lastIndexOf(':'))));
+  const hiddenPaperIds = profile.hiddenPaperIds?.filter(
+    (k) => !goneIds.has(k.slice(0, k.lastIndexOf(':'))),
+  );
   const changed =
     JSON.stringify(examDates ?? null) !== JSON.stringify(before ?? null) ||
     JSON.stringify(hiddenPaperIds ?? null) !== JSON.stringify(profile.hiddenPaperIds ?? null);
@@ -236,13 +268,19 @@ export function switchConfirmCopy(
   const to = boardDisplay(sw.toBoard);
   const lines: string[] = [];
   if (opts.hasData) {
-    lines.push("Switching board resets this subject's topics and check-ins. Your other subjects stay as they are.");
+    lines.push(
+      "Switching board resets this subject's topics and check-ins. Your other subjects stay as they are.",
+    );
   }
   if (opts.inPlan) {
-    lines.push(`${sw.subject} is in your plan. Switching board takes it out of your plan. You can rebuild the plan after.`);
+    lines.push(
+      `${sw.subject} is in your plan. Switching board takes it out of your plan. You can rebuild the plan after.`,
+    );
   }
   if (opts.datesLost) {
-    lines.push(`Its exam dates are cleared, because papers differ between boards. Add them again in Exam dates.`);
+    lines.push(
+      `Its exam dates are cleared, because papers differ between boards. Add them again in Exam dates.`,
+    );
   }
   return {
     title: `Switch ${sw.subject} to ${to}?`,

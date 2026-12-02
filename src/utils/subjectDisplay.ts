@@ -20,7 +20,8 @@ const SHORT_NAMES: Record<string, string> = {
 
 function split(stored: string): { board: string | null; subject: string } {
   for (const b of BOARDS) {
-    if (stored.startsWith(b.prefix)) return { board: b.short, subject: stored.slice(b.prefix.length) };
+    if (stored.startsWith(b.prefix))
+      return { board: b.short, subject: stored.slice(b.prefix.length) };
   }
   return { board: null, subject: stored };
 }

@@ -1,14 +1,22 @@
 /* 2.0 paper map guard (R3). PAPER_MAP is joined to students' topics by NAME, so a typo silently
  * drops a topic from a paper's readiness. These tests fail the build instead. */
 import {
-  NON_EXAM_TOPIC, PAPER_MAP, WHOLE_SUBJECT_PAPER_ID, getPapers, papersForTopics, type Paper,
+  NON_EXAM_TOPIC,
+  PAPER_MAP,
+  WHOLE_SUBJECT_PAPER_ID,
+  getPapers,
+  papersForTopics,
+  type Paper,
 } from '../paperMap';
 import { ALEVEL_TOPIC_CATALOG, type CatalogTopic } from '../gcseTopicCatalog';
 
 /** Non-exam assessment topics: allowed to sit in no paper (decision 2 Dec, R5). */
 
 /** Problems with a paper map against a catalogue (exported shape for product's draft files too). */
-function paperMapProblems(map: Record<string, Paper[]>, catalog: Record<string, CatalogTopic[]>): string[] {
+function paperMapProblems(
+  map: Record<string, Paper[]>,
+  catalog: Record<string, CatalogTopic[]>,
+): string[] {
   const problems: string[] = [];
   for (const [subject, papers] of Object.entries(map)) {
     const names = catalog[subject]?.map(([n]) => n);
@@ -25,7 +33,8 @@ function paperMapProblems(map: Record<string, Paper[]>, catalog: Record<string, 
       if (ids.has(p.id)) problems.push(`${subject}: duplicate paper id "${p.id}"`);
       if (p.id === WHOLE_SUBJECT_PAPER_ID) problems.push(`${subject}: paper id "all" is reserved`);
       ids.add(p.id);
-      if (p.durationMins != null && !(p.durationMins > 0)) problems.push(`${subject} ${p.id}: bad duration`);
+      if (p.durationMins != null && !(p.durationMins > 0))
+        problems.push(`${subject} ${p.id}: bad duration`);
       if (p.topics === 'ALL') {
         names.forEach((n) => covered.add(n));
         continue;
@@ -41,7 +50,8 @@ function paperMapProblems(map: Record<string, Paper[]>, catalog: Record<string, 
     }
     // Coursework (NEA) is not sat in a paper, so it may sit in none; every other topic must be examined.
     for (const n of names) {
-      if (!covered.has(n) && !NON_EXAM_TOPIC.test(n)) problems.push(`${subject}: topic "${n}" is in no paper`);
+      if (!covered.has(n) && !NON_EXAM_TOPIC.test(n))
+        problems.push(`${subject}: topic "${n}" is in no paper`);
     }
   }
   return problems;
@@ -53,15 +63,21 @@ describe('PAPER_MAP', () => {
   });
 
   it('the guard catches typos, unknown subjects, reserved ids and orphan topics', () => {
-    const catalog: Record<string, CatalogTopic[]> = { 'S': [['Alpha', 2], ['Beta', 1], ['NEA: project', 2]] };
+    const catalog: Record<string, CatalogTopic[]> = {
+      S: [
+        ['Alpha', 2],
+        ['Beta', 1],
+        ['NEA: project', 2],
+      ],
+    };
     expect(
       paperMapProblems(
         {
-          'S': [
+          S: [
             { id: 'p1', name: 'P1', short: 'P1', topics: ['Alpha', 'alpha '] },
             { id: 'all', name: 'X', short: 'X', topics: ['Alpha'] },
           ],
-          'Ghost': [{ id: 'p1', name: 'P1', short: 'P1', topics: 'ALL' }],
+          Ghost: [{ id: 'p1', name: 'P1', short: 'P1', topics: 'ALL' }],
         },
         catalog,
       ),
@@ -71,7 +87,9 @@ describe('PAPER_MAP', () => {
       'S: topic "Beta" is in no paper',
       'Ghost: not an A-Level catalogue subject',
     ]);
-    expect(paperMapProblems({ 'S': [{ id: 'p3', name: 'P3', short: 'P3', topics: 'ALL' }] }, catalog)).toEqual([]);
+    expect(
+      paperMapProblems({ S: [{ id: 'p3', name: 'P3', short: 'P3', topics: 'ALL' }] }, catalog),
+    ).toEqual([]);
   });
 
   it('getPapers falls back to one "Whole subject" paper', () => {
@@ -83,13 +101,17 @@ describe('PAPER_MAP', () => {
 
 describe('PAPER_MAP data (R5)', () => {
   it('paper ids are unique across all subjects (they are the PostHog paper_id)', () => {
-    const ids = Object.values(PAPER_MAP).flat().map((p) => p.id);
+    const ids = Object.values(PAPER_MAP)
+      .flat()
+      .map((p) => p.id);
     const dupes = ids.filter((id, i) => ids.indexOf(id) !== i);
     expect(dupes).toEqual([]);
   });
 
   it('every IAL subject in the picker has a unit map, each unit = its code-prefixed topics', () => {
-    const ial = Object.keys(ALEVEL_TOPIC_CATALOG).filter((s) => s.startsWith('Edexcel International '));
+    const ial = Object.keys(ALEVEL_TOPIC_CATALOG).filter((s) =>
+      s.startsWith('Edexcel International '),
+    );
     expect(ial).toHaveLength(9);
     for (const s of ial) {
       const papers = PAPER_MAP[s];
@@ -102,7 +124,8 @@ describe('PAPER_MAP data (R5)', () => {
   });
 
   it('subjects decided to stay "Whole subject" for 2.0 have no map', () => {
-    for (const s of Object.keys(PAPER_MAP)) expect(s).not.toMatch(/English Literature|History|Geography/);
+    for (const s of Object.keys(PAPER_MAP))
+      expect(s).not.toMatch(/English Literature|History|Geography/);
   });
 });
 
@@ -119,12 +142,19 @@ describe('papersForTopics (QA R6-1: old topic names fall back to "Whole subject"
   it('current catalogue names (new adds) keep the map for every mapped subject', () => {
     for (const subject of Object.keys(PAPER_MAP)) {
       const names = ALEVEL_TOPIC_CATALOG[subject].map(([n]) => n);
-      expect([subject, papersForTopics(subject, 'A_LEVEL', names)]).toEqual([subject, PAPER_MAP[subject]]);
+      expect([subject, papersForTopics(subject, 'A_LEVEL', names)]).toEqual([
+        subject,
+        PAPER_MAP[subject],
+      ]);
     }
   });
 
   it('>= 80% matched and every named paper has a topic → map', () => {
-    expect(ids(['a', 'b', 'c', 'd', 'f', 'g', 'h', 'i', 'old1', 'old2'])).toEqual(['p1', 'p2', 'p3']);
+    expect(ids(['a', 'b', 'c', 'd', 'f', 'g', 'h', 'i', 'old1', 'old2'])).toEqual([
+      'p1',
+      'p2',
+      'p3',
+    ]);
   });
 
   it('< 80% matched → Whole subject', () => {

@@ -32,23 +32,26 @@
 ## Progress
 
 ### 1. Base tools
+
 - [x] Git for Windows installed
 - [x] `git config --global core.autocrlf input` and `git config --global core.eol lf` — verified
 - [ ] Optional: `git config --global core.longpaths true`
-- [x] nvm-windows installed, Node 20.19.5 active (verified v20.19.5) — *verify: `nvm version`, `node -v` → v20.19.5*
-  (if `nvm use` fails: run it from an Administrator PowerShell, or enable Developer Mode)
+- [x] nvm-windows installed, Node 20.19.5 active (verified v20.19.5) — _verify: `nvm version`, `node -v` → v20.19.5_
+      (if `nvm use` fails: run it from an Administrator PowerShell, or enable Developer Mode)
 - [x] PowerShell 7.7 installed and set as default terminal
 - [ ] VS Code + ESLint, Prettier, EditorConfig extensions
 
 ### 2. Code
+
 - [x] Cloned into `C:\Users\gurol\projects\NailExams`
-- [x] `git checkout develop && git merge --ff-only origin/main` (verified: develop @ 4f9efe1) — *verify: `git log --oneline -1` → 4f9efe1*
+- [x] `git checkout develop && git merge --ff-only origin/main` (verified: develop @ 4f9efe1) — _verify: `git log --oneline -1` → 4f9efe1_
 - [x] Optional: `git push origin develop` — pushed 2026-11-26 (origin/develop @ 5800eda)
 - [x] `npm ci` (node_modules present, dotenv resolves)
 
-### 3. Secrets & config  ✅ done
+### 3. Secrets & config ✅ done
+
 - [x] `.env.development` and `.env.production` copied from the old machine
-- [x] Checks run: a) all 4 files exist · b) all keys set in .env.development; .env.production has all FIREBASE_* set, GOOGLE_IOS_CLIENT_ID + GOOGLE_WEB_CLIENT_ID MISSING (OK — supplied by eas.json) · c) both env files gitignored · d) Google config files unchanged
+- [x] Checks run: a) all 4 files exist · b) all keys set in .env.development; .env.production has all FIREBASE\_\* set, GOOGLE_IOS_CLIENT_ID + GOOGLE_WEB_CLIENT_ID MISSING (OK — supplied by eas.json) · c) both env files gitignored · d) Google config files unchanged
 
 ```powershell
 # a) files exist with exact names (expect True x4)
@@ -64,21 +67,25 @@ git check-ignore .env.development .env.production
 # d) Google config files unchanged vs git (expect no output)
 git status --short
 ```
-FIREBASE_* must all be `set`. GOOGLE_* are also in `eas.json`, so missing there is tolerable.
 
-### 4. Expo / EAS  ✅ done
+FIREBASE*\* must all be `set`. GOOGLE*\* are also in `eas.json`, so missing there is tolerable.
+
+### 4. Expo / EAS ✅ done
+
 - [x] `npm install -g eas-cli` (eas-cli 27.11.0) then `eas login`, `eas whoami` — logged in as gurolerdogan. Note: EAS CLI warns Node 20 is deprecated; a future release needs Node ≥ 22
 - [x] Project links (projectId `fba1e4ba-2205-48fe-8740-18afb390b1c3` in `app.config.ts`) — `eas project:info` → @gurolerdogan/nailexams
-- [x] `eas env:list` — all 6 FIREBASE_* + GOOGLE_IOS/WEB_CLIENT_ID exist in development, preview, production (syntax: `eas env:list <env> --format short`)
+- [x] `eas env:list` — all 6 FIREBASE\_\* + GOOGLE_IOS/WEB_CLIENT_ID exist in development, preview, production (syntax: `eas env:list <env> --format short`)
 - [x] `eas credentials` — iOS: remote (no credentials.json; iOS dev + production builds FINISHED on EAS through v1.7.0). Android: never published to Play and no EAS Android builds → no keystore to recover; EAS will generate one on the first Android build
 
-### 5. Android toolchain  ⏸ ON HOLD (2026-11-26) — focus is next version, iOS-only builds via EAS. Resume before the first Android build + Play publish
+### 5. Android toolchain ⏸ ON HOLD (2026-11-26) — focus is next version, iOS-only builds via EAS. Resume before the first Android build + Play publish
+
 - [ ] Android Studio + SDK, Platform-Tools, emulator image (API 35/36), Command-line Tools
 - [ ] `ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk`; add `platform-tools` and `emulator` to PATH
 - [ ] JDK 17 (Android Studio's bundled JBR is fine) → `JAVA_HOME`
 - [ ] Emulator created or physical device with USB debugging
 
-### 6. Verify  ← **CURRENT STEP** (Android items on hold)
+### 6. Verify ← **CURRENT STEP** (Android items on hold)
+
 - [x] `npm run typecheck` — clean (2026-11-26)
 - [x] `npm run lint` — 0 errors, 73 warnings (61 auto-fixable)
 - [x] `npx expo-doctor` — 18/18 pass after fix (2026-11-26): added expo-font ~14.0.12 (no config plugin needed — app embeds no custom fonts), expo-store-review 55.0.14→~9.0.9, react-native-view-shot 5.1.0→4.0.3 (v4 has no `ViewShotRef` type → shareCard.ts + AnalyticsScreen.tsx now type refs as `ViewShot`), expo ~54.0.37, expo-constants ~18.0.14. **Native deps changed → iOS dev client must be rebuilt**
@@ -88,14 +95,17 @@ FIREBASE_* must all be `set`. GOOGLE_* are also in `eas.json`, so missing there 
 - [ ] ⏸ Android Google Sign-In: register debug/EAS keystore SHA-1 in Firebase if sign-in fails
 
 ### 7. Claude Code locally
+
 - [x] Moving to a local Claude Desktop session with this file
 
 ## Suggested small repo fixes (not done yet — ask the user first)
+
 - Rename `.nvmc` → `.nvmrc`, pin `20.19.5`
 - Add `.gitattributes` with `* text=auto eol=lf`
 - Fix the active-branch note in `CLAUDE.md` if `develop` is no longer the working branch
 
 ## After setup
+
 Review `TASKS.md` open items with the user (RevenueCat Android key, Android Firebase config —
 `google-services.json` and `app.config.ts` entry already look done — IB / YKS / teacher referral,
 wipeAll storage audit).

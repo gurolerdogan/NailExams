@@ -31,7 +31,10 @@ export async function deleteBlurt(id: string): Promise<void> {
   const target = current.find((b) => b.id === id);
   if (!target) return;
   if (target.photoFile) await deletePhotoFile(target.photoFile).catch(() => {});
-  await setJson(STORAGE_KEYS.blurtsV1, current.filter((b) => b.id !== id));
+  await setJson(
+    STORAGE_KEYS.blurtsV1,
+    current.filter((b) => b.id !== id),
+  );
 }
 
 /** Oldest → newest. */

@@ -65,9 +65,7 @@ export function computeResurfaceIds(topics: Topic[], blurts: Blurt[], now: numbe
     if (overdue < 0) continue;
     due.push({ id: t.id, gap, conf, overdue });
   }
-  due.sort((a, b) =>
-    Number(b.gap) - Number(a.gap) || a.conf - b.conf || b.overdue - a.overdue,
-  );
+  due.sort((a, b) => Number(b.gap) - Number(a.gap) || a.conf - b.conf || b.overdue - a.overdue);
   return due.map((d) => d.id);
 }
 
@@ -146,13 +144,27 @@ export function ensureRolledPlan(opts: { force?: boolean } = {}): Promise<Weekly
       const plan = await loadPlan();
       if (!plan || isManualPlan(plan)) return null;
       const [subjects, topics, attempts, blurts, config, profile] = await Promise.all([
-        loadSubjects(), loadTopics(), loadAttempts(), loadBlurts(), loadPlanConfig(), loadProfile(),
+        loadSubjects(),
+        loadTopics(),
+        loadAttempts(),
+        loadBlurts(),
+        loadPlanConfig(),
+        loadProfile(),
       ]);
       // 2.0: per-paper dates → earliest upcoming per subject; hidden papers' topics left out.
       const rolled = rollPlan({
-        plan, subjects, config, attempts, blurts,
+        plan,
+        subjects,
+        config,
+        attempts,
+        blurts,
         topics: topicsForPlan({ subjects, topics, hiddenPaperIds: profile?.hiddenPaperIds }),
-        examDates: planExamDatesFromProfile(subjects, profile, new Date(), topicAwarePapersFor(topics)),
+        examDates: planExamDatesFromProfile(
+          subjects,
+          profile,
+          new Date(),
+          topicAwarePapersFor(topics),
+        ),
         force: opts.force,
       });
       if (!rolled) return null;

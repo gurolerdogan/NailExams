@@ -34,10 +34,17 @@ export const READY_COPY = {
   boardUnconfirmedA11y: (subject: string, board: string) =>
     `${subject}: board ${board} not confirmed yet. Double tap to check it in Edit subjects.`,
   /** Line 2 under a bar. */
-  barWhen: (days: number | null) => (days == null ? 'no date' : days < 0 ? 'done' : days === 0 ? 'today' : `${days}d`),
+  barWhen: (days: number | null) =>
+    days == null ? 'no date' : days < 0 ? 'done' : days === 0 ? 'today' : `${days}d`,
   barA11y: (subject: string, paperName: string, pct: number, days: number | null) =>
     `${subject} ${paperName}, ${pct} percent ready, ${
-      days == null ? 'no exam date set' : days < 0 ? 'exam done' : days === 0 ? 'exam today' : `${days} days to go`
+      days == null
+        ? 'no exam date set'
+        : days < 0
+          ? 'exam done'
+          : days === 0
+            ? 'exam today'
+            : `${days} days to go`
     }. Double tap for details.`,
   checkInToStart: 'Check in a topic to start',
   allHidden: 'All papers hidden · Show',
@@ -99,13 +106,14 @@ export const EXAM_DETAIL_COPY = {
     "It won't show on Ready or in your plan, and its topics won't count. You can bring it back in Settings → Exam dates.",
   hideCta: 'Hide it',
   cancel: 'Cancel',
-  hiddenNote: "Hidden: not on Ready, in your plan or in readiness.",
+  hiddenNote: 'Hidden: not on Ready, in your plan or in readiness.',
 };
 
 export const EXAM_DATES_COPY = {
   hint: 'Use your mock dates now, swap in the real ones later.',
   ialHint: 'Sitting units in January? Add those first.',
-  groupHeader: (subject: string, board: string | null) => (board ? `${subject} · ${board}` : subject),
+  groupHeader: (subject: string, board: string | null) =>
+    board ? `${subject} · ${board}` : subject,
   rowLeft: (short: string, paperName: string) => `${short} · ${paperName}`,
   wholeSubjectRow: 'All · Whole subject',
   setDate: 'Set date',
@@ -116,7 +124,8 @@ export const EXAM_DATES_COPY = {
   pickDate: 'Pick a date',
   setButton: (dMonth: string) => `Set ${dMonth}`,
   clearTitle: 'Clear this date?',
-  clearBody: (subject: string, short: string | null) => `Remove the date for ${named(subject, short)}?`,
+  clearBody: (subject: string, short: string | null) =>
+    `Remove the date for ${named(subject, short)}?`,
   remove: 'Remove',
   cancel: 'Cancel',
 };

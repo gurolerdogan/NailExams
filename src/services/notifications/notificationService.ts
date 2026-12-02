@@ -1,7 +1,12 @@
 import * as Notifications from 'expo-notifications';
 import { SchedulableTriggerInputTypes } from 'expo-notifications';
 import { loadPlan } from '../storage/planStorage';
-import { getOnboardingDone, loadProfile, loadSubjects, loadTopics } from '../storage/nailexamsStorage';
+import {
+  getOnboardingDone,
+  loadProfile,
+  loadSubjects,
+  loadTopics,
+} from '../storage/nailexamsStorage';
 import { loadAttempts } from '../storage/practiceStorage';
 import {
   loadNotifSettings,
@@ -21,14 +26,14 @@ import {
 } from './reminderSchedule';
 
 // ── Notification identifiers ───────────────────────────────────────────────────
-const MAIN_PREFIX     = 'ne-main-';                // ne-main-0 … ne-main-9 (rolling one-shots)
-const EXTRA_PREFIX    = 'ne-extra-';               // ne-extra-0 … ne-extra-9 (rolling one-shots)
-const WEEKLY_ID       = 'ne-weekly-summary';
+const MAIN_PREFIX = 'ne-main-'; // ne-main-0 … ne-main-9 (rolling one-shots)
+const EXTRA_PREFIX = 'ne-extra-'; // ne-extra-0 … ne-extra-9 (rolling one-shots)
+const WEEKLY_ID = 'ne-weekly-summary';
 /**
  * Old ids, always cancelled on rebuild: pre-1.8 frozen 6pm DAILY and 9pm nudge, and the
  * 1.8 beta's repeating DAILY extra reminder ('ne-extra-reminder', also matched by EXTRA_PREFIX).
  */
-const LEGACY_IDS      = ['ne-mandatory-reminder', 'ne-streak-nudge', 'ne-extra-reminder'];
+const LEGACY_IDS = ['ne-mandatory-reminder', 'ne-streak-nudge', 'ne-extra-reminder'];
 
 function isDaily(id: string): boolean {
   return id.startsWith(MAIN_PREFIX) || id.startsWith(EXTRA_PREFIX) || LEGACY_IDS.includes(id);
@@ -46,7 +51,9 @@ async function cancelWhere(pred: (id: string) => boolean): Promise<void> {
         .filter((n) => pred(n.identifier))
         .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
     );
-  } catch { /* non-critical */ }
+  } catch {
+    /* non-critical */
+  }
 }
 
 async function canSchedule(): Promise<boolean> {
@@ -105,8 +112,13 @@ export function scheduleStudyReminder(): Promise<void> {
       if (!(await canSchedule())) return;
       const now = new Date();
       const [settings, attempts, plan, topics, subjects, profile, state] = await Promise.all([
-        loadNotifSettings(), loadAttempts(), loadPlan(), loadTopics(), loadSubjects(),
-        loadProfile(), loadReminderState(),
+        loadNotifSettings(),
+        loadAttempts(),
+        loadPlan(),
+        loadTopics(),
+        loadSubjects(),
+        loadProfile(),
+        loadReminderState(),
       ]);
 
       // Reminders whose time has passed since the last rebuild were delivered.
@@ -122,7 +134,11 @@ export function scheduleStudyReminder(): Promise<void> {
         topicNames: new Map(topics.map((t) => [t.id, t.name])),
         subjectNames: new Map(subjects.map((s) => [s.id, s.name])),
         // 2.0: over only when every visible paper has a date and all are past (R6-5).
-        examDates: examDatesForEndOfExams({ subjects, examDates: profile?.examDates, hiddenPaperIds: profile?.hiddenPaperIds }),
+        examDates: examDatesForEndOfExams({
+          subjects,
+          examDates: profile?.examDates,
+          hiddenPaperIds: profile?.hiddenPaperIds,
+        }),
         sentTimes: sent,
         blurt: isBlurtEnabled(),
       };
@@ -191,9 +207,16 @@ export function scheduleWeeklySummary(): Promise<void> {
     try {
       if (!(await canSchedule())) return;
       const [attempts, profile, settings, subjects] = await Promise.all([
-        loadAttempts(), loadProfile(), loadNotifSettings(), loadSubjects(),
+        loadAttempts(),
+        loadProfile(),
+        loadNotifSettings(),
+        loadSubjects(),
       ]);
-      const examDates = examDatesForEndOfExams({ subjects, examDates: profile?.examDates, hiddenPaperIds: profile?.hiddenPaperIds });
+      const examDates = examDatesForEndOfExams({
+        subjects,
+        examDates: profile?.examDates,
+        hiddenPaperIds: profile?.hiddenPaperIds,
+      });
       const summary = settings.mainEnabled
         ? buildWeeklySummary(attempts, new Date(), examDates)
         : null;

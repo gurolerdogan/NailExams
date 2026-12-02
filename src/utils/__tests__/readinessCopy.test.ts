@@ -21,7 +21,9 @@ describe('subject display names', () => {
   it('legacy unbranded names stay as stored; Food Prep gets its short name', () => {
     expect(subjectDisplayName('Math')).toBe('Math');
     expect(boardShort('Math')).toBeNull();
-    expect(subjectDisplayName('AQA Food Preparation and Nutrition')).toBe('Food Prep and Nutrition');
+    expect(subjectDisplayName('AQA Food Preparation and Nutrition')).toBe(
+      'Food Prep and Nutrition',
+    );
   });
 
   it('every pickable subject has a known board', () => {
@@ -34,8 +36,12 @@ describe('R2 copy', () => {
   it('next exam: in N days / tomorrow / today; fallback has no short label', () => {
     expect(READY_COPY.nextExam('Chemistry', 'P2', 23)).toBe('Next exam: Chemistry P2 in 23 days');
     expect(READY_COPY.nextExam('Chemistry', 'P2', 1)).toBe('Next exam: Chemistry P2 tomorrow');
-    expect(READY_COPY.nextExam('Chemistry', 'P2', 0)).toBe("Chemistry P2 is today. You've got this.");
-    expect(READY_COPY.nextExam('Biology', paperShortLabel(WHOLE_SUBJECT_PAPER), 5)).toBe('Next exam: Biology in 5 days');
+    expect(READY_COPY.nextExam('Chemistry', 'P2', 0)).toBe(
+      "Chemistry P2 is today. You've got this.",
+    );
+    expect(READY_COPY.nextExam('Biology', paperShortLabel(WHOLE_SUBJECT_PAPER), 5)).toBe(
+      'Next exam: Biology in 5 days',
+    );
   });
 
   it('rhythm with and without a plan; revise weakest line 2', () => {
@@ -61,7 +67,13 @@ describe('examDatesForEndOfExams (R6-5: over only when every visible paper is da
   };
   const papersFor = (s: Pick<Subject, 'name' | 'examLevel'>) => getPapers(s.name, s.examLevel, MAP);
   const m: Subject = { id: 'm', name: 'M', examLevel: 'A_LEVEL', createdAt: 0, updatedAt: 0 };
-  const g: Subject = { id: 'g', name: 'AQA Biology', examLevel: 'GCSE', createdAt: 0, updatedAt: 0 };
+  const g: Subject = {
+    id: 'g',
+    name: 'AQA Biology',
+    examLevel: 'GCSE',
+    createdAt: 0,
+    updatedAt: 0,
+  };
   const dates: ExamDate[] = [
     { subjectId: 'm', paperId: 'u1', date: '2027-01-10' },
     { subjectId: 'm', paperId: 'u2', date: '2027-06-10' },
@@ -87,13 +99,26 @@ describe('examDatesForEndOfExams (R6-5: over only when every visible paper is da
   });
 
   it('a hidden last unit no longer keeps reminders running', () => {
-    const d = examDatesForEndOfExams({ subjects: [m], examDates: dates, hiddenPaperIds: ['m:u2'], papersFor });
+    const d = examDatesForEndOfExams({
+      subjects: [m],
+      examDates: dates,
+      hiddenPaperIds: ['m:u2'],
+      papersFor,
+    });
     expect(lastExamISO(d)).toBe('2027-01-10');
   });
 
   it('old subject-wide date covers every paper; undefined → []', () => {
-    expect(examDatesForEndOfExams({ subjects: [m], examDates: [{ subjectId: 'm', date: '2027-05-01' }], papersFor }))
-      .toEqual([{ subjectId: 'm', paperId: 'u1', date: '2027-05-01' }, { subjectId: 'm', paperId: 'u2', date: '2027-05-01' }]);
+    expect(
+      examDatesForEndOfExams({
+        subjects: [m],
+        examDates: [{ subjectId: 'm', date: '2027-05-01' }],
+        papersFor,
+      }),
+    ).toEqual([
+      { subjectId: 'm', paperId: 'u1', date: '2027-05-01' },
+      { subjectId: 'm', paperId: 'u2', date: '2027-05-01' },
+    ]);
     expect(examDatesForEndOfExams({ subjects: [m], examDates: undefined, papersFor })).toEqual([]);
   });
 });

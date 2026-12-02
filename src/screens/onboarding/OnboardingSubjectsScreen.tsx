@@ -33,7 +33,9 @@ export default function OnboardingSubjectsScreen({ navigation, route }: Props) {
   const header = (
     <View>
       <View style={styles.header}>
-        <Text style={styles.title} accessibilityRole="header">What are you studying?</Text>
+        <Text style={styles.title} accessibilityRole="header">
+          What are you studying?
+        </Text>
         <Text style={styles.subtitle}>
           {isGCSE
             ? "Pick your GCSEs. You'll choose the exam board next."
@@ -65,7 +67,10 @@ export default function OnboardingSubjectsScreen({ navigation, route }: Props) {
         bottomInset={24}
         // Analytics: display subject + board only. Never the search text (free text typed by minors).
         onSheetShown={(entry) => {
-          void logEvent('onboarding_board_sheet_shown', { subject: entry.subject, level: examLevel });
+          void logEvent('onboarding_board_sheet_shown', {
+            subject: entry.subject,
+            level: examLevel,
+          });
         }}
         onPicked={(pick) => {
           void logEvent('onboarding_subject_picked', {
@@ -78,7 +83,9 @@ export default function OnboardingSubjectsScreen({ navigation, route }: Props) {
 
       {/* Sticky footer */}
       <View style={styles.footer}>
-        <Text style={[styles.count, isGCSE && n >= WARN_SUBJECTS_GCSE && styles.countWarn]}>{countLine}</Text>
+        <Text style={[styles.count, isGCSE && n >= WARN_SUBJECTS_GCSE && styles.countWarn]}>
+          {countLine}
+        </Text>
         <Pressable
           style={[
             styles.nextBtn,
@@ -91,7 +98,9 @@ export default function OnboardingSubjectsScreen({ navigation, route }: Props) {
           accessibilityState={{ disabled: n === 0 }}
         >
           <Text style={[styles.nextBtnText, { color: theme.colors.buttonPrimaryText }]}>
-            {n === 0 ? 'Pick at least one subject' : `Continue with ${n} subject${n !== 1 ? 's' : ''}`}
+            {n === 0
+              ? 'Pick at least one subject'
+              : `Continue with ${n} subject${n !== 1 ? 's' : ''}`}
           </Text>
         </Pressable>
       </View>

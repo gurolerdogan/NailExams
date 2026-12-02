@@ -26,8 +26,8 @@ export default function ThemeSelectorScreen() {
       </Text>
 
       {themes.map((t) => {
-        const active  = t.id === theme.id;
-        const locked  = !isPlus && t.id !== FREE_THEME_ID;
+        const active = t.id === theme.id;
+        const locked = !isPlus && t.id !== FREE_THEME_ID;
         return (
           <Pressable
             key={t.id}
@@ -54,7 +54,10 @@ export default function ThemeSelectorScreen() {
               {t.previewSwatches.map((color, i) => (
                 <View
                   key={i}
-                  style={[styles.swatch, { backgroundColor: color, borderRadius: t.radii.pill / 4 }]}
+                  style={[
+                    styles.swatch,
+                    { backgroundColor: color, borderRadius: t.radii.pill / 4 },
+                  ]}
                 />
               ))}
             </View>
@@ -62,7 +65,16 @@ export default function ThemeSelectorScreen() {
             {/* Info + checkmark / lock */}
             <View style={styles.infoRow}>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.themeName, { color: theme.colors.textPrimary, fontWeight: theme.fonts.headingWeight, fontFamily: theme.fonts.body }]}>
+                <Text
+                  style={[
+                    styles.themeName,
+                    {
+                      color: theme.colors.textPrimary,
+                      fontWeight: theme.fonts.headingWeight,
+                      fontFamily: theme.fonts.body,
+                    },
+                  ]}
+                >
                   {t.name}
                 </Text>
                 <Text style={[styles.themeDesc, { color: theme.colors.textMuted }]}>
@@ -81,12 +93,42 @@ export default function ThemeSelectorScreen() {
             </View>
 
             {/* Mini preview */}
-            <View style={[styles.preview, { backgroundColor: t.colors.screenBg, borderRadius: t.radii.card / 2 }]}>
-              <View style={[styles.previewCard, { backgroundColor: t.colors.cardBg, borderRadius: t.radii.card / 2 }]}>
-                <View style={[styles.previewLine, { backgroundColor: t.colors.textPrimary, opacity: 0.8, width: '60%' }]} />
-                <View style={[styles.previewLine, { backgroundColor: t.colors.textMuted, opacity: 0.5, width: '40%', marginTop: 5 }]} />
+            <View
+              style={[
+                styles.preview,
+                { backgroundColor: t.colors.screenBg, borderRadius: t.radii.card / 2 },
+              ]}
+            >
+              <View
+                style={[
+                  styles.previewCard,
+                  { backgroundColor: t.colors.cardBg, borderRadius: t.radii.card / 2 },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.previewLine,
+                    { backgroundColor: t.colors.textPrimary, opacity: 0.8, width: '60%' },
+                  ]}
+                />
+                <View
+                  style={[
+                    styles.previewLine,
+                    {
+                      backgroundColor: t.colors.textMuted,
+                      opacity: 0.5,
+                      width: '40%',
+                      marginTop: 5,
+                    },
+                  ]}
+                />
               </View>
-              <View style={[styles.previewAccent, { backgroundColor: t.colors.accent, borderRadius: t.radii.pill }]} />
+              <View
+                style={[
+                  styles.previewAccent,
+                  { backgroundColor: t.colors.accent, borderRadius: t.radii.pill },
+                ]}
+              />
             </View>
           </Pressable>
         );
@@ -105,7 +147,14 @@ const styles = StyleSheet.create({
   infoRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
   themeName: { fontSize: 15, marginBottom: 2 },
   themeDesc: { fontSize: 12 },
-  check: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  check: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
   preview: { padding: 10, flexDirection: 'row', alignItems: 'center', gap: 10 },
   previewCard: { flex: 1, padding: 8 },
   previewLine: { height: 6, borderRadius: 3 },

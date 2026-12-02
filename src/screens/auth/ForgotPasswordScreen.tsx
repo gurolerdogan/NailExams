@@ -46,7 +46,11 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
         autoCapitalize="none"
       />
 
-      <PrimaryButton title={busy ? 'Sending…' : 'Send reset email'} onPress={onReset} disabled={!canSubmit || busy} />
+      <PrimaryButton
+        title={busy ? 'Sending…' : 'Send reset email'}
+        onPress={onReset}
+        disabled={!canSubmit || busy}
+      />
     </View>
   );
 }

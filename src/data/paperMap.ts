@@ -56,7 +56,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
   // use the single "Whole subject" bar (three identical bars say nothing). Decision 2 Dec, R5.
   'AQA Maths': [
     {
-      id: '7357-1', name: 'Paper 1: Pure', short: 'P1', durationMins: 120,
+      id: '7357-1',
+      name: 'Paper 1: Pure',
+      short: 'P1',
+      durationMins: 120,
       topics: [
         'Pure: Proof — deductive, contradiction and counter-example',
         'Pure: Algebra and functions — indices, surds, quadratics',
@@ -78,7 +81,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '7357-2', name: 'Paper 2: Pure and Mechanics', short: 'P2', durationMins: 120,
+      id: '7357-2',
+      name: 'Paper 2: Pure and Mechanics',
+      short: 'P2',
+      durationMins: 120,
       topics: [
         'Pure: Proof — deductive, contradiction and counter-example',
         'Pure: Algebra and functions — indices, surds, quadratics',
@@ -99,14 +105,17 @@ export const PAPER_MAP: Record<string, Paper[]> = {
         'Pure: Numerical methods — Newton-Raphson, iteration',
         'Mechanics: Quantities and units in mechanics',
         'Mechanics: Kinematics — constant and variable acceleration',
-        'Mechanics: Forces and Newton\'s laws',
+        "Mechanics: Forces and Newton's laws",
         'Mechanics: Moments and equilibrium',
         'Mechanics: Projectile motion',
         'Mechanics: Friction and connected particles',
       ],
     },
     {
-      id: '7357-3', name: 'Paper 3: Pure and Statistics', short: 'P3', durationMins: 120,
+      id: '7357-3',
+      name: 'Paper 3: Pure and Statistics',
+      short: 'P3',
+      durationMins: 120,
       topics: [
         'Pure: Proof — deductive, contradiction and counter-example',
         'Pure: Algebra and functions — indices, surds, quadratics',
@@ -136,7 +145,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
   ],
   'AQA Further Maths': [
     {
-      id: '7367-1', name: 'Paper 1: Compulsory content', short: 'P1', durationMins: 120,
+      id: '7367-1',
+      name: 'Paper 1: Compulsory content',
+      short: 'P1',
+      durationMins: 120,
       topics: [
         'Proof: proof by induction',
         'Complex numbers: arithmetic, modulus-argument and Argand diagram',
@@ -147,17 +159,20 @@ export const PAPER_MAP: Record<string, Paper[]> = {
         'Polar coordinates: curves, areas and arc length',
         'Hyperbolic functions: definitions, identities and inverse',
         'Further calculus: improper integrals and volumes of revolution',
-        'Complex numbers: de Moivre\'s theorem and roots of unity',
+        "Complex numbers: de Moivre's theorem and roots of unity",
         'Matrices: linear transformations and eigenvalues',
         'Further algebra: Maclaurin series and limits',
         'Further calculus: inverse trig, substitutions, arc length and reduction formulae',
         'Differential equations: first and second order ODEs',
         'Differential equations: coupled and modelling',
-        'Numerical methods: Simpson\'s rule and Euler\'s method',
+        "Numerical methods: Simpson's rule and Euler's method",
       ],
     },
     {
-      id: '7367-2', name: 'Paper 2: Compulsory content', short: 'P2', durationMins: 120,
+      id: '7367-2',
+      name: 'Paper 2: Compulsory content',
+      short: 'P2',
+      durationMins: 120,
       topics: [
         'Proof: proof by induction',
         'Complex numbers: arithmetic, modulus-argument and Argand diagram',
@@ -168,17 +183,20 @@ export const PAPER_MAP: Record<string, Paper[]> = {
         'Polar coordinates: curves, areas and arc length',
         'Hyperbolic functions: definitions, identities and inverse',
         'Further calculus: improper integrals and volumes of revolution',
-        'Complex numbers: de Moivre\'s theorem and roots of unity',
+        "Complex numbers: de Moivre's theorem and roots of unity",
         'Matrices: linear transformations and eigenvalues',
         'Further algebra: Maclaurin series and limits',
         'Further calculus: inverse trig, substitutions, arc length and reduction formulae',
         'Differential equations: first and second order ODEs',
         'Differential equations: coupled and modelling',
-        'Numerical methods: Simpson\'s rule and Euler\'s method',
+        "Numerical methods: Simpson's rule and Euler's method",
       ],
     },
     {
-      id: '7367-3', name: 'Paper 3: Mechanics and Statistics', short: 'P3', durationMins: 120,
+      id: '7367-3',
+      name: 'Paper 3: Mechanics and Statistics',
+      short: 'P3',
+      durationMins: 120,
       topics: [
         'Mechanics — dimensional analysis',
         'Mechanics — momentum and collisions',
@@ -197,7 +215,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
   ],
   'AQA Physics': [
     {
-      id: '7408-1', name: 'Paper 1', short: 'P1', durationMins: 120,
+      id: '7408-1',
+      name: 'Paper 1',
+      short: 'P1',
+      durationMins: 120,
       topics: [
         'Measurements: SI units, dimensions and uncertainties',
         'Particles: constituents of the atom, antiparticles and particle interactions',
@@ -211,9 +232,9 @@ export const PAPER_MAP: Record<string, Paper[]> = {
         'Mechanics: scalars, vectors and projectile motion',
         'Mechanics: moments',
         'Mechanics: motion along a straight line — SUVAT and motion graphs',
-        'Mechanics: Newton\'s laws and momentum',
+        "Mechanics: Newton's laws and momentum",
         'Mechanics: work, energy and power',
-        'Materials: density, Hooke\'s law and the Young modulus',
+        "Materials: density, Hooke's law and the Young modulus",
         'Electricity: charge, current, potential difference',
         'Electricity: resistance, resistivity and I-V characteristics',
         'Electricity: series and parallel circuits and potential dividers',
@@ -224,7 +245,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '7408-2', name: 'Paper 2', short: 'P2', durationMins: 120,
+      id: '7408-2',
+      name: 'Paper 2',
+      short: 'P2',
+      durationMins: 120,
       topics: [
         'Thermal: specific heat capacity and latent heat',
         'Thermal: ideal gas laws and kinetic theory',
@@ -239,7 +263,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '7408-3', name: 'Paper 3: Practical skills and Astrophysics', short: 'P3', durationMins: 120,
+      id: '7408-3',
+      name: 'Paper 3: Practical skills and Astrophysics',
+      short: 'P3',
+      durationMins: 120,
       topics: [
         'Measurements: SI units, dimensions and uncertainties',
         'Astrophysics — telescopes, classification of stars and cosmology',
@@ -248,13 +275,16 @@ export const PAPER_MAP: Record<string, Paper[]> = {
   ],
   'AQA Chemistry': [
     {
-      id: '7405-1', name: 'Paper 1: Inorganic and physical', short: 'P1', durationMins: 120,
+      id: '7405-1',
+      name: 'Paper 1: Inorganic and physical',
+      short: 'P1',
+      durationMins: 120,
       topics: [
         'Physical: atomic structure and mass spectrometry',
         'Physical: amount of substance — moles, ideal gas equation and titrations',
         'Physical: bonding and structure — ionic, covalent, metallic',
         'Physical: shapes of molecules, bond polarity and intermolecular forces',
-        'Physical: energetics — enthalpy, Hess\'s law and Born-Haber cycles',
+        "Physical: energetics — enthalpy, Hess's law and Born-Haber cycles",
         'Physical: chemical equilibrium — Kc and Kp',
         'Physical: oxidation, reduction and redox equations',
         'Physical: entropy and Gibbs free energy',
@@ -270,12 +300,15 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '7405-2', name: 'Paper 2: Organic and physical', short: 'P2', durationMins: 120,
+      id: '7405-2',
+      name: 'Paper 2: Organic and physical',
+      short: 'P2',
+      durationMins: 120,
       topics: [
         'Physical: amount of substance — moles, ideal gas equation and titrations',
         'Physical: bonding and structure — ionic, covalent, metallic',
         'Physical: shapes of molecules, bond polarity and intermolecular forces',
-        'Physical: energetics — enthalpy, Hess\'s law and Born-Haber cycles',
+        "Physical: energetics — enthalpy, Hess's law and Born-Haber cycles",
         'Physical: chemical equilibrium — Kc and Kp',
         'Physical: kinetics — collision theory, Maxwell-Boltzmann and catalysts',
         'Physical: reaction kinetics — rate equations and Arrhenius',
@@ -299,13 +332,19 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '7405-3', name: 'Paper 3: Any content and practical skills', short: 'P3', durationMins: 120,
+      id: '7405-3',
+      name: 'Paper 3: Any content and practical skills',
+      short: 'P3',
+      durationMins: 120,
       topics: 'ALL',
     },
   ],
   'AQA Biology': [
     {
-      id: '7402-1', name: 'Paper 1: Topics 1–4', short: 'P1', durationMins: 120,
+      id: '7402-1',
+      name: 'Paper 1: Topics 1–4',
+      short: 'P1',
+      durationMins: 120,
       topics: [
         'Biochemistry: carbohydrates — monosaccharides, disaccharides, polysaccharides',
         'Biochemistry: lipids — triglycerides, phospholipids and roles',
@@ -332,7 +371,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '7402-2', name: 'Paper 2: Topics 5–8', short: 'P2', durationMins: 120,
+      id: '7402-2',
+      name: 'Paper 2: Topics 5–8',
+      short: 'P2',
+      durationMins: 120,
       topics: [
         'Energy: photosynthesis — light-dependent and light-independent reactions',
         'Energy: respiration — glycolysis, link reaction, Krebs cycle, oxidative phosphorylation',
@@ -357,13 +399,19 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '7402-3', name: 'Paper 3: All topics and essay', short: 'P3', durationMins: 120,
+      id: '7402-3',
+      name: 'Paper 3: All topics and essay',
+      short: 'P3',
+      durationMins: 120,
       topics: 'ALL',
     },
   ],
   'AQA Psychology': [
     {
-      id: '7182-1', name: 'Paper 1: Introductory topics', short: 'P1', durationMins: 120,
+      id: '7182-1',
+      name: 'Paper 1: Introductory topics',
+      short: 'P1',
+      durationMins: 120,
       topics: [
         'Social influence: conformity — types and explanations',
         'Social influence: obedience — Milgram and situational factors',
@@ -372,7 +420,7 @@ export const PAPER_MAP: Record<string, Paper[]> = {
         'Memory: forgetting — interference theory and retrieval failure',
         'Memory: eyewitness testimony and improving memory',
         'Attachment: caregiver-infant interactions and animal studies',
-        'Attachment: types of attachment and Ainsworth\'s Strange Situation',
+        "Attachment: types of attachment and Ainsworth's Strange Situation",
         'Attachment: deprivation and the Romanian orphan studies',
         'Clinical psychology: definitions of mental health',
         'Clinical psychology: phobias, depression and OCD — characteristics',
@@ -381,7 +429,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '7182-2', name: 'Paper 2: Psychology in context', short: 'P2', durationMins: 120,
+      id: '7182-2',
+      name: 'Paper 2: Psychology in context',
+      short: 'P2',
+      durationMins: 120,
       topics: [
         'Approaches: behaviourist, social learning and cognitive approaches',
         'Approaches: biological approach — genes, evolution, neurochemistry',
@@ -399,7 +450,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '7182-3', name: 'Paper 3: Issues and options', short: 'P3', durationMins: 120,
+      id: '7182-3',
+      name: 'Paper 3: Issues and options',
+      short: 'P3',
+      durationMins: 120,
       topics: [
         'Issues and debates: gender bias, culture bias and determinism',
         'Relationships (option 1)',
@@ -410,7 +464,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
   ],
   'Edexcel Maths': [
     {
-      id: '9ma0-01', name: 'Paper 1: Pure Mathematics 1', short: 'P1', durationMins: 120,
+      id: '9ma0-01',
+      name: 'Paper 1: Pure Mathematics 1',
+      short: 'P1',
+      durationMins: 120,
       topics: [
         'Pure: proof — deduction, exhaustion and counter-example',
         'Pure: algebra — quadratics, inequalities, polynomials and the factor theorem',
@@ -437,7 +494,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '9ma0-02', name: 'Paper 2: Pure Mathematics 2', short: 'P2', durationMins: 120,
+      id: '9ma0-02',
+      name: 'Paper 2: Pure Mathematics 2',
+      short: 'P2',
+      durationMins: 120,
       topics: [
         'Pure: proof — deduction, exhaustion and counter-example',
         'Pure: algebra — quadratics, inequalities, polynomials and the factor theorem',
@@ -464,7 +524,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '9ma0-03', name: 'Paper 3: Statistics and Mechanics', short: 'P3', durationMins: 120,
+      id: '9ma0-03',
+      name: 'Paper 3: Statistics and Mechanics',
+      short: 'P3',
+      durationMins: 120,
       topics: [
         'Statistics: sampling methods',
         'Statistics: data representation and the large data set',
@@ -477,7 +540,7 @@ export const PAPER_MAP: Record<string, Paper[]> = {
         'Statistics: hypothesis testing — correlation and Normal mean',
         'Mechanics: quantities, units and modelling',
         'Mechanics: kinematics — constant and variable acceleration',
-        'Mechanics: Newton\'s laws and connected particles',
+        "Mechanics: Newton's laws and connected particles",
         'Mechanics: moments and equilibrium',
         'Mechanics: forces and friction — resolving and inclined planes',
         'Mechanics: projectile motion',
@@ -487,7 +550,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
   ],
   'Edexcel Further Maths': [
     {
-      id: '9fm0-01', name: 'Paper 1: Core Pure Mathematics 1', short: 'CP1', durationMins: 90,
+      id: '9fm0-01',
+      name: 'Paper 1: Core Pure Mathematics 1',
+      short: 'CP1',
+      durationMins: 90,
       topics: [
         'Core pure: proof by induction',
         'Core pure: complex numbers — Argand diagram, modulus-argument',
@@ -497,7 +563,7 @@ export const PAPER_MAP: Record<string, Paper[]> = {
         'Core pure: series — sums using standard results',
         'Core pure: further calculus — volumes of revolution',
         'Core pure: further vectors — planes and angles',
-        'Core pure: complex numbers — de Moivre\'s theorem and roots',
+        "Core pure: complex numbers — de Moivre's theorem and roots",
         'Core pure: series — method of differences and Maclaurin series',
         'Core pure: further calculus — improper integrals, mean value and inverse trig',
         'Core pure: polar coordinates',
@@ -506,7 +572,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '9fm0-02', name: 'Paper 2: Core Pure Mathematics 2', short: 'CP2', durationMins: 90,
+      id: '9fm0-02',
+      name: 'Paper 2: Core Pure Mathematics 2',
+      short: 'CP2',
+      durationMins: 90,
       topics: [
         'Core pure: proof by induction',
         'Core pure: complex numbers — Argand diagram, modulus-argument',
@@ -516,7 +585,7 @@ export const PAPER_MAP: Record<string, Paper[]> = {
         'Core pure: series — sums using standard results',
         'Core pure: further calculus — volumes of revolution',
         'Core pure: further vectors — planes and angles',
-        'Core pure: complex numbers — de Moivre\'s theorem and roots',
+        "Core pure: complex numbers — de Moivre's theorem and roots",
         'Core pure: series — method of differences and Maclaurin series',
         'Core pure: further calculus — improper integrals, mean value and inverse trig',
         'Core pure: polar coordinates',
@@ -525,14 +594,20 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '9fm0-fs1', name: 'Further Statistics 1', short: 'FS1', durationMins: 90,
+      id: '9fm0-fs1',
+      name: 'Further Statistics 1',
+      short: 'FS1',
+      durationMins: 90,
       topics: [
         'Further Statistics 1 — discrete distributions, Poisson, geometric and negative binomial',
         'Further Statistics 1 — chi-squared tests, central limit theorem and PGFs',
       ],
     },
     {
-      id: '9fm0-fm1', name: 'Further Mechanics 1', short: 'FM1', durationMins: 90,
+      id: '9fm0-fm1',
+      name: 'Further Mechanics 1',
+      short: 'FM1',
+      durationMins: 90,
       topics: [
         'Further Mechanics 1 — momentum, impulse, work, energy and power',
         'Further Mechanics 1 — elastic strings, springs and collisions',
@@ -541,31 +616,37 @@ export const PAPER_MAP: Record<string, Paper[]> = {
   ],
   'Edexcel Physics': [
     {
-      id: '9ph0-01', name: 'Paper 1: Advanced Physics I', short: 'P1', durationMins: 105,
+      id: '9ph0-01',
+      name: 'Paper 1: Advanced Physics I',
+      short: 'P1',
+      durationMins: 105,
       topics: [
         'Working as a physicist: units, uncertainties and experimental skills',
         'Mechanics: scalars, vectors and projectile motion',
-        'Mechanics: Newton\'s laws, momentum and impulse',
+        "Mechanics: Newton's laws, momentum and impulse",
         'Mechanics: moments and centre of gravity',
         'Mechanics: work, energy and power',
-        'Electric circuits: charge, current and Kirchhoff\'s laws',
+        "Electric circuits: charge, current and Kirchhoff's laws",
         'Electric circuits: resistance, resistivity and I-V characteristics',
         'Electric circuits: EMF, internal resistance and potential dividers',
         'Further mechanics: momentum in 2D, elastic and inelastic collisions',
         'Mechanics: circular motion',
         'Electromagnetism: electric fields and capacitors',
         'Electromagnetism: magnetic fields and forces on moving charges',
-        'Electromagnetism: magnetic flux and Faraday\'s law',
+        "Electromagnetism: magnetic flux and Faraday's law",
         'Nuclear and particle physics: alpha scattering, accelerators and detectors',
         'Nuclear and particle physics: the Standard Model',
       ],
     },
     {
-      id: '9ph0-02', name: 'Paper 2: Advanced Physics II', short: 'P2', durationMins: 105,
+      id: '9ph0-02',
+      name: 'Paper 2: Advanced Physics II',
+      short: 'P2',
+      durationMins: 105,
       topics: [
         'Working as a physicist: units, uncertainties and experimental skills',
-        'Materials: density, flow, viscosity and Stokes\' law',
-        'Materials: Hooke\'s law, stress, strain and the Young modulus',
+        "Materials: density, flow, viscosity and Stokes' law",
+        "Materials: Hooke's law, stress, strain and the Young modulus",
         'Waves and particle nature of light: wave properties',
         'Waves and particle nature of light: superposition, diffraction and interference',
         'Waves and particle nature of light: refraction and the EM spectrum',
@@ -574,7 +655,7 @@ export const PAPER_MAP: Record<string, Paper[]> = {
         'Thermodynamics: specific heat capacity and latent heat',
         'Thermodynamics: thermal properties and ideal gases',
         'Space: black-body radiation, stellar classification and the HR diagram',
-        'Space: distances, redshift, Hubble\'s law and the age of the universe',
+        "Space: distances, redshift, Hubble's law and the age of the universe",
         'Nuclear radiation: decay, half-life and radiation',
         'Space: fusion, fission and binding energy',
         'Space: gravitational fields and orbits',
@@ -582,13 +663,19 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '9ph0-03', name: 'Paper 3: General and Practical Principles', short: 'P3', durationMins: 150,
+      id: '9ph0-03',
+      name: 'Paper 3: General and Practical Principles',
+      short: 'P3',
+      durationMins: 150,
       topics: 'ALL',
     },
   ],
   'Edexcel Chemistry': [
     {
-      id: '9ch0-01', name: 'Paper 1: Advanced Inorganic and Physical Chemistry', short: 'P1', durationMins: 105,
+      id: '9ch0-01',
+      name: 'Paper 1: Advanced Inorganic and Physical Chemistry',
+      short: 'P1',
+      durationMins: 105,
       topics: [
         'Physical: atomic structure and the periodic table',
         'Physical: formulae, equations and amounts of substance',
@@ -596,8 +683,8 @@ export const PAPER_MAP: Record<string, Paper[]> = {
         'Inorganic: redox I — oxidation numbers and half-equations',
         'Inorganic: Group 2 — alkaline earth metals',
         'Inorganic: Group 7 — halogens and halide tests',
-        'Physical: energetics I — enthalpy changes, Hess\'s law and bond enthalpies',
-        'Physical: equilibrium — Kc, Kp and Le Chatelier\'s principle',
+        "Physical: energetics I — enthalpy changes, Hess's law and bond enthalpies",
+        "Physical: equilibrium — Kc, Kp and Le Chatelier's principle",
         'Physical: equilibrium II — Kp and the effect of conditions on K',
         'Physical: acid-base equilibria — pH, buffers and titration curves',
         'Physical: energetics II — lattice energy and Born-Haber cycles',
@@ -608,14 +695,17 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '9ch0-02', name: 'Paper 2: Advanced Organic and Physical Chemistry', short: 'P2', durationMins: 105,
+      id: '9ch0-02',
+      name: 'Paper 2: Advanced Organic and Physical Chemistry',
+      short: 'P2',
+      durationMins: 105,
       topics: [
         'Physical: formulae, equations and amounts of substance',
         'Physical: bonding — ionic, covalent, metallic and intermolecular forces',
         'Inorganic: redox I — oxidation numbers and half-equations',
         'Organic: nomenclature, isomerism and introduction to organic chemistry',
         'Organic: alkanes, halogenoalkanes and nucleophilic substitution',
-        'Organic: alkenes — addition reactions and Markovnikov\'s rule',
+        "Organic: alkenes — addition reactions and Markovnikov's rule",
         'Organic: alcohols — reactions, oxidation and dehydration',
         'Analytical: mass spectrometry and IR spectroscopy',
         'Physical: kinetics I — collision theory, Maxwell-Boltzmann and catalysts',
@@ -632,13 +722,19 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '9ch0-03', name: 'Paper 3: General and Practical Principles', short: 'P3', durationMins: 150,
+      id: '9ch0-03',
+      name: 'Paper 3: General and Practical Principles',
+      short: 'P3',
+      durationMins: 150,
       topics: 'ALL',
     },
   ],
   'Edexcel Biology': [
     {
-      id: '9bi0-01', name: 'Paper 1: Biochemistry, Microbiology and Genetics', short: 'P1', durationMins: 105,
+      id: '9bi0-01',
+      name: 'Paper 1: Biochemistry, Microbiology and Genetics',
+      short: 'P1',
+      durationMins: 105,
       topics: [
         'Biological molecules: water, carbohydrates and lipids',
         'Biological molecules: proteins — structure and function',
@@ -669,7 +765,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '9bi0-02', name: 'Paper 2: Physiology, Evolution and Ecology', short: 'P2', durationMins: 105,
+      id: '9bi0-02',
+      name: 'Paper 2: Physiology, Evolution and Ecology',
+      short: 'P2',
+      durationMins: 105,
       topics: [
         'Biological molecules: water, carbohydrates and lipids',
         'Biological molecules: proteins — structure and function',
@@ -702,13 +801,19 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '9bi0-03', name: 'Paper 3: General and Practical Applications', short: 'P3', durationMins: 150,
+      id: '9bi0-03',
+      name: 'Paper 3: General and Practical Applications',
+      short: 'P3',
+      durationMins: 150,
       topics: 'ALL',
     },
   ],
   'Edexcel Psychology': [
     {
-      id: '9ps0-01', name: 'Paper 1: Foundations in Psychology', short: 'P1', durationMins: 120,
+      id: '9ps0-01',
+      name: 'Paper 1: Foundations in Psychology',
+      short: 'P1',
+      durationMins: 120,
       topics: [
         'Social psychology: obedience — Milgram, agency theory and situational factors',
         'Social psychology: prejudice — social identity theory and realistic conflict theory',
@@ -718,7 +823,7 @@ export const PAPER_MAP: Record<string, Paper[]> = {
         'Cognitive psychology: classic and contemporary studies (Baddeley)',
         'Biological psychology: neurons, synapses and the brain',
         'Biological psychology: aggression — brain structure, hormones and evolution',
-        'Biological psychology: Freud\'s psychodynamic explanation of aggression',
+        "Biological psychology: Freud's psychodynamic explanation of aggression",
         'Biological psychology: recreational drugs and the brain',
         'Learning theory: classical conditioning — Pavlov and Watson',
         'Learning theory: operant conditioning — Skinner',
@@ -726,12 +831,15 @@ export const PAPER_MAP: Record<string, Paper[]> = {
         'Learning theory: therapies — systematic desensitisation and flooding',
         'Research methods: experimental design — independent, repeated, matched',
         'Research methods: self-report, observation and correlation',
-        'Research methods: inferential statistics — sign test, Spearman\'s rank',
+        "Research methods: inferential statistics — sign test, Spearman's rank",
         'Research methods: ethical issues in research',
       ],
     },
     {
-      id: '9ps0-02', name: 'Paper 2: Applications of Psychology', short: 'P2', durationMins: 80,
+      id: '9ps0-02',
+      name: 'Paper 2: Applications of Psychology',
+      short: 'P2',
+      durationMins: 80,
       topics: [
         'Clinical psychology: classification of mental disorders (DSM/ICD)',
         'Clinical psychology: schizophrenia — explanations and treatments',
@@ -741,11 +849,14 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '9ps0-03', name: 'Paper 3: Psychological Skills', short: 'P3', durationMins: 120,
+      id: '9ps0-03',
+      name: 'Paper 3: Psychological Skills',
+      short: 'P3',
+      durationMins: 120,
       topics: [
         'Research methods: experimental design — independent, repeated, matched',
         'Research methods: self-report, observation and correlation',
-        'Research methods: inferential statistics — sign test, Spearman\'s rank',
+        "Research methods: inferential statistics — sign test, Spearman's rank",
         'Research methods: ethical issues in research',
         'Issues and debates: gender bias, culture bias, determinism vs free will',
       ],
@@ -753,7 +864,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
   ],
   'OCR Maths': [
     {
-      id: 'h240-01', name: 'Paper 1: Pure Mathematics', short: 'P1', durationMins: 120,
+      id: 'h240-01',
+      name: 'Paper 1: Pure Mathematics',
+      short: 'P1',
+      durationMins: 120,
       topics: [
         'Pure: proof — deduction, exhaustion, counter-example and contradiction',
         'Pure: algebra — surds, quadratics, polynomials and partial fractions',
@@ -777,7 +891,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'h240-02', name: 'Paper 2: Pure Mathematics and Statistics', short: 'P2', durationMins: 120,
+      id: 'h240-02',
+      name: 'Paper 2: Pure Mathematics and Statistics',
+      short: 'P2',
+      durationMins: 120,
       topics: [
         'Pure: proof — deduction, exhaustion, counter-example and contradiction',
         'Pure: algebra — surds, quadratics, polynomials and partial fractions',
@@ -807,7 +924,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'h240-03', name: 'Paper 3: Pure Mathematics and Mechanics', short: 'P3', durationMins: 120,
+      id: 'h240-03',
+      name: 'Paper 3: Pure Mathematics and Mechanics',
+      short: 'P3',
+      durationMins: 120,
       topics: [
         'Pure: proof — deduction, exhaustion, counter-example and contradiction',
         'Pure: algebra — surds, quadratics, polynomials and partial fractions',
@@ -830,7 +950,7 @@ export const PAPER_MAP: Record<string, Paper[]> = {
         'Pure: numerical methods — Newton-Raphson, trapezium rule',
         'Mechanics: quantities, units and modelling assumptions',
         'Mechanics: kinematics — constant and variable acceleration',
-        'Mechanics: forces — Newton\'s laws and equilibrium',
+        "Mechanics: forces — Newton's laws and equilibrium",
         'Mechanics: projectile motion',
         'Mechanics: friction and motion on inclined planes',
         'Mechanics: kinematics in 2D — vectors and calculus',
@@ -840,7 +960,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
   ],
   'OCR Further Maths': [
     {
-      id: 'y540', name: 'Pure Core 1', short: 'PC1', durationMins: 90,
+      id: 'y540',
+      name: 'Pure Core 1',
+      short: 'PC1',
+      durationMins: 90,
       topics: [
         'Core: proof by induction',
         'Core: complex numbers — Cartesian, polar and exponential form',
@@ -848,7 +971,7 @@ export const PAPER_MAP: Record<string, Paper[]> = {
         'Core: matrices — invariant points and lines, 3x3 systems of equations',
         'Core: further vectors — lines and planes in 3D',
         'Core: further algebra — roots of polynomials and summation',
-        'Core: complex numbers — de Moivre\'s theorem and loci',
+        "Core: complex numbers — de Moivre's theorem and loci",
         'Core: series — method of differences and Maclaurin series',
         'Core: hyperbolic functions — definitions, identities and inverse',
         'Core: further calculus — improper integrals, volumes of revolution and mean value',
@@ -860,7 +983,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'y541', name: 'Pure Core 2', short: 'PC2', durationMins: 90,
+      id: 'y541',
+      name: 'Pure Core 2',
+      short: 'PC2',
+      durationMins: 90,
       topics: [
         'Core: proof by induction',
         'Core: complex numbers — Cartesian, polar and exponential form',
@@ -868,7 +994,7 @@ export const PAPER_MAP: Record<string, Paper[]> = {
         'Core: matrices — invariant points and lines, 3x3 systems of equations',
         'Core: further vectors — lines and planes in 3D',
         'Core: further algebra — roots of polynomials and summation',
-        'Core: complex numbers — de Moivre\'s theorem and loci',
+        "Core: complex numbers — de Moivre's theorem and loci",
         'Core: series — method of differences and Maclaurin series',
         'Core: hyperbolic functions — definitions, identities and inverse',
         'Core: further calculus — improper integrals, volumes of revolution and mean value',
@@ -880,7 +1006,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'y542', name: 'Statistics', short: 'Stat', durationMins: 90,
+      id: 'y542',
+      name: 'Statistics',
+      short: 'Stat',
+      durationMins: 90,
       topics: [
         'Statistics — discrete and continuous random variables',
         'Statistics — linear combinations, hypothesis tests and confidence intervals',
@@ -889,7 +1018,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'y543', name: 'Mechanics', short: 'Mech', durationMins: 90,
+      id: 'y543',
+      name: 'Mechanics',
+      short: 'Mech',
+      durationMins: 90,
       topics: [
         'Mechanics — dimensional analysis',
         'Mechanics — work, energy, power, impulse and momentum',
@@ -900,7 +1032,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
   ],
   'OCR Physics': [
     {
-      id: 'h556-01', name: 'Paper 1: Modelling physics', short: 'P1', durationMins: 135,
+      id: 'h556-01',
+      name: 'Paper 1: Modelling physics',
+      short: 'P1',
+      durationMins: 135,
       topics: [
         'Practical skills: planning, apparatus and uncertainty analysis',
         'Foundations: units, dimensional analysis and estimation',
@@ -908,33 +1043,36 @@ export const PAPER_MAP: Record<string, Paper[]> = {
         'Mechanics: kinematics — uniform and non-uniform acceleration',
         'Forces in action: drag, terminal velocity, moments, density and pressure',
         'Mechanics: work, energy and power — conservation principles',
-        'Materials: springs, Hooke\'s law, stress, strain and the Young modulus',
-        'Mechanics: Newton\'s laws, momentum and impulse',
+        "Materials: springs, Hooke's law, stress, strain and the Young modulus",
+        "Mechanics: Newton's laws, momentum and impulse",
         'Thermal physics: temperature, specific heat capacity and latent heat',
         'Thermal physics: ideal gases and kinetic theory',
         'Mechanics: circular motion and centripetal force',
         'Mechanics: oscillations — SHM and resonance',
-        'Fields: gravitational fields, orbits and Kepler\'s laws',
+        "Fields: gravitational fields, orbits and Kepler's laws",
         'Astrophysics: stars, stellar evolution and the HR diagram',
-        'Astrophysics: spectra, Wien\'s law and the Stefan-Boltzmann law',
-        'Astrophysics: cosmology — Hubble\'s law and the Big Bang',
+        "Astrophysics: spectra, Wien's law and the Stefan-Boltzmann law",
+        "Astrophysics: cosmology — Hubble's law and the Big Bang",
       ],
     },
     {
-      id: 'h556-02', name: 'Paper 2: Exploring physics', short: 'P2', durationMins: 135,
+      id: 'h556-02',
+      name: 'Paper 2: Exploring physics',
+      short: 'P2',
+      durationMins: 135,
       topics: [
         'Practical skills: planning, apparatus and uncertainty analysis',
         'Foundations: units, dimensional analysis and estimation',
         'Mechanics: scalars, vectors and equilibrium',
         'Electricity: charge, current, potential difference and resistance',
-        'Electricity: circuit laws — Kirchhoff\'s laws and network analysis',
+        "Electricity: circuit laws — Kirchhoff's laws and network analysis",
         'Waves: wave properties, superposition and standing waves',
         'Waves: interference, diffraction and the double-slit experiment',
         'Waves: refraction, polarisation and the EM spectrum',
         'Quantum and nuclear: photons and the photoelectric effect',
         'Quantum and nuclear: wave-particle duality',
         'Electricity: capacitance and exponential decay',
-        'Fields: electric fields and Coulomb\'s law',
+        "Fields: electric fields and Coulomb's law",
         'Electromagnetism: magnetic fields and forces on conductors and charges',
         'Fields: magnetic flux and electromagnetic induction',
         'Quantum and nuclear: nuclear structure and radioactive decay',
@@ -945,13 +1083,19 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'h556-03', name: 'Paper 3: Unified physics', short: 'P3', durationMins: 90,
+      id: 'h556-03',
+      name: 'Paper 3: Unified physics',
+      short: 'P3',
+      durationMins: 90,
       topics: 'ALL',
     },
   ],
   'OCR Chemistry': [
     {
-      id: 'h432-01', name: 'Paper 1: Periodic table, elements and physical chemistry', short: 'P1', durationMins: 135,
+      id: 'h432-01',
+      name: 'Paper 1: Periodic table, elements and physical chemistry',
+      short: 'P1',
+      durationMins: 135,
       topics: [
         'Module 1: development of practical skills — planning and analysis',
         'Module 2: foundations — atoms, molecules, moles',
@@ -962,9 +1106,9 @@ export const PAPER_MAP: Record<string, Paper[]> = {
         'Module 3: periodic table and energy — periodicity',
         'Module 3: periodic table — Group 2 and Group 17',
         'Module 3: qualitative analysis — tests for ions',
-        'Module 3: quantitative chemistry — enthalpy, Hess\'s law',
+        "Module 3: quantitative chemistry — enthalpy, Hess's law",
         'Module 3: reaction rates — collision theory, catalysts and the Boltzmann distribution',
-        'Module 3: chemical equilibrium — Le Chatelier\'s principle and Kc',
+        "Module 3: chemical equilibrium — Le Chatelier's principle and Kc",
         'Module 5: rates — orders, rate equations, Arrhenius and mechanisms',
         'Module 5: equilibria — Kc, Kp, Ka and pH calculations',
         'Module 5: buffers and pH titration curves',
@@ -976,7 +1120,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'h432-02', name: 'Paper 2: Synthesis and analytical techniques', short: 'P2', durationMins: 135,
+      id: 'h432-02',
+      name: 'Paper 2: Synthesis and analytical techniques',
+      short: 'P2',
+      durationMins: 135,
       topics: [
         'Module 1: development of practical skills — planning and analysis',
         'Module 2: foundations — atoms, molecules, moles',
@@ -1000,13 +1147,19 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'h432-03', name: 'Paper 3: Unified chemistry', short: 'P3', durationMins: 90,
+      id: 'h432-03',
+      name: 'Paper 3: Unified chemistry',
+      short: 'P3',
+      durationMins: 90,
       topics: 'ALL',
     },
   ],
   'OCR Biology': [
     {
-      id: 'h420-01', name: 'Paper 1: Biological processes', short: 'P1', durationMins: 135,
+      id: 'h420-01',
+      name: 'Paper 1: Biological processes',
+      short: 'P1',
+      durationMins: 135,
       topics: [
         'Module 1: practical skills — experimental design and analysis',
         'Module 2: cell structure — microscopy and organelles',
@@ -1029,7 +1182,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'h420-02', name: 'Paper 2: Biological diversity', short: 'P2', durationMins: 135,
+      id: 'h420-02',
+      name: 'Paper 2: Biological diversity',
+      short: 'P2',
+      durationMins: 135,
       topics: [
         'Module 1: practical skills — experimental design and analysis',
         'Module 2: cell structure — microscopy and organelles',
@@ -1054,13 +1210,19 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'h420-03', name: 'Paper 3: Unified biology', short: 'P3', durationMins: 90,
+      id: 'h420-03',
+      name: 'Paper 3: Unified biology',
+      short: 'P3',
+      durationMins: 90,
       topics: 'ALL',
     },
   ],
   'OCR Psychology': [
     {
-      id: 'h567-01', name: 'Paper 1: Research methods', short: 'P1', durationMins: 120,
+      id: 'h567-01',
+      name: 'Paper 1: Research methods',
+      short: 'P1',
+      durationMins: 120,
       topics: [
         'Research methods: experimental design and controls',
         'Research methods: self-report — questionnaires and interviews',
@@ -1072,11 +1234,14 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'h567-02', name: 'Paper 2: Psychological themes through core studies', short: 'P2', durationMins: 120,
+      id: 'h567-02',
+      name: 'Paper 2: Psychological themes through core studies',
+      short: 'P2',
+      durationMins: 120,
       topics: [
         'Core studies: responses to people in authority — Milgram; Bocchiaro et al.',
         'Core studies: memory — Loftus and Palmer; Grant et al.',
-        'Core studies: external influences on children\'s behaviour — Bandura et al.; Chaney et al.',
+        "Core studies: external influences on children's behaviour — Bandura et al.; Chaney et al.",
         'Core studies: regions of the brain — Sperry; Casey et al.',
         'Core studies: understanding disorders — Freud; Baron-Cohen et al.',
         'Core studies: responses to people in need — Piliavin et al.; Levine et al.',
@@ -1089,7 +1254,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'h567-03', name: 'Paper 3: Applied psychology', short: 'P3', durationMins: 120,
+      id: 'h567-03',
+      name: 'Paper 3: Applied psychology',
+      short: 'P3',
+      durationMins: 120,
       topics: [
         'Applied: issues in mental health — historical context and the medical model',
         'Applied: issues in mental health — alternatives to the medical model',
@@ -1101,7 +1269,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
   ],
   'AQA Economics': [
     {
-      id: '7136-1', name: 'Paper 1: Markets and market failure', short: 'P1', durationMins: 120,
+      id: '7136-1',
+      name: 'Paper 1: Markets and market failure',
+      short: 'P1',
+      durationMins: 120,
       topics: [
         'Microeconomics: the economic problem — scarcity, choice and PPDs',
         'Microeconomics: demand and supply analysis',
@@ -1126,7 +1297,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '7136-2', name: 'Paper 2: National and international economy', short: 'P2', durationMins: 120,
+      id: '7136-2',
+      name: 'Paper 2: National and international economy',
+      short: 'P2',
+      durationMins: 120,
       topics: [
         'Macroeconomics: national income accounting and GDP',
         'Macroeconomics: AD/AS model and macroeconomic equilibrium',
@@ -1146,13 +1320,19 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '7136-3', name: 'Paper 3: Economic principles and issues', short: 'P3', durationMins: 120,
+      id: '7136-3',
+      name: 'Paper 3: Economic principles and issues',
+      short: 'P3',
+      durationMins: 120,
       topics: 'ALL',
     },
   ],
   'Edexcel Economics': [
     {
-      id: '9ec0-01', name: 'Paper 1: Markets and business behaviour', short: 'P1', durationMins: 120,
+      id: '9ec0-01',
+      name: 'Paper 1: Markets and business behaviour',
+      short: 'P1',
+      durationMins: 120,
       topics: [
         'Theme 1: nature of economics — scarcity, PPFs and specialisation',
         'Microeconomics: markets — demand, supply and equilibrium',
@@ -1176,7 +1356,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '9ec0-02', name: 'Paper 2: The national and global economy', short: 'P2', durationMins: 120,
+      id: '9ec0-02',
+      name: 'Paper 2: The national and global economy',
+      short: 'P2',
+      durationMins: 120,
       topics: [
         'Macroeconomics: measuring economic performance — growth, inflation, unemployment, current account',
         'Macroeconomics: AD/AS model and macroeconomic objectives',
@@ -1197,13 +1380,19 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '9ec0-03', name: 'Paper 3: Microeconomics and macroeconomics', short: 'P3', durationMins: 120,
+      id: '9ec0-03',
+      name: 'Paper 3: Microeconomics and macroeconomics',
+      short: 'P3',
+      durationMins: 120,
       topics: 'ALL',
     },
   ],
   'OCR Economics': [
     {
-      id: 'h460-01', name: 'Paper 1: Microeconomics', short: 'P1', durationMins: 120,
+      id: 'h460-01',
+      name: 'Paper 1: Microeconomics',
+      short: 'P1',
+      durationMins: 120,
       topics: [
         'Microeconomics: the economic problem — scarcity, choice, PPCs and specialisation',
         'Microeconomics: demand, supply and price determination',
@@ -1223,7 +1412,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'h460-02', name: 'Paper 2: Macroeconomics', short: 'P2', durationMins: 120,
+      id: 'h460-02',
+      name: 'Paper 2: Macroeconomics',
+      short: 'P2',
+      durationMins: 120,
       topics: [
         'Macroeconomics: national income and the circular flow',
         'Macroeconomics: economic growth — short and long run',
@@ -1242,13 +1434,19 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'h460-03', name: 'Paper 3: Themes in economics', short: 'P3', durationMins: 120,
+      id: 'h460-03',
+      name: 'Paper 3: Themes in economics',
+      short: 'P3',
+      durationMins: 120,
       topics: 'ALL',
     },
   ],
   'Edexcel Business': [
     {
-      id: '9bs0-01', name: 'Paper 1: Marketing, people and global businesses', short: 'P1', durationMins: 120,
+      id: '9bs0-01',
+      name: 'Paper 1: Marketing, people and global businesses',
+      short: 'P1',
+      durationMins: 120,
       topics: [
         'Theme 1: Meeting customer needs — market research and market positioning',
         'Theme 1: The market — demand, supply, elasticities',
@@ -1264,7 +1462,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '9bs0-02', name: 'Paper 2: Business activities, decisions and strategy', short: 'P2', durationMins: 120,
+      id: '9bs0-02',
+      name: 'Paper 2: Business activities, decisions and strategy',
+      short: 'P2',
+      durationMins: 120,
       topics: [
         'Theme 2: Raising finance — sources of finance and business plans',
         'Theme 1: Finance — costs, revenue, profit and break-even',
@@ -1283,13 +1484,19 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '9bs0-03', name: 'Paper 3: Investigating business in a competitive environment', short: 'P3', durationMins: 120,
+      id: '9bs0-03',
+      name: 'Paper 3: Investigating business in a competitive environment',
+      short: 'P3',
+      durationMins: 120,
       topics: 'ALL',
     },
   ],
   'AQA Computer Science': [
     {
-      id: '7517-1', name: 'Paper 1: On-screen programming and theory of computation', short: 'P1', durationMins: 150,
+      id: '7517-1',
+      name: 'Paper 1: On-screen programming and theory of computation',
+      short: 'P1',
+      durationMins: 150,
       topics: [
         'Programming: data types, variables and constants',
         'Programming: control structures, subroutines and parameters',
@@ -1304,7 +1511,7 @@ export const PAPER_MAP: Record<string, Paper[]> = {
         'Algorithms: searching — linear, binary and binary tree search',
         'Algorithms: sorting — bubble sort and merge sort',
         'Algorithms: graph traversal — breadth-first and depth-first',
-        'Algorithms: Dijkstra\'s shortest path algorithm',
+        "Algorithms: Dijkstra's shortest path algorithm",
         'Algorithms: Reverse Polish notation',
         'Algorithms: Big-O notation and complexity analysis',
         'Theory: abstraction, decomposition and automation',
@@ -1314,7 +1521,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '7517-2', name: 'Paper 2: Written', short: 'P2', durationMins: 150,
+      id: '7517-2',
+      name: 'Paper 2: Written',
+      short: 'P2',
+      durationMins: 150,
       topics: [
         'Theory: number systems — binary, hex and binary arithmetic',
         'Theory: representing characters, images and sound',
@@ -1340,7 +1550,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
   ],
   'OCR Computer Science': [
     {
-      id: 'h446-01', name: 'Paper 1: Computer systems', short: 'P1', durationMins: 150,
+      id: 'h446-01',
+      name: 'Paper 1: Computer systems',
+      short: 'P1',
+      durationMins: 150,
       topics: [
         'Component 1: Computer systems — characteristics of contemporary processors',
         'Component 1: Types of processor — CISC, RISC, GPUs and multicore',
@@ -1353,7 +1566,7 @@ export const PAPER_MAP: Record<string, Paper[]> = {
         'Component 1: Databases — relational design, normalisation, SQL and transactions',
         'Component 1: Networking — topologies, protocols and the internet',
         'Component 1: Web technologies — HTML, CSS, JavaScript basics',
-        'Component 1: Data types — binary, hex, two\'s complement, floating point and bitwise',
+        "Component 1: Data types — binary, hex, two's complement, floating point and bitwise",
         'Component 1: Data structures — arrays, lists, stacks, queues',
         'Component 1: Data structures — trees, graphs and hash tables',
         'Component 1: Boolean algebra and logic circuits',
@@ -1362,7 +1575,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'h446-02', name: 'Paper 2: Algorithms and programming', short: 'P2', durationMins: 150,
+      id: 'h446-02',
+      name: 'Paper 2: Algorithms and programming',
+      short: 'P2',
+      durationMins: 150,
       topics: [
         'Component 2: Computational thinking — abstraction, thinking ahead, procedurally, logically, concurrently',
         'Component 2: Programming techniques — recursion, scope, parameters and IDEs',
@@ -1378,7 +1594,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
   ],
   'AQA Sociology': [
     {
-      id: '7192-1', name: 'Paper 1: Education with theory and methods', short: 'P1', durationMins: 120,
+      id: '7192-1',
+      name: 'Paper 1: Education with theory and methods',
+      short: 'P1',
+      durationMins: 120,
       topics: [
         'Education: role of education in society — social mobility',
         'Education: functionalist, Marxist and feminist views',
@@ -1395,7 +1614,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '7192-2', name: 'Paper 2: Topics in sociology', short: 'P2', durationMins: 120,
+      id: '7192-2',
+      name: 'Paper 2: Topics in sociology',
+      short: 'P2',
+      durationMins: 120,
       topics: [
         'Families and Households — family types and demographic change',
         'Families and Households — theoretical perspectives on the family',
@@ -1407,7 +1629,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '7192-3', name: 'Paper 3: Crime and deviance with theory and methods', short: 'P3', durationMins: 120,
+      id: '7192-3',
+      name: 'Paper 3: Crime and deviance with theory and methods',
+      short: 'P3',
+      durationMins: 120,
       topics: [
         'Crime and deviance: definitions, patterns and statistics',
         'Crime and deviance: sociological theories — functionalism, Marxism, interactionism',
@@ -1425,7 +1650,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
   ],
   'OCR Sociology': [
     {
-      id: 'h580-01', name: 'Paper 1: Socialisation, culture and identity', short: 'P1', durationMins: 90,
+      id: 'h580-01',
+      name: 'Paper 1: Socialisation, culture and identity',
+      short: 'P1',
+      durationMins: 90,
       topics: [
         'Socialisation, culture and identity: key concepts — culture, norms, values and roles',
         'Socialisation, culture and identity: agents of socialisation',
@@ -1435,7 +1663,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'h580-02', name: 'Paper 2: Researching and understanding social inequalities', short: 'P2', durationMins: 135,
+      id: 'h580-02',
+      name: 'Paper 2: Researching and understanding social inequalities',
+      short: 'P2',
+      durationMins: 135,
       topics: [
         'Theory and methods: positivism vs interpretivism',
         'Theory and methods: quantitative research — surveys and official statistics',
@@ -1449,7 +1680,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'h580-03', name: 'Paper 3: Debates in contemporary society', short: 'P3', durationMins: 135,
+      id: 'h580-03',
+      name: 'Paper 3: Debates in contemporary society',
+      short: 'P3',
+      durationMins: 135,
       topics: [
         'Theory and methods: sociological theory — structure, agency and modernity',
         'Globalisation and the digital social world: digital communication and globalisation',
@@ -1463,7 +1697,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
   ],
   'AQA Law': [
     {
-      id: '7162-1', name: 'Paper 1: Legal system and criminal law', short: 'P1', durationMins: 120,
+      id: '7162-1',
+      name: 'Paper 1: Legal system and criminal law',
+      short: 'P1',
+      durationMins: 120,
       topics: [
         'English legal system: sources of law — statute and common law',
         'Law making: parliamentary law making',
@@ -1489,7 +1726,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '7162-2', name: 'Paper 2: Legal system and tort', short: 'P2', durationMins: 120,
+      id: '7162-2',
+      name: 'Paper 2: Legal system and tort',
+      short: 'P2',
+      durationMins: 120,
       topics: [
         'English legal system: sources of law — statute and common law',
         'Law making: parliamentary law making',
@@ -1505,7 +1745,7 @@ export const PAPER_MAP: Record<string, Paper[]> = {
         'English legal system: legal aid and access to justice',
         'Tort law: negligence — duty, breach and damage',
         'Tort law: negligence — economic loss and psychiatric injury',
-        'Tort law: occupier\'s liability',
+        "Tort law: occupier's liability",
         'Tort law: nuisance and Rylands v Fletcher',
         'Tort law: vicarious liability',
         'Tort law: defences — contributory negligence and consent',
@@ -1513,7 +1753,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '7162-3', name: 'Paper 3: Nature of law and contract', short: 'P3', durationMins: 120,
+      id: '7162-3',
+      name: 'Paper 3: Nature of law and contract',
+      short: 'P3',
+      durationMins: 120,
       topics: [
         'Nature of law: law and society, morality, justice and the rule of law',
         'Contract — offer, acceptance, consideration and intention',
@@ -1525,7 +1768,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
   ],
   'OCR Law': [
     {
-      id: 'h418-01', name: 'Paper 1: The legal system and criminal law', short: 'P1', durationMins: 120,
+      id: 'h418-01',
+      name: 'Paper 1: The legal system and criminal law',
+      short: 'P1',
+      durationMins: 120,
       topics: [
         'English legal system: the court hierarchy — civil, criminal and appeal courts',
         'English legal system: alternative dispute resolution — mediation, arbitration',
@@ -1546,7 +1792,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'h418-02', name: 'Paper 2: Law making and the law of tort', short: 'P2', durationMins: 120,
+      id: 'h418-02',
+      name: 'Paper 2: Law making and the law of tort',
+      short: 'P2',
+      durationMins: 120,
       topics: [
         'Law making: parliamentary law making and the legislative process',
         'Delegated legislation: types, advantages and controls',
@@ -1555,14 +1804,17 @@ export const PAPER_MAP: Record<string, Paper[]> = {
         'Law making: law reform and the Law Commission',
         'Tort law: negligence — duty of care, breach and remoteness',
         'Tort law: negligence — economic loss and psychiatric injury',
-        'Tort law: occupiers\' liability and nuisance',
+        "Tort law: occupiers' liability and nuisance",
         'Tort law: vicarious liability',
         'Tort law: defences — contributory negligence and consent',
         'Tort law: remedies — damages and injunctions',
       ],
     },
     {
-      id: 'h418-03', name: 'Paper 3: The nature of law and the law of contract', short: 'P3', durationMins: 120,
+      id: 'h418-03',
+      name: 'Paper 3: The nature of law and the law of contract',
+      short: 'P3',
+      durationMins: 120,
       topics: [
         'Nature of law: law and morality',
         'Nature of law: law and justice',
@@ -1575,7 +1827,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
   ],
   'AQA Politics': [
     {
-      id: '7152-1', name: 'Paper 1: Government and politics of the UK', short: 'P1', durationMins: 120,
+      id: '7152-1',
+      name: 'Paper 1: Government and politics of the UK',
+      short: 'P1',
+      durationMins: 120,
       topics: [
         'UK government: the constitution — parliamentary sovereignty',
         'UK government: Parliament — House of Commons and Lords',
@@ -1592,7 +1847,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '7152-2', name: 'Paper 2: Government and politics of the USA and comparative politics', short: 'P2', durationMins: 120,
+      id: '7152-2',
+      name: 'Paper 2: Government and politics of the USA and comparative politics',
+      short: 'P2',
+      durationMins: 120,
       topics: [
         'Comparative politics: the US Constitution',
         'Comparative politics: US Congress, Presidency and Supreme Court',
@@ -1604,7 +1862,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '7152-3', name: 'Paper 3: Political ideas', short: 'P3', durationMins: 120,
+      id: '7152-3',
+      name: 'Paper 3: Political ideas',
+      short: 'P3',
+      durationMins: 120,
       topics: [
         'Political ideas: liberalism — classical and modern',
         'Political ideas: conservatism — traditional and New Right',
@@ -1615,7 +1876,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
   ],
   'Edexcel Politics': [
     {
-      id: '9pl0-01', name: 'Component 1: UK Politics and core political ideas', short: 'C1', durationMins: 120,
+      id: '9pl0-01',
+      name: 'Component 1: UK Politics and core political ideas',
+      short: 'C1',
+      durationMins: 120,
       topics: [
         'UK politics: democracy and participation',
         'UK politics: political parties — ideologies and policies',
@@ -1627,7 +1891,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '9pl0-02', name: 'Component 2: UK Government and non-core political ideas', short: 'C2', durationMins: 120,
+      id: '9pl0-02',
+      name: 'Component 2: UK Government and non-core political ideas',
+      short: 'C2',
+      durationMins: 120,
       topics: [
         'UK government: the constitution',
         'UK government: Parliament',
@@ -1637,7 +1904,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: '9pl0-03', name: 'Component 3: Comparative politics (USA)', short: 'C3', durationMins: 120,
+      id: '9pl0-03',
+      name: 'Component 3: Comparative politics (USA)',
+      short: 'C3',
+      durationMins: 120,
       topics: [
         'USA — the US Constitution and federalism',
         'USA — US Congress',
@@ -1652,7 +1922,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
   // ═══ Pearson Edexcel International A Level (R0): one paper per unit ═══
   'Edexcel International Maths': [
     {
-      id: 'wma11', name: 'Pure Mathematics 1', short: 'P1', durationMins: 90,
+      id: 'wma11',
+      name: 'Pure Mathematics 1',
+      short: 'P1',
+      durationMins: 90,
       topics: [
         'P1: Algebraic expressions — indices and surds',
         'P1: Quadratic functions — completing the square and the discriminant',
@@ -1667,7 +1940,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'wma12', name: 'Pure Mathematics 2', short: 'P2', durationMins: 90,
+      id: 'wma12',
+      name: 'Pure Mathematics 2',
+      short: 'P2',
+      durationMins: 90,
       topics: [
         'P2: Proof — deduction, exhaustion and counter-example',
         'P2: Algebraic methods — algebraic division and the factor theorem',
@@ -1681,7 +1957,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'wma13', name: 'Pure Mathematics 3', short: 'P3', durationMins: 90,
+      id: 'wma13',
+      name: 'Pure Mathematics 3',
+      short: 'P3',
+      durationMins: 90,
       topics: [
         'P3: Algebraic fractions — simplifying and dividing',
         'P3: Functions — domain, range, composite and inverse functions',
@@ -1696,7 +1975,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'wma14', name: 'Pure Mathematics 4', short: 'P4', durationMins: 90,
+      id: 'wma14',
+      name: 'Pure Mathematics 4',
+      short: 'P4',
+      durationMins: 90,
       topics: [
         'P4: Proof by contradiction',
         'P4: Partial fractions',
@@ -1710,11 +1992,14 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'wme01', name: 'Mechanics 1', short: 'M1', durationMins: 90,
+      id: 'wme01',
+      name: 'Mechanics 1',
+      short: 'M1',
+      durationMins: 90,
       topics: [
         'M1: Mathematical models and vectors in mechanics',
         'M1: Kinematics — constant acceleration and travel graphs',
-        'M1: Dynamics — Newton\'s laws and connected particles',
+        "M1: Dynamics — Newton's laws and connected particles",
         'M1: Friction and motion on an inclined plane',
         'M1: Momentum and impulse — collisions in a straight line',
         'M1: Statics of a particle — resolving forces and equilibrium',
@@ -1722,7 +2007,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'wst01', name: 'Statistics 1', short: 'S1', durationMins: 90,
+      id: 'wst01',
+      name: 'Statistics 1',
+      short: 'S1',
+      durationMins: 90,
       topics: [
         'S1: Mathematical modelling in probability and statistics',
         'S1: Representation of data — histograms, box plots and stem-and-leaf',
@@ -1736,7 +2024,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
   ],
   'Edexcel International Further Maths': [
     {
-      id: 'wfm01', name: 'Further Pure Mathematics 1', short: 'FP1', durationMins: 90,
+      id: 'wfm01',
+      name: 'Further Pure Mathematics 1',
+      short: 'FP1',
+      durationMins: 90,
       topics: [
         'FP1: Complex numbers — arithmetic, Argand diagrams and roots of polynomials',
         'FP1: Roots of quadratic equations — sums and products of roots',
@@ -1749,11 +2040,14 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'wfm02', name: 'Further Pure Mathematics 2', short: 'FP2', durationMins: 90,
+      id: 'wfm02',
+      name: 'Further Pure Mathematics 2',
+      short: 'FP2',
+      durationMins: 90,
       topics: [
         'FP2: Inequalities — algebraic and modulus',
         'FP2: Series — method of differences',
-        'FP2: Complex numbers — modulus-argument form and de Moivre\'s theorem',
+        "FP2: Complex numbers — modulus-argument form and de Moivre's theorem",
         'FP2: Complex numbers — loci and transformations in the Argand diagram',
         'FP2: First-order differential equations — integrating factor and substitution',
         'FP2: Second-order differential equations — auxiliary equation and particular integrals',
@@ -1762,7 +2056,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'wfm03', name: 'Further Pure Mathematics 3', short: 'FP3', durationMins: 90,
+      id: 'wfm03',
+      name: 'Further Pure Mathematics 3',
+      short: 'FP3',
+      durationMins: 90,
       topics: [
         'FP3: Hyperbolic functions — definitions, identities and equations',
         'FP3: Further coordinate systems — ellipse and hyperbola',
@@ -1774,28 +2071,37 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'wme02', name: 'Mechanics 2', short: 'M2', durationMins: 90,
+      id: 'wme02',
+      name: 'Mechanics 2',
+      short: 'M2',
+      durationMins: 90,
       topics: [
         'M2: Kinematics — projectiles and variable acceleration',
         'M2: Centres of mass — rods, laminas and frameworks',
         'M2: Work, energy and power',
-        'M2: Collisions — impulse and Newton\'s law of restitution',
+        "M2: Collisions — impulse and Newton's law of restitution",
         'M2: Statics of rigid bodies — ladders and limiting equilibrium',
       ],
     },
     {
-      id: 'wme03', name: 'Mechanics 3', short: 'M3', durationMins: 90,
+      id: 'wme03',
+      name: 'Mechanics 3',
+      short: 'M3',
+      durationMins: 90,
       topics: [
         'M3: Further kinematics — acceleration as a function of time or displacement',
-        'M3: Elastic strings and springs — Hooke\'s law and elastic energy',
-        'M3: Further dynamics — variable forces and Newton\'s law of gravitation',
+        "M3: Elastic strings and springs — Hooke's law and elastic energy",
+        "M3: Further dynamics — variable forces and Newton's law of gravitation",
         'M3: Motion in a circle — horizontal and vertical circles',
         'M3: Statics of rigid bodies — centres of mass by integration and toppling',
         'M3: Simple harmonic motion',
       ],
     },
     {
-      id: 'wst02', name: 'Statistics 2', short: 'S2', durationMins: 90,
+      id: 'wst02',
+      name: 'Statistics 2',
+      short: 'S2',
+      durationMins: 90,
       topics: [
         'S2: The binomial and Poisson distributions',
         'S2: Approximations — Poisson and Normal approximations',
@@ -1808,20 +2114,26 @@ export const PAPER_MAP: Record<string, Paper[]> = {
   ],
   'Edexcel International Physics': [
     {
-      id: 'wph11', name: 'Unit 1: Mechanics and Materials', short: 'U1', durationMins: 90,
+      id: 'wph11',
+      name: 'Unit 1: Mechanics and Materials',
+      short: 'U1',
+      durationMins: 90,
       topics: [
         'U1: Motion — equations of motion, motion graphs, scalars and vectors',
         'U1: Projectile motion and resolving vectors',
-        'U1: Forces — Newton\'s laws and free-body diagrams',
+        "U1: Forces — Newton's laws and free-body diagrams",
         'U1: Momentum and conservation of linear momentum',
         'U1: Moments and centre of gravity',
         'U1: Work, energy, power and efficiency',
-        'U1: Fluids — density, upthrust, viscous drag and Stokes\' law',
-        'U1: Materials — Hooke\'s law, stress, strain and the Young modulus',
+        "U1: Fluids — density, upthrust, viscous drag and Stokes' law",
+        "U1: Materials — Hooke's law, stress, strain and the Young modulus",
       ],
     },
     {
-      id: 'wph12', name: 'Unit 2: Waves and Electricity', short: 'U2', durationMins: 90,
+      id: 'wph12',
+      name: 'Unit 2: Waves and Electricity',
+      short: 'U2',
+      durationMins: 90,
       topics: [
         'U2: Wave properties — transverse, longitudinal and the wave equation',
         'U2: Superposition, interference and stationary waves',
@@ -1835,7 +2147,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'wph13', name: 'Unit 3: Practical Skills in Physics I', short: 'U3', durationMins: 80,
+      id: 'wph13',
+      name: 'Unit 3: Practical Skills in Physics I',
+      short: 'U3',
+      durationMins: 80,
       topics: [
         'U3: Planning — apparatus, variables and safety',
         'U3: Measurements — precision, significant figures and readings',
@@ -1845,20 +2160,26 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'wph14', name: 'Unit 4: Further Mechanics, Fields and Particles', short: 'U4', durationMins: 105,
+      id: 'wph14',
+      name: 'Unit 4: Further Mechanics, Fields and Particles',
+      short: 'U4',
+      durationMins: 105,
       topics: [
         'U4: Momentum and impulse — collisions in two dimensions',
         'U4: Circular motion — angular velocity and centripetal force',
-        'U4: Electric fields — field strength, potential and Coulomb\'s law',
+        "U4: Electric fields — field strength, potential and Coulomb's law",
         'U4: Capacitors — energy stored, charging and discharging',
         'U4: Magnetic fields — forces on charges and currents',
-        'U4: Electromagnetic induction — Faraday\'s and Lenz\'s laws',
+        "U4: Electromagnetic induction — Faraday's and Lenz's laws",
         'U4: Nuclear model of the atom, accelerators and detectors',
         'U4: Particle physics — the Standard Model and conservation laws',
       ],
     },
     {
-      id: 'wph15', name: 'Unit 5: Thermodynamics, Radiation, Oscillations and Cosmology', short: 'U5', durationMins: 105,
+      id: 'wph15',
+      name: 'Unit 5: Thermodynamics, Radiation, Oscillations and Cosmology',
+      short: 'U5',
+      durationMins: 105,
       topics: [
         'U5: Thermal energy — specific heat capacity and latent heat',
         'U5: Kinetic theory and ideal gases',
@@ -1867,13 +2188,16 @@ export const PAPER_MAP: Record<string, Paper[]> = {
         'U5: Simple harmonic motion',
         'U5: Damping, forced oscillations and resonance',
         'U5: Gravitational fields and orbits',
-        'U5: Black-body radiation — Stefan-Boltzmann and Wien\'s laws',
+        "U5: Black-body radiation — Stefan-Boltzmann and Wien's laws",
         'U5: Astronomy — parallax, standard candles and the HR diagram',
-        'U5: Cosmology — Doppler shift, redshift and Hubble\'s law',
+        "U5: Cosmology — Doppler shift, redshift and Hubble's law",
       ],
     },
     {
-      id: 'wph16', name: 'Unit 6: Practical Skills in Physics II', short: 'U6', durationMins: 80,
+      id: 'wph16',
+      name: 'Unit 6: Practical Skills in Physics II',
+      short: 'U6',
+      durationMins: 80,
       topics: [
         'U6: Planning experiments and health and safety',
         'U6: Precision, accuracy and evaluating experiments',
@@ -1885,7 +2209,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
   ],
   'Edexcel International Chemistry': [
     {
-      id: 'wch11', name: 'Unit 1: Structure, Bonding and Introduction to Organic Chemistry', short: 'U1', durationMins: 90,
+      id: 'wch11',
+      name: 'Unit 1: Structure, Bonding and Introduction to Organic Chemistry',
+      short: 'U1',
+      durationMins: 90,
       topics: [
         'U1: Formulae, equations and amounts of substance',
         'U1: Atomic structure, isotopes and mass spectra',
@@ -1899,9 +2226,12 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'wch12', name: 'Unit 2: Energetics, Group Chemistry, Halogenoalkanes and Alcohols', short: 'U2', durationMins: 90,
+      id: 'wch12',
+      name: 'Unit 2: Energetics, Group Chemistry, Halogenoalkanes and Alcohols',
+      short: 'U2',
+      durationMins: 90,
       topics: [
-        'U2: Energetics — enthalpy changes, Hess\'s law and bond enthalpies',
+        "U2: Energetics — enthalpy changes, Hess's law and bond enthalpies",
         'U2: Intermolecular forces',
         'U2: Redox and acid-base titrations',
         'U2: Groups 1 and 2 — reactions and thermal stability',
@@ -1913,7 +2243,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'wch13', name: 'Unit 3: Practical Skills in Chemistry I', short: 'U3', durationMins: 80,
+      id: 'wch13',
+      name: 'Unit 3: Practical Skills in Chemistry I',
+      short: 'U3',
+      durationMins: 80,
       topics: [
         'U3: Physical chemistry core practicals — titrations and enthalpy changes',
         'U3: Inorganic and organic core practicals — tests and preparations',
@@ -1921,7 +2254,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'wch14', name: 'Unit 4: Rates, Equilibria and Further Organic Chemistry', short: 'U4', durationMins: 105,
+      id: 'wch14',
+      name: 'Unit 4: Rates, Equilibria and Further Organic Chemistry',
+      short: 'U4',
+      durationMins: 105,
       topics: [
         'U4: Kinetics — rate equations, orders and rate-determining steps',
         'U4: Entropy and Gibbs free energy',
@@ -1935,7 +2271,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'wch15', name: 'Unit 5: Transition Metals and Organic Nitrogen Chemistry', short: 'U5', durationMins: 105,
+      id: 'wch15',
+      name: 'Unit 5: Transition Metals and Organic Nitrogen Chemistry',
+      short: 'U5',
+      durationMins: 105,
       topics: [
         'U5: Redox equilibria — electrode potentials and redox titrations',
         'U5: Transition metals — complexes, shapes and colour',
@@ -1947,7 +2286,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'wch16', name: 'Unit 6: Practical Skills in Chemistry II', short: 'U6', durationMins: 80,
+      id: 'wch16',
+      name: 'Unit 6: Practical Skills in Chemistry II',
+      short: 'U6',
+      durationMins: 80,
       topics: [
         'U6: Advanced physical core practicals — rates, equilibria and electrochemistry',
         'U6: Advanced inorganic and organic core practicals',
@@ -1957,7 +2299,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
   ],
   'Edexcel International Biology': [
     {
-      id: 'wbi11', name: 'Unit 1: Molecules, Diet, Transport and Health', short: 'U1', durationMins: 90,
+      id: 'wbi11',
+      name: 'Unit 1: Molecules, Diet, Transport and Health',
+      short: 'U1',
+      durationMins: 90,
       topics: [
         'U1: Biological molecules — carbohydrates, lipids and water',
         'U1: The circulatory system — heart, blood vessels and the cardiac cycle',
@@ -1970,7 +2315,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'wbi12', name: 'Unit 2: Cells, Development, Biodiversity and Conservation', short: 'U2', durationMins: 90,
+      id: 'wbi12',
+      name: 'Unit 2: Cells, Development, Biodiversity and Conservation',
+      short: 'U2',
+      durationMins: 90,
       topics: [
         'U2: Cell structure — eukaryotic and prokaryotic cells',
         'U2: Cell cycle, mitosis and meiosis',
@@ -1983,7 +2331,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'wbi13', name: 'Unit 3: Practical Skills in Biology I', short: 'U3', durationMins: 80,
+      id: 'wbi13',
+      name: 'Unit 3: Practical Skills in Biology I',
+      short: 'U3',
+      durationMins: 80,
       topics: [
         'U3: Core practicals from Units 1 and 2',
         'U3: Planning and variables',
@@ -1991,7 +2342,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'wbi14', name: 'Unit 4: Energy, Environment, Microbiology and Immunity', short: 'U4', durationMins: 105,
+      id: 'wbi14',
+      name: 'Unit 4: Energy, Environment, Microbiology and Immunity',
+      short: 'U4',
+      durationMins: 105,
       topics: [
         'U4: Photosynthesis — light-dependent and light-independent reactions',
         'U4: Ecosystems — energy flow, productivity and succession',
@@ -2005,7 +2359,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'wbi15', name: 'Unit 5: Respiration, Internal Environment, Coordination and Gene Technology', short: 'U5', durationMins: 105,
+      id: 'wbi15',
+      name: 'Unit 5: Respiration, Internal Environment, Coordination and Gene Technology',
+      short: 'U5',
+      durationMins: 105,
       topics: [
         'U5: Respiration — glycolysis, Krebs cycle and oxidative phosphorylation',
         'U5: Muscles and movement',
@@ -2018,7 +2375,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'wbi16', name: 'Unit 6: Practical Skills in Biology II', short: 'U6', durationMins: 80,
+      id: 'wbi16',
+      name: 'Unit 6: Practical Skills in Biology II',
+      short: 'U6',
+      durationMins: 80,
       topics: [
         'U6: Core practicals from Units 4 and 5',
         'U6: Experimental design and hypotheses',
@@ -2028,7 +2388,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
   ],
   'Edexcel International Economics': [
     {
-      id: 'wec11', name: 'Unit 1: Markets in Action', short: 'U1', durationMins: 105,
+      id: 'wec11',
+      name: 'Unit 1: Markets in Action',
+      short: 'U1',
+      durationMins: 105,
       topics: [
         'U1: Nature of economics — scarcity, PPFs and specialisation',
         'U1: Demand, supply and price determination',
@@ -2040,7 +2403,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'wec12', name: 'Unit 2: Macroeconomic Performance and Policy', short: 'U2', durationMins: 105,
+      id: 'wec12',
+      name: 'Unit 2: Macroeconomic Performance and Policy',
+      short: 'U2',
+      durationMins: 105,
       topics: [
         'U2: Measures of economic performance — growth, inflation, unemployment and the balance of payments',
         'U2: Aggregate demand',
@@ -2052,7 +2418,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'wec13', name: 'Unit 3: Business Behaviour', short: 'U3', durationMins: 120,
+      id: 'wec13',
+      name: 'Unit 3: Business Behaviour',
+      short: 'U3',
+      durationMins: 120,
       topics: [
         'U3: Business growth and objectives',
         'U3: Revenues, costs and profits',
@@ -2064,7 +2433,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'wec14', name: 'Unit 4: Developments in the Global Economy', short: 'U4', durationMins: 120,
+      id: 'wec14',
+      name: 'Unit 4: Developments in the Global Economy',
+      short: 'U4',
+      durationMins: 120,
       topics: [
         'U4: Globalisation, specialisation and trade',
         'U4: Trading blocs, the WTO and protectionism',
@@ -2079,7 +2451,9 @@ export const PAPER_MAP: Record<string, Paper[]> = {
   ],
   'Edexcel International Business': [
     {
-      id: 'wbs11', name: 'Unit 1: Marketing and People', short: 'U1',
+      id: 'wbs11',
+      name: 'Unit 1: Marketing and People',
+      short: 'U1',
       topics: [
         'U1: Meeting customer needs — market research and positioning',
         'U1: The market — demand, supply and elasticity',
@@ -2090,7 +2464,9 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'wbs12', name: 'Unit 2: Managing Business Activities', short: 'U2',
+      id: 'wbs12',
+      name: 'Unit 2: Managing Business Activities',
+      short: 'U2',
       topics: [
         'U2: Raising finance and planning a business',
         'U2: Financial planning — sales forecasts, break-even and budgets',
@@ -2100,7 +2476,9 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'wbs13', name: 'Unit 3: Business Decisions and Strategy', short: 'U3',
+      id: 'wbs13',
+      name: 'Unit 3: Business Decisions and Strategy',
+      short: 'U3',
       topics: [
         'U3: Business objectives and strategy — SWOT, Ansoff and Porter',
         'U3: Business growth — mergers, takeovers and organic growth',
@@ -2111,7 +2489,9 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'wbs14', name: 'Unit 4: Global Business', short: 'U4',
+      id: 'wbs14',
+      name: 'Unit 4: Global Business',
+      short: 'U4',
       topics: [
         'U4: Globalisation and international trade',
         'U4: Global markets and business expansion',
@@ -2123,7 +2503,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
   ],
   'Edexcel International Accounting': [
     {
-      id: 'wac11', name: 'Unit 1: The Accounting System and Costing', short: 'U1', durationMins: 180,
+      id: 'wac11',
+      name: 'Unit 1: The Accounting System and Costing',
+      short: 'U1',
+      durationMins: 180,
       topics: [
         'U1: Double entry, books of prime entry and the trial balance',
         'U1: Control accounts, bank reconciliations and correction of errors',
@@ -2137,7 +2520,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'wac12', name: 'Unit 2: Corporate and Management Accounting', short: 'U2', durationMins: 180,
+      id: 'wac12',
+      name: 'Unit 2: Corporate and Management Accounting',
+      short: 'U2',
+      durationMins: 180,
       topics: [
         'U2: Limited company financial statements',
         'U2: Statements of cash flows',
@@ -2152,7 +2538,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
   ],
   'Edexcel International Psychology': [
     {
-      id: 'wps01', name: 'Unit 1: Social and Cognitive Psychology', short: 'U1', durationMins: 90,
+      id: 'wps01',
+      name: 'Unit 1: Social and Cognitive Psychology',
+      short: 'U1',
+      durationMins: 90,
       topics: [
         'U1: Social — obedience and agency theory',
         'U1: Social — prejudice and social identity theory',
@@ -2164,7 +2553,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'wps02', name: 'Unit 2: Biological Psychology, Learning Theories and Development', short: 'U2', durationMins: 120,
+      id: 'wps02',
+      name: 'Unit 2: Biological Psychology, Learning Theories and Development',
+      short: 'U2',
+      durationMins: 120,
       topics: [
         'U2: Biological — central nervous system, neurotransmitters and drugs',
         'U2: Biological — brain structure, hormones and aggression',
@@ -2177,7 +2569,9 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'wps03', name: 'Unit 3: Applications of Psychology', short: 'U3',
+      id: 'wps03',
+      name: 'Unit 3: Applications of Psychology',
+      short: 'U3',
       topics: [
         'U3: Development — attachment and early relationships',
         'U3: Development — cognitive and moral development',
@@ -2189,7 +2583,10 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       ],
     },
     {
-      id: 'wps04', name: 'Unit 4: Clinical Psychology and Psychological Skills', short: 'U4', durationMins: 120,
+      id: 'wps04',
+      name: 'Unit 4: Clinical Psychology and Psychological Skills',
+      short: 'U4',
+      durationMins: 120,
       topics: [
         'U4: Clinical — diagnosis and classification of mental disorders',
         'U4: Clinical — schizophrenia: explanations and treatments',
@@ -2247,7 +2644,10 @@ export function papersForTopics(
     let hits = 0;
     for (const t of p.topics) {
       const k = normName(t);
-      if (stored.has(k)) { hits++; inNamed.add(k); }
+      if (stored.has(k)) {
+        hits++;
+        inNamed.add(k);
+      }
     }
     if (hits === 0) return [WHOLE_SUBJECT_PAPER];
   }

@@ -36,8 +36,20 @@ function topic(
   return { id, subjectId, name, confidence, lastPracticedAt, createdAt: 0, updatedAt: 0 };
 }
 
-const maths: Subject = { id: 's1', name: 'Test Maths', examLevel: 'A_LEVEL', createdAt: 0, updatedAt: 0 };
-const bio: Subject = { id: 's2', name: 'Test Biology', examLevel: 'A_LEVEL', createdAt: 0, updatedAt: 0 };
+const maths: Subject = {
+  id: 's1',
+  name: 'Test Maths',
+  examLevel: 'A_LEVEL',
+  createdAt: 0,
+  updatedAt: 0,
+};
+const bio: Subject = {
+  id: 's2',
+  name: 'Test Biology',
+  examLevel: 'A_LEVEL',
+  createdAt: 0,
+  updatedAt: 0,
+};
 
 // P1: a, hb · P2: hb, lc (hb is in both) · P3 synoptic.
 const MAP: Record<string, Paper[]> = {
@@ -49,12 +61,19 @@ const MAP: Record<string, Paper[]> = {
 };
 const papersFor = (s: Pick<Subject, 'name' | 'examLevel'>) => getPapers(s.name, s.examLevel, MAP);
 
-const mathsTopics = [topic('t1', 'a', 5), topic('t2', 'hb', 0), topic('t3', 'lc', 3), topic('t4', 'd', 1)];
+const mathsTopics = [
+  topic('t1', 'a', 5),
+  topic('t2', 'hb', 0),
+  topic('t3', 'lc', 3),
+  topic('t4', 'd', 1),
+];
 
 describe('readiness maths', () => {
   it('Σ(weight × confidence/5) / Σweight; never-checked-in counts as 0', () => {
     // a(2)×5/5 = 2 · hb(3)×0 = 0 · lc(1)×3/5 = 0.6  → 2.6 / 6
-    expect(readinessOf([topic('1', 'a', 5), topic('2', 'hb', 0), topic('3', 'lc', 3)])).toBeCloseTo(2.6 / 6);
+    expect(readinessOf([topic('1', 'a', 5), topic('2', 'hb', 0), topic('3', 'lc', 3)])).toBeCloseTo(
+      2.6 / 6,
+    );
   });
 
   it('undefined confidence = 0; empty list = 0; all 5s = 1', () => {
@@ -82,13 +101,28 @@ describe('readiness maths', () => {
 
   it('colour bands <20 <40 <60 <80 ≥80', () => {
     expect([0, 19, 20, 39, 40, 59, 60, 79, 80, 100].map(readinessColor)).toEqual([
-      '#E24B4A', '#E24B4A', '#EF9F27', '#EF9F27', '#FAC775', '#FAC775', '#97C459', '#97C459', '#1D9E75', '#1D9E75',
+      '#E24B4A',
+      '#E24B4A',
+      '#EF9F27',
+      '#EF9F27',
+      '#FAC775',
+      '#FAC775',
+      '#97C459',
+      '#97C459',
+      '#1D9E75',
+      '#1D9E75',
     ]);
   });
 
   it('analytics bucket carries no content, only a band', () => {
     expect([0, 19, 20, 55, 79, 80, 100].map(readinessBucket)).toEqual([
-      '0-19', '0-19', '20-39', '40-59', '60-79', '80-100', '80-100',
+      '0-19',
+      '0-19',
+      '20-39',
+      '40-59',
+      '60-79',
+      '80-100',
+      '80-100',
     ]);
   });
 });
@@ -97,7 +131,12 @@ describe('papers', () => {
   it('unmapped subject and every GCSE subject → one "Whole subject" paper covering all topics', () => {
     expect(getPapers('Nope', 'A_LEVEL', MAP)).toEqual([WHOLE_SUBJECT_PAPER]);
     expect(getPapers('Test Maths', 'GCSE', MAP)).toEqual([WHOLE_SUBJECT_PAPER]);
-    const rows = subjectReadiness({ subject: bio, topics: [topic('b1', 'a', 5, 's2'), topic('b2', 'a2', 0, 's2')], todayISO: TODAY, papersFor });
+    const rows = subjectReadiness({
+      subject: bio,
+      topics: [topic('b1', 'a', 5, 's2'), topic('b2', 'a2', 0, 's2')],
+      todayISO: TODAY,
+      papersFor,
+    });
     expect(rows).toHaveLength(1);
     expect(rows[0].paper.id).toBe('all');
     expect(rows[0].total).toBe(2);
@@ -106,18 +145,29 @@ describe('papers', () => {
   });
 
   it('joins topics by name, ignoring case and surrounding spaces', () => {
-    expect(topicsForPaper(MAP['Test Maths'][1], mathsTopics).map((t) => t.id)).toEqual(['t2', 't3']);
+    expect(topicsForPaper(MAP['Test Maths'][1], mathsTopics).map((t) => t.id)).toEqual([
+      't2',
+      't3',
+    ]);
   });
 
   it("synoptic 'ALL' paper covers every topic of the subject, and only that subject", () => {
     const rows = subjectReadiness({
-      subject: maths, topics: [...mathsTopics, topic('x', 'a', 5, 's2')], todayISO: TODAY, papersFor,
+      subject: maths,
+      topics: [...mathsTopics, topic('x', 'a', 5, 's2')],
+      todayISO: TODAY,
+      papersFor,
     });
     expect(rows[2].topics.map((t) => t.id)).toEqual(['t1', 't2', 't3', 't4']);
   });
 
   it('a topic in several papers counts in each', () => {
-    const rows = subjectReadiness({ subject: maths, topics: mathsTopics, todayISO: TODAY, papersFor });
+    const rows = subjectReadiness({
+      subject: maths,
+      topics: mathsTopics,
+      todayISO: TODAY,
+      papersFor,
+    });
     expect(rows.map((r) => r.paper.id)).toEqual(['p1', 'p2', 'p3']);
     expect(rows[0].topics.map((t) => t.id)).toContain('t2');
     expect(rows[1].topics.map((t) => t.id)).toContain('t2');
@@ -129,23 +179,41 @@ describe('papers', () => {
   });
 
   it('a mapped topic the student does not have is simply absent', () => {
-    const rows = subjectReadiness({ subject: maths, topics: [topic('t1', 'a', 5)], todayISO: TODAY, papersFor });
+    const rows = subjectReadiness({
+      subject: maths,
+      topics: [topic('t1', 'a', 5)],
+      todayISO: TODAY,
+      papersFor,
+    });
     expect(rows[1].total).toBe(0);
     expect(rows[1].percent).toBe(0);
   });
 
   it('dates and countdown per paper; old subject-wide date applies to every paper', () => {
     const rows = subjectReadiness({
-      subject: maths, topics: mathsTopics, todayISO: TODAY, papersFor,
-      examDates: [{ subjectId: 's1', date: '2027-06-01' }, { subjectId: 's1', paperId: 'p2', date: '2026-12-25' }],
+      subject: maths,
+      topics: mathsTopics,
+      todayISO: TODAY,
+      papersFor,
+      examDates: [
+        { subjectId: 's1', date: '2027-06-01' },
+        { subjectId: 's1', paperId: 'p2', date: '2026-12-25' },
+      ],
     });
     expect(rows.map((r) => [r.date, r.daysUntil])).toEqual([
-      ['2027-06-01', 181], ['2026-12-25', 23], ['2027-06-01', 181],
+      ['2027-06-01', 181],
+      ['2026-12-25', 23],
+      ['2027-06-01', 181],
     ]);
   });
 
   it('no date → null, shown as "no date"', () => {
-    const rows = subjectReadiness({ subject: maths, topics: mathsTopics, todayISO: TODAY, papersFor });
+    const rows = subjectReadiness({
+      subject: maths,
+      topics: mathsTopics,
+      todayISO: TODAY,
+      papersFor,
+    });
     expect(rows.every((r) => r.date === null && r.daysUntil === null)).toBe(true);
   });
 });
@@ -153,8 +221,11 @@ describe('papers', () => {
 describe('weakest first', () => {
   it('not checked in → 1 → 5, then heavier, then least recently practised', () => {
     const sorted = sortWeakestFirst([
-      topic('5', 'a', 5), topic('1', 'a', 1, 's1', 200), topic('0', 'a', 0),
-      topic('1h', 'h', 1, 's1', 300), topic('1old', 'a', 1, 's1', 100),
+      topic('5', 'a', 5),
+      topic('1', 'a', 1, 's1', 200),
+      topic('0', 'a', 0),
+      topic('1h', 'h', 1, 's1', 300),
+      topic('1old', 'a', 1, 's1', 100),
     ]);
     expect(sorted.map((t) => t.id)).toEqual(['0', '1h', '1old', '1', '5']);
   });
@@ -163,15 +234,28 @@ describe('weakest first', () => {
 function row(over: Partial<PaperReadiness> & { id: string }): PaperReadiness {
   const topics = over.topics ?? [topic(`${over.id}-t`, 'a', 0)];
   return {
-    subjectId: 's1', paper: { id: over.id, name: over.id, short: over.id, topics: 'ALL' }, key: `s1:${over.id}`,
-    topics, readiness: 0, percent: 0, color: '', checkedIn: 0, total: topics.length,
-    date: null, daysUntil: null, hidden: false, ...over,
+    subjectId: 's1',
+    paper: { id: over.id, name: over.id, short: over.id, topics: 'ALL' },
+    key: `s1:${over.id}`,
+    topics,
+    readiness: 0,
+    percent: 0,
+    color: '',
+    checkedIn: 0,
+    total: topics.length,
+    date: null,
+    daysUntil: null,
+    hidden: false,
+    ...over,
   };
 }
 
 describe('pickReviseWeakest', () => {
   it('lowest readiness wins when dates are equal', () => {
-    const pick = pickReviseWeakest([row({ id: 'a', readiness: 0.6 }), row({ id: 'b', readiness: 0.2 })]);
+    const pick = pickReviseWeakest([
+      row({ id: 'a', readiness: 0.6 }),
+      row({ id: 'b', readiness: 0.2 }),
+    ]);
     expect(pick?.row.paper.id).toBe('b');
   });
 
@@ -231,14 +315,21 @@ describe('pickReviseWeakest', () => {
 
   it("returns the paper's weakest topic", () => {
     const pick = pickReviseWeakest([
-      row({ id: 'p', readiness: 0.3, topics: [topic('t5', 'a', 5), topic('t2', 'a', 2), topic('t0', 'a', 0)] }),
+      row({
+        id: 'p',
+        readiness: 0.3,
+        topics: [topic('t5', 'a', 5), topic('t2', 'a', 2), topic('t0', 'a', 0)],
+      }),
     ]);
     expect(pick?.topic.id).toBe('t0');
   });
 
   it('end to end on real rows: hidden P2 is never picked', () => {
     const rows = subjectReadiness({
-      subject: maths, topics: mathsTopics, todayISO: TODAY, papersFor,
+      subject: maths,
+      topics: mathsTopics,
+      todayISO: TODAY,
+      papersFor,
       hiddenPaperIds: [paperKey('s1', 'p2')],
     });
     expect(rows[1].hidden).toBe(true);
@@ -274,12 +365,15 @@ describe('hidden papers → plan topics', () => {
     expect(topicsForPlan({ subjects, topics, hiddenPaperIds: [], papersFor: pf })).toBe(topics);
   });
 
-  it("hiding P2 drops its topics except those also in a visible paper; unmapped topics stay", () => {
+  it('hiding P2 drops its topics except those also in a visible paper; unmapped topics stay', () => {
     const ids = hiddenTopicIds({ subjects, topics, hiddenPaperIds: ['s1:p2'], papersFor: pf });
     // lc only in P2 → dropped; hb also in P1 → kept; d is in no paper → kept.
     expect([...ids]).toEqual(['t3']);
-    expect(topicsForPlan({ subjects, topics, hiddenPaperIds: ['s1:p2'], papersFor: pf }).map((t) => t.id))
-      .toEqual(['t1', 't2', 't4', 'b1']);
+    expect(
+      topicsForPlan({ subjects, topics, hiddenPaperIds: ['s1:p2'], papersFor: pf }).map(
+        (t) => t.id,
+      ),
+    ).toEqual(['t1', 't2', 't4', 'b1']);
   });
 
   it("a visible synoptic 'ALL' paper keeps every topic", () => {
@@ -302,12 +396,18 @@ describe('QA R6-9: Revise weakest skips papers already sat', () => {
   });
 
   it('papers without a date still count as not sat', () => {
-    const pick = pickReviseWeakest([row({ id: 'sat', readiness: 0.05, daysUntil: -3 }), row({ id: 'nodate', readiness: 0.9 })]);
+    const pick = pickReviseWeakest([
+      row({ id: 'sat', readiness: 0.05, daysUntil: -3 }),
+      row({ id: 'nodate', readiness: 0.9 }),
+    ]);
     expect(pick?.row.paper.id).toBe('nodate');
   });
 
   it('only sat papers left → still offers the weakest of them', () => {
-    const pick = pickReviseWeakest([row({ id: 'a', readiness: 0.5, daysUntil: -3 }), row({ id: 'b', readiness: 0.2, daysUntil: -10 })]);
+    const pick = pickReviseWeakest([
+      row({ id: 'a', readiness: 0.5, daysUntil: -3 }),
+      row({ id: 'b', readiness: 0.2, daysUntil: -10 }),
+    ]);
     expect(pick?.row.paper.id).toBe('b');
   });
 });

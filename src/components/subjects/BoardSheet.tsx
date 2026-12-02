@@ -39,12 +39,14 @@ export default function BoardSheet({ entry, current, colors, onPick, onRemove, o
   const showNotSure = !ialOnly && !!fallback && entry.boards.length >= 2;
 
   const subtitleFor = (board: Board): string | null => {
-    if (board === 'Edexcel International') return ialOnly ? null : 'International A Level. Units like P1, M1 or Unit 4';
+    if (board === 'Edexcel International')
+      return ialOnly ? null : 'International A Level. Units like P1, M1 or Unit 4';
     if (board === 'Edexcel' && entry.level === 'A_LEVEL' && hasIal) return 'UK A Level';
     return null;
   };
 
-  const tick = (on: boolean) => (on ? <Text style={[styles.tick, { color: colors.text }]}>✓</Text> : null);
+  const tick = (on: boolean) =>
+    on ? <Text style={[styles.tick, { color: colors.text }]}>✓</Text> : null;
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
@@ -73,7 +75,9 @@ export default function BoardSheet({ entry, current, colors, onPick, onRemove, o
                   accessibilityState={{ selected }}
                 >
                   <View style={styles.rowText}>
-                    <Text style={[styles.rowLabel, { color: colors.text }]}>{BOARD_LABEL[option.board]}</Text>
+                    <Text style={[styles.rowLabel, { color: colors.text }]}>
+                      {BOARD_LABEL[option.board]}
+                    </Text>
                     {sub && <Text style={[styles.rowSub, { color: colors.muted }]}>{sub}</Text>}
                   </View>
                   {tick(selected)}
@@ -93,7 +97,8 @@ export default function BoardSheet({ entry, current, colors, onPick, onRemove, o
                   <View style={styles.rowText}>
                     <Text style={[styles.rowLabel, { color: colors.text }]}>Not sure yet</Text>
                     <Text style={[styles.rowSub, { color: colors.muted }]}>
-                      We'll use {BOARD_SHORT_LABEL[fallback.board]} for now. You can change it later in Settings.
+                      We'll use {BOARD_SHORT_LABEL[fallback.board]} for now. You can change it later
+                      in Settings.
                     </Text>
                   </View>
                   {tick(!!current?.notSure)}

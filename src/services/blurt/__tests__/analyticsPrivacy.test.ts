@@ -11,7 +11,10 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
-jest.mock('../../analytics/posthog', () => ({ capture: jest.fn(), getPostHog: jest.fn(() => null) }));
+jest.mock('../../analytics/posthog', () => ({
+  capture: jest.fn(),
+  getPostHog: jest.fn(() => null),
+}));
 jest.mock('expo-file-system/legacy', () => ({
   documentDirectory: 'file:///docs/',
   getInfoAsync: jest.fn(async () => ({ exists: true })),
@@ -32,10 +35,21 @@ beforeEach(async () => {
 describe('analytics never carry blurt content', () => {
   it('buildCheckinPayload drops everything outside the allow-list', () => {
     const blurtLike = {
-      id: 'b1', text: SECRET, photoFile: 'b1.jpg', tempPhotoUri: 'file:///cache/x.jpg', felt: 4, saved: 3,
+      id: 'b1',
+      text: SECRET,
+      photoFile: 'b1.jpg',
+      tempPhotoUri: 'file:///cache/x.jpg',
+      felt: 4,
+      saved: 3,
     };
     const payload = buildCheckinPayload({
-      ...blurtLike, subjectId: 's1', topicId: 't1', confidence: 3, noteLen: 0, method: 'photo', selfMark: 'some',
+      ...blurtLike,
+      subjectId: 's1',
+      topicId: 't1',
+      confidence: 3,
+      noteLen: 0,
+      method: 'photo',
+      selfMark: 'some',
     });
     expect(Object.keys(payload).every((k) => ALLOWED.includes(k))).toBe(true);
     const json = JSON.stringify(payload);
@@ -46,22 +60,41 @@ describe('analytics never carry blurt content', () => {
   });
 
   it('tap check-ins carry no selfMark', () => {
-    const p = buildCheckinPayload({ subjectId: 's', topicId: 't', confidence: 2, noteLen: 3, method: 'tap', selfMark: 'most' });
+    const p = buildCheckinPayload({
+      subjectId: 's',
+      topicId: 't',
+      confidence: 2,
+      noteLen: 3,
+      method: 'tap',
+      selfMark: 'most',
+    });
     expect(p.selfMark).toBeUndefined();
     expect(p.checkin_method).toBe('tap');
   });
 
   it('recording a blurt sends nothing to PostHog; the check-in event has no text', async () => {
     const blurt = await recordBlurt({
-      topicId: 't1', subjectId: 's1', attemptId: 'a1', text: SECRET, tempPhotoUri: 'file:///cache/x.jpg',
-      selfMark: 'not_much', felt: 4, saved: 2,
+      topicId: 't1',
+      subjectId: 's1',
+      attemptId: 'a1',
+      text: SECRET,
+      tempPhotoUri: 'file:///cache/x.jpg',
+      selfMark: 'not_much',
+      felt: 4,
+      saved: 2,
     });
     expect(capture).not.toHaveBeenCalled();
     expect(blurt.text).toBe(SECRET); // stored locally
 
-    await logEvent('practice_checkin_saved', buildCheckinPayload({
-      ...blurt, confidence: blurt.saved, noteLen: 0, method: checkinMethodFor(blurt.text ?? '', 'x'),
-    }));
+    await logEvent(
+      'practice_checkin_saved',
+      buildCheckinPayload({
+        ...blurt,
+        confidence: blurt.saved,
+        noteLen: 0,
+        method: checkinMethodFor(blurt.text ?? '', 'x'),
+      }),
+    );
     const sent = JSON.stringify((capture as jest.Mock).mock.calls);
     expect(sent).not.toContain('SECRET');
     expect(sent).not.toContain('.jpg');

@@ -42,7 +42,10 @@ describe.each(levels)('$level index', ({ level, groups }) => {
     for (const [subject, board] of Object.entries(DEFAULT_BOARD[level])) {
       const entry = bySubject.get(subject);
       expect({ subject, found: !!entry }).toEqual({ subject, found: true });
-      expect({ subject, has: entry!.boards.some((b) => b.board === board) }).toEqual({ subject, has: true });
+      expect({ subject, has: entry!.boards.some((b) => b.board === board) }).toEqual({
+        subject,
+        has: true,
+      });
       expect(board).not.toBe('Edexcel International');
     }
   });
@@ -71,8 +74,15 @@ describe('GCSE naming quirks', () => {
   const gcse = getSubjectIndex('GCSE');
   it('"Edexcel Math" is Maths, Drama is Drama', () => {
     const maths = gcse.find((e) => e.subject === 'Maths')!;
-    expect(maths.boards.map((b) => b.catalogName)).toEqual(['AQA Maths', 'Edexcel Math', 'OCR Maths']);
-    expect(gcse.find((e) => e.subject === 'Drama')!.boards.map((b) => b.board)).toEqual(['AQA', 'Edexcel']);
+    expect(maths.boards.map((b) => b.catalogName)).toEqual([
+      'AQA Maths',
+      'Edexcel Math',
+      'OCR Maths',
+    ]);
+    expect(gcse.find((e) => e.subject === 'Drama')!.boards.map((b) => b.board)).toEqual([
+      'AQA',
+      'Edexcel',
+    ]);
     expect(gcse.find((e) => e.subject === 'Math')).toBeUndefined();
   });
 });
@@ -97,7 +107,10 @@ describe('IAL group parsing (fixture; holds before and after the IAL catalogue c
   const by = (s: string) => index.find((e) => e.subject === s)!;
 
   it('parses "Edexcel International" before "Edexcel"', () => {
-    expect(parseCatalogName('Edexcel International Maths')).toEqual({ board: 'Edexcel International', subject: 'Maths' });
+    expect(parseCatalogName('Edexcel International Maths')).toEqual({
+      board: 'Edexcel International',
+      subject: 'Maths',
+    });
     expect(parseCatalogName('Edexcel Maths')).toEqual({ board: 'Edexcel', subject: 'Maths' });
     expect(by('Maths').boards).toEqual([
       { board: 'AQA', catalogName: 'AQA Maths' },
@@ -108,7 +121,13 @@ describe('IAL group parsing (fixture; holds before and after the IAL catalogue c
   });
 
   it('hides unbranded legacy keys', () => {
-    expect(index.map((e) => e.subject)).toEqual(['Accounting', 'Biology', 'Further Maths', 'Law', 'Maths']);
+    expect(index.map((e) => e.subject)).toEqual([
+      'Accounting',
+      'Biology',
+      'Further Maths',
+      'Law',
+      'Maths',
+    ]);
   });
 
   it('Accounting is IAL-only with no "Not sure yet" default; IAL is never a default', () => {
@@ -162,16 +181,30 @@ describe('real A-Level catalogue with IAL (R0)', () => {
 
   it('the 9 IAL subjects carry an Edexcel International board, listed last', () => {
     expect(ialSubjects.map((e) => e.subject)).toEqual([
-      'Accounting', 'Biology', 'Business', 'Chemistry', 'Economics', 'Further Maths', 'Maths', 'Physics', 'Psychology',
+      'Accounting',
+      'Biology',
+      'Business',
+      'Chemistry',
+      'Economics',
+      'Further Maths',
+      'Maths',
+      'Physics',
+      'Psychology',
     ]);
-    for (const e of ialSubjects) expect(e.boards[e.boards.length - 1].board).toBe('Edexcel International');
+    for (const e of ialSubjects)
+      expect(e.boards[e.boards.length - 1].board).toBe('Edexcel International');
     expect(al.find((e) => e.subject === 'Maths')!.boards.map((b) => b.board)).toEqual([
-      'AQA', 'Edexcel', 'OCR', 'Edexcel International',
+      'AQA',
+      'Edexcel',
+      'OCR',
+      'Edexcel International',
     ]);
   });
 
   it('Accounting is the only IAL-only subject; search "ial" finds all 9', () => {
     expect(al.filter(isInternationalOnly).map((e) => e.subject)).toEqual(['Accounting']);
-    expect(searchSubjects('A_LEVEL', 'ial').map((e) => e.subject)).toEqual(ialSubjects.map((e) => e.subject));
+    expect(searchSubjects('A_LEVEL', 'ial').map((e) => e.subject)).toEqual(
+      ialSubjects.map((e) => e.subject),
+    );
   });
 });

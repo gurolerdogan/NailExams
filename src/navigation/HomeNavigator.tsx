@@ -30,7 +30,11 @@ export default function HomeNavigator() {
       }}
     >
       <Stack.Screen name="HomeMain" component={HomeScreen} options={{ title: 'Ready' }} />
-      <Stack.Screen name="ExamDetail" component={ExamDetailScreen} options={{ title: '', headerBackTitle: 'Ready' }} />
+      <Stack.Screen
+        name="ExamDetail"
+        component={ExamDetailScreen}
+        options={{ title: '', headerBackTitle: 'Ready' }}
+      />
     </Stack.Navigator>
   );
 }

@@ -7,16 +7,9 @@ const compat = new FlatCompat({
 module.exports = [
   // Ignore generated/build folders AND the ESLint config itself
   {
-    ignores: [
-      'eslint.config.js',
-      'node_modules/**',
-      'dist/**',
-      'build/**',
-      '.expo/**',
-    ],
+    ignores: ['eslint.config.js', 'node_modules/**', 'dist/**', 'build/**', '.expo/**'],
   },
 
   // Convert legacy "extends" configs into flat config
   ...compat.extends('expo', 'prettier'),
 ];
-

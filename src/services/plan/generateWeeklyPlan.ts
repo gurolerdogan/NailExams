@@ -143,9 +143,7 @@ export function generatePlan(params: {
   function shouldIncludeInFinalPush(topic: Topic): boolean {
     const conf = topic.confidence ?? 0;
     if (conf < 4) return true;
-    const daysSince = topic.lastPracticedAt
-      ? (Date.now() - topic.lastPracticedAt) / 86400000
-      : 999;
+    const daysSince = topic.lastPracticedAt ? (Date.now() - topic.lastPracticedAt) / 86400000 : 999;
     return daysSince > 5;
   }
 
@@ -264,12 +262,7 @@ export function generatePlan(params: {
   };
 }
 
-function makeSession(
-  date: string,
-  subject: Subject,
-  topic: Topic,
-  ts: number,
-): PlanSession {
+function makeSession(date: string, subject: Subject, topic: Topic, ts: number): PlanSession {
   return {
     id: uuid(),
     date,

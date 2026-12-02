@@ -1,13 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import {
-  Alert,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
@@ -27,17 +19,28 @@ import type { AppTabParamList } from '../navigation/TabNavigator';
 import type { Theme } from '../themes';
 
 const MONTH_NAMES = [
-  'January','February','March','April','May','June',
-  'July','August','September','October','November','December',
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
-const DAY_HEADERS = ['M','T','W','T','F','S','S'];
+const DAY_HEADERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 function toISODate(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 function daysUntil(iso: string): number {
-  const today = new Date(); today.setHours(0,0,0,0);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
   const target = new Date(iso + 'T00:00:00');
   return Math.round((target.getTime() - today.getTime()) / 86400000);
 }
@@ -48,7 +51,9 @@ function dMon(iso: string): string {
   return `${d.getDate()} ${MONTH_NAMES[d.getMonth()].slice(0, 3)}`;
 }
 
-function dayOfWeekMon(d: Date): number { return (d.getDay() + 6) % 7; }
+function dayOfWeekMon(d: Date): number {
+  return (d.getDay() + 6) % 7;
+}
 
 function createStyles(theme: Theme) {
   return StyleSheet.create({
@@ -57,7 +62,14 @@ function createStyles(theme: Theme) {
     hint: { fontSize: 13, color: theme.colors.textMuted, marginBottom: 6, lineHeight: 19 },
     hintLast: { marginBottom: 20 },
 
-    dot: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+    dot: {
+      width: 28,
+      height: 28,
+      borderRadius: 8,
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+    },
     dotInner: { width: 9, height: 9, borderRadius: 4 },
     dateLabel: { fontSize: 13, color: theme.colors.textMuted },
     // Countdown is information, not pressure: one neutral colour (copy spec, R2).
@@ -66,13 +78,29 @@ function createStyles(theme: Theme) {
     clearBtnText: { fontSize: 16, color: theme.colors.textMuted },
 
     group: { marginBottom: 10 },
-    groupHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4, marginBottom: 8 },
+    groupHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      marginTop: 4,
+      marginBottom: 8,
+    },
     groupName: { flex: 1, fontSize: 14, fontWeight: '700', color: theme.colors.textPrimary },
-    legacyNote: { fontSize: 12, color: theme.colors.textMuted, marginBottom: 6, fontStyle: 'italic' },
+    legacyNote: {
+      fontSize: 12,
+      color: theme.colors.textMuted,
+      marginBottom: 6,
+      fontStyle: 'italic',
+    },
     paperRow: {
-      flexDirection: 'row', alignItems: 'center', gap: 10,
-      backgroundColor: theme.colors.cardBg, borderRadius: 12,
-      paddingVertical: 12, paddingHorizontal: 14, marginBottom: 6,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      backgroundColor: theme.colors.cardBg,
+      borderRadius: 12,
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+      marginBottom: 6,
     },
     paperName: { flex: 1, fontSize: 13, color: theme.colors.textPrimary },
 
@@ -80,25 +108,53 @@ function createStyles(theme: Theme) {
     overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
     picker: {
       backgroundColor: theme.colors.cardBg,
-      borderTopLeftRadius: 24, borderTopRightRadius: 24,
-      padding: 20, paddingBottom: 40,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      padding: 20,
+      paddingBottom: 40,
     },
-    pickerTitle: { fontSize: 16, fontWeight: '600', color: theme.colors.textPrimary, marginBottom: 16 },
-    monthHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+    pickerTitle: {
+      fontSize: 16,
+      fontWeight: '600',
+      color: theme.colors.textPrimary,
+      marginBottom: 16,
+    },
+    monthHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 10,
+    },
     monthNav: { padding: 6 },
     monthNavText: { fontSize: 22, color: '#185FA5', fontWeight: '300' },
     monthLabel: { fontSize: 14, fontWeight: '600', color: theme.colors.textPrimary },
     calGrid: { flexDirection: 'row', flexWrap: 'wrap' },
-    dayHeader: { width: '14.28%', textAlign: 'center', fontSize: 10, fontWeight: '500', color: theme.colors.textMuted, paddingBottom: 6 },
-    dayCell: { width: '14.28%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
+    dayHeader: {
+      width: '14.28%',
+      textAlign: 'center',
+      fontSize: 10,
+      fontWeight: '500',
+      color: theme.colors.textMuted,
+      paddingBottom: 6,
+    },
+    dayCell: {
+      width: '14.28%',
+      aspectRatio: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 8,
+    },
     dayCellToday: { backgroundColor: theme.colors.divider },
     dayCellSelected: { backgroundColor: theme.colors.buttonPrimaryBg },
     dayCellPast: { opacity: 0.25 },
     dayText: { fontSize: 12, fontWeight: '500', color: theme.colors.textPrimary },
     dayTextSelected: { color: theme.colors.buttonPrimaryText },
     doneBtn: {
-      backgroundColor: theme.colors.buttonPrimaryBg, borderRadius: 14,
-      paddingVertical: 14, alignItems: 'center', marginTop: 16,
+      backgroundColor: theme.colors.buttonPrimaryBg,
+      borderRadius: 14,
+      paddingVertical: 14,
+      alignItems: 'center',
+      marginTop: 16,
     },
     doneBtnText: { fontSize: 15, fontWeight: '600', color: theme.colors.buttonPrimaryText },
   });
@@ -117,20 +173,23 @@ export default function ExamDatesScreen() {
   const { theme } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const route = useRoute<RouteProp<SettingsStackParamList, 'ExamDates'>>();
-  const navigation = useNavigation<NativeStackNavigationProp<SettingsStackParamList, 'ExamDates'>>();
+  const navigation =
+    useNavigation<NativeStackNavigationProp<SettingsStackParamList, 'ExamDates'>>();
 
   const examDates = profile?.examDates;
   // Papers as the student has them: old (1.7.0) topic names that match the map poorly get the
   // single "Whole subject" row, same as on Ready (QA R6-1).
   const [topics, setTopics] = useState<Topic[]>([]);
-  useEffect(() => { void loadTopics().then(setTopics); }, [subjects]);
+  useEffect(() => {
+    void loadTopics().then(setTopics);
+  }, [subjects]);
   const papersFor = useMemo(() => topicAwarePapersFor(topics), [topics]);
   const hidden = useMemo(() => new Set(profile?.hiddenPaperIds ?? []), [profile]);
   const hasIal = subjects.some((s) => isInternationalSubject(s.name));
 
   const [picker, setPicker] = useState<PickerTarget | null>(null);
   const [calMonth, setCalMonth] = useState(new Date().getMonth());
-  const [calYear, setCalYear]   = useState(new Date().getFullYear());
+  const [calYear, setCalYear] = useState(new Date().getFullYear());
   const [draftDate, setDraftDate] = useState<string | null>(null);
 
   const todayISO = toISODate(new Date());
@@ -145,8 +204,10 @@ export default function ExamDatesScreen() {
         <BackButton
           onPress={() =>
             navigation.getParent<BottomTabNavigationProp<AppTabParamList>>()?.navigate('Home', {
-              screen: 'ExamDetail', params: { subjectId, paperId },
-            })}
+              screen: 'ExamDetail',
+              params: { subjectId, paperId },
+            })
+          }
           bg={theme.colors.headerBackBg}
           icon={theme.colors.headerBackIcon}
         />
@@ -196,13 +257,17 @@ export default function ExamDatesScreen() {
   const confirmClear = (subjectId: string, paperId: string, name: string, short: string | null) => {
     Alert.alert(COPY.clearTitle, COPY.clearBody(name, short), [
       { text: COPY.cancel, style: 'cancel' },
-      { text: COPY.remove, style: 'destructive', onPress: () => void save(subjectId, paperId, null) },
+      {
+        text: COPY.remove,
+        style: 'destructive',
+        onPress: () => void save(subjectId, paperId, null),
+      },
     ]);
   };
 
   const calendarCells = useMemo(() => {
     const firstDay = new Date(calYear, calMonth, 1);
-    const offset   = dayOfWeekMon(firstDay);
+    const offset = dayOfWeekMon(firstDay);
     const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
     const cells: (number | null)[] = [];
     for (let i = 0; i < offset; i++) cells.push(null);
@@ -211,18 +276,30 @@ export default function ExamDatesScreen() {
   }, [calYear, calMonth]);
 
   const changeMonth = (dir: 1 | -1) => {
-    let m = calMonth + dir, y = calYear;
-    if (m > 11) { m = 0; y++; }
-    if (m < 0)  { m = 11; y--; }
-    setCalMonth(m); setCalYear(y);
+    let m = calMonth + dir,
+      y = calYear;
+    if (m > 11) {
+      m = 0;
+      y++;
+    }
+    if (m < 0) {
+      m = 11;
+      y--;
+    }
+    setCalMonth(m);
+    setCalYear(y);
   };
 
   const pickerSubject = picker ? subjects.find((s) => s.id === picker.subjectId) : undefined;
-  const pickerPaper = picker && pickerSubject
-    ? papersFor(pickerSubject).find((p) => p.id === picker.paperId)
-    : undefined;
+  const pickerPaper =
+    picker && pickerSubject
+      ? papersFor(pickerSubject).find((p) => p.id === picker.paperId)
+      : undefined;
   const pickerTitle = pickerSubject
-    ? COPY.pickerTitle(subjectDisplayName(pickerSubject.name), pickerPaper ? paperShortLabel(pickerPaper) : null)
+    ? COPY.pickerTitle(
+        subjectDisplayName(pickerSubject.name),
+        pickerPaper ? paperShortLabel(pickerPaper) : null,
+      )
     : COPY.pickDate;
 
   return (
@@ -232,19 +309,24 @@ export default function ExamDatesScreen() {
 
       {subjects.map((s, idx) => {
         const palette = TILE_PALETTE[idx % TILE_PALETTE.length];
-        const papers  = papersFor(s);
-        const name    = subjectDisplayName(s.name);
-        const mapped  = !(papers.length === 1 && papers[0].id === WHOLE_SUBJECT_PAPER_ID);
-        const legacy  = mapped && (examDates ?? []).some(
-          (e) => e.subjectId === s.id && (e.paperId == null || e.paperId === WHOLE_SUBJECT_PAPER_ID),
-        );
+        const papers = papersFor(s);
+        const name = subjectDisplayName(s.name);
+        const mapped = !(papers.length === 1 && papers[0].id === WHOLE_SUBJECT_PAPER_ID);
+        const legacy =
+          mapped &&
+          (examDates ?? []).some(
+            (e) =>
+              e.subjectId === s.id && (e.paperId == null || e.paperId === WHOLE_SUBJECT_PAPER_ID),
+          );
         return (
           <View key={s.id} style={styles.group}>
             <View style={styles.groupHeader}>
               <View style={[styles.dot, { backgroundColor: palette.bg }]}>
                 <View style={[styles.dotInner, { backgroundColor: palette.text }]} />
               </View>
-              <Text style={styles.groupName} numberOfLines={1}>{COPY.groupHeader(name, boardShort(s.name))}</Text>
+              <Text style={styles.groupName} numberOfLines={1}>
+                {COPY.groupHeader(name, boardShort(s.name))}
+              </Text>
             </View>
             {legacy && <Text style={styles.legacyNote}>{COPY.legacyNote}</Text>}
             {papers.map((p) => {
@@ -266,8 +348,13 @@ export default function ExamDatesScreen() {
                     <Text style={styles.dateLabel}>{COPY.hiddenShow}</Text>
                   ) : date ? (
                     <>
-                      <Text style={styles.dateLabelSet}>{COPY.rowSet(dMon(date), daysUntil(date))}</Text>
-                      <Pressable style={styles.clearBtn} onPress={() => confirmClear(s.id, p.id, name, short)}>
+                      <Text style={styles.dateLabelSet}>
+                        {COPY.rowSet(dMon(date), daysUntil(date))}
+                      </Text>
+                      <Pressable
+                        style={styles.clearBtn}
+                        onPress={() => confirmClear(s.id, p.id, name, short)}
+                      >
                         <Text style={styles.clearBtnText}>×</Text>
                       </Pressable>
                     </>
@@ -282,33 +369,51 @@ export default function ExamDatesScreen() {
       })}
 
       {/* Calendar picker modal */}
-      <Modal visible={!!picker} transparent animationType="slide" onRequestClose={() => setPicker(null)}>
+      <Modal
+        visible={!!picker}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setPicker(null)}
+      >
         <Pressable style={styles.overlay} onPress={() => setPicker(null)}>
           <Pressable style={styles.picker} onPress={() => {}}>
-            <Text style={styles.pickerTitle} numberOfLines={2}>{pickerTitle}</Text>
+            <Text style={styles.pickerTitle} numberOfLines={2}>
+              {pickerTitle}
+            </Text>
 
             <View style={styles.monthHeader}>
               <Pressable style={styles.monthNav} onPress={() => changeMonth(-1)}>
                 <Text style={styles.monthNavText}>‹</Text>
               </Pressable>
-              <Text style={styles.monthLabel}>{MONTH_NAMES[calMonth]} {calYear}</Text>
+              <Text style={styles.monthLabel}>
+                {MONTH_NAMES[calMonth]} {calYear}
+              </Text>
               <Pressable style={styles.monthNav} onPress={() => changeMonth(1)}>
                 <Text style={styles.monthNavText}>›</Text>
               </Pressable>
             </View>
 
             <View style={styles.calGrid}>
-              {DAY_HEADERS.map((h, i) => <Text key={i} style={styles.dayHeader}>{h}</Text>)}
+              {DAY_HEADERS.map((h, i) => (
+                <Text key={i} style={styles.dayHeader}>
+                  {h}
+                </Text>
+              ))}
               {calendarCells.map((day, i) => {
                 if (!day) return <View key={`e${i}`} style={styles.dayCell} />;
-                const iso      = toISODate(new Date(calYear, calMonth, day));
-                const isToday  = iso === todayISO;
+                const iso = toISODate(new Date(calYear, calMonth, day));
+                const isToday = iso === todayISO;
                 const selected = iso === draftDate;
-                const isPast   = iso < todayISO;
+                const isPast = iso < todayISO;
                 return (
                   <Pressable
                     key={day}
-                    style={[styles.dayCell, isToday && styles.dayCellToday, selected && styles.dayCellSelected, isPast && !selected && styles.dayCellPast]}
+                    style={[
+                      styles.dayCell,
+                      isToday && styles.dayCellToday,
+                      selected && styles.dayCellSelected,
+                      isPast && !selected && styles.dayCellPast,
+                    ]}
                     onPress={() => setDraftDate(iso)}
                   >
                     <Text style={[styles.dayText, selected && styles.dayTextSelected]}>{day}</Text>
@@ -328,7 +433,9 @@ export default function ExamDatesScreen() {
             >
               <Text style={styles.doneBtnText}>
                 {draftDate
-                  ? COPY.setButton(`${new Date(draftDate + 'T00:00:00').getDate()} ${MONTH_NAMES[new Date(draftDate + 'T00:00:00').getMonth()]}`)
+                  ? COPY.setButton(
+                      `${new Date(draftDate + 'T00:00:00').getDate()} ${MONTH_NAMES[new Date(draftDate + 'T00:00:00').getMonth()]}`,
+                    )
                   : COPY.pickDate}
               </Text>
             </Pressable>

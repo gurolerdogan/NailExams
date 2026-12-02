@@ -60,7 +60,10 @@ export default function ExamDetailScreen() {
   useEffect(() => {
     if (!loaded || !row || logged.current === row.key) return;
     logged.current = row.key;
-    void logEvent('exam_detail_opened', { paper_id: row.paper.id, readiness_bucket: readinessBucket(row.percent) });
+    void logEvent('exam_detail_opened', {
+      paper_id: row.paper.id,
+      readiness_bucket: readinessBucket(row.percent),
+    });
   }, [loaded, row]);
 
   if (!entry || !row) {
@@ -68,7 +71,10 @@ export default function ExamDetailScreen() {
   }
 
   const openTopic = (topicId: string) =>
-    tabNav.navigate('Practice', { screen: 'Session', params: { topicId, subjectId, returnTo: 'Home' } });
+    tabNav.navigate('Practice', {
+      screen: 'Session',
+      params: { topicId, subjectId, returnTo: 'Home' },
+    });
 
   const startWeakest = () => {
     const weakest = topics[0];
@@ -80,7 +86,8 @@ export default function ExamDetailScreen() {
   const setHidden = async (hide: boolean) => {
     if (!profile) return;
     const current = new Set(profile.hiddenPaperIds ?? []);
-    if (hide) current.add(row.key); else current.delete(row.key);
+    if (hide) current.add(row.key);
+    else current.delete(row.key);
     await saveProfile({ ...profile, hiddenPaperIds: [...current], updatedAt: now() });
     await reload();
   };
@@ -91,32 +98,43 @@ export default function ExamDetailScreen() {
       { text: COPY.hideCta, style: 'destructive', onPress: () => void setHidden(true) },
     ]);
 
-  const when = row.date == null
-    ? COPY.noDate
-    : row.daysUntil != null && row.daysUntil < 0
-      ? `${formatExamDate(row.date)} · ${COPY.done}`
-      : row.daysUntil === 0
-        ? COPY.today
-        : `${formatExamDate(row.date)} · ${COPY.inDays(row.daysUntil ?? 0)}`;
+  const when =
+    row.date == null
+      ? COPY.noDate
+      : row.daysUntil != null && row.daysUntil < 0
+        ? `${formatExamDate(row.date)} · ${COPY.done}`
+        : row.daysUntil === 0
+          ? COPY.today
+          : `${formatExamDate(row.date)} · ${COPY.inDays(row.daysUntil ?? 0)}`;
   const meta = [when, row.paper.durationMins ? durationLabel(row.paper.durationMins) : null]
-    .filter(Boolean).join(' · ');
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <ScrollView ref={scrollRef} style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.title} numberOfLines={3}>{isFallback ? COPY.wholeSubject : row.paper.name}</Text>
+      <Text style={styles.title} numberOfLines={3}>
+        {isFallback ? COPY.wholeSubject : row.paper.name}
+      </Text>
       <Text style={styles.meta}>{meta}</Text>
       {isFallback && <Text style={styles.explainer}>{COPY.wholeSubjectExplainer(name)}</Text>}
       {row.hidden && <Text style={styles.hiddenNote}>{COPY.hiddenNote}</Text>}
 
       <View style={styles.tiles}>
         <View style={[styles.tile, { backgroundColor: palette.bg }]}>
-          <Text style={[styles.tileVal, { color: row.checkedIn === 0 ? theme.colors.textMuted : palette.text }]}>
+          <Text
+            style={[
+              styles.tileVal,
+              { color: row.checkedIn === 0 ? theme.colors.textMuted : palette.text },
+            ]}
+          >
             {row.percent}%
           </Text>
           <Text style={[styles.tileLabel, { color: palette.text }]}>{COPY.ready}</Text>
         </View>
         <View style={[styles.tile, { backgroundColor: palette.bg }]}>
-          <Text style={[styles.tileVal, { color: palette.text }]}>{row.checkedIn}/{row.total}</Text>
+          <Text style={[styles.tileVal, { color: palette.text }]}>
+            {row.checkedIn}/{row.total}
+          </Text>
           <Text style={[styles.tileLabel, { color: palette.text }]}>{COPY.checkedIn}</Text>
         </View>
       </View>
@@ -126,25 +144,37 @@ export default function ExamDetailScreen() {
 
       {topics.length > 0 && !row.hidden && (
         <Pressable style={styles.primaryBtn} onPress={startWeakest} accessibilityRole="button">
-          <Text style={styles.primaryBtnText}>{allStrong ? COPY.topUpWeakest : COPY.startWeakest}</Text>
+          <Text style={styles.primaryBtnText}>
+            {allStrong ? COPY.topUpWeakest : COPY.startWeakest}
+          </Text>
         </Pressable>
       )}
 
       <View style={styles.links}>
         <Pressable
-          onPress={() => tabNav.navigate('Settings', {
-            screen: 'ExamDates', params: { subjectId, paperId, fromExamDetail: true, nonce: Date.now() },
-          })}
+          onPress={() =>
+            tabNav.navigate('Settings', {
+              screen: 'ExamDates',
+              params: { subjectId, paperId, fromExamDetail: true, nonce: Date.now() },
+            })
+          }
           hitSlop={6}
         >
           <Text style={styles.link}>{row.date ? COPY.editDate : COPY.addDate}</Text>
         </Pressable>
-        <Pressable onPress={() => scrollRef.current?.scrollTo({ y: listY.current, animated: true })} hitSlop={6}>
+        <Pressable
+          onPress={() => scrollRef.current?.scrollTo({ y: listY.current, animated: true })}
+          hitSlop={6}
+        >
           <Text style={styles.link}>{COPY.topicsInPaper}</Text>
         </Pressable>
       </View>
 
-      <View onLayout={(e) => { listY.current = e.nativeEvent.layout.y; }}>
+      <View
+        onLayout={(e) => {
+          listY.current = e.nativeEvent.layout.y;
+        }}
+      >
         <Text style={styles.sectionHeader}>{COPY.topicsHeader}</Text>
         {topics.length === 0 ? (
           <Text style={styles.empty}>{COPY.noTopics}</Text>
@@ -158,7 +188,9 @@ export default function ExamDetailScreen() {
                   style={[styles.topicRow, i === topics.length - 1 && { borderBottomWidth: 0 }]}
                   onPress={() => openTopic(t.id)}
                 >
-                  <Text style={styles.topicName} numberOfLines={2}>{shortTopicName(t.name)}</Text>
+                  <Text style={styles.topicName} numberOfLines={2}>
+                    {shortTopicName(t.name)}
+                  </Text>
                   {conf === 0 ? (
                     <Text style={styles.notChecked}>{COPY.notCheckedIn}</Text>
                   ) : (
@@ -167,11 +199,19 @@ export default function ExamDetailScreen() {
                         {CONF_COLORS.map((c, idx) => (
                           <View
                             key={c}
-                            style={[styles.confBar, { backgroundColor: idx < conf ? CONF_COLORS[conf - 1] : theme.colors.divider }]}
+                            style={[
+                              styles.confBar,
+                              {
+                                backgroundColor:
+                                  idx < conf ? CONF_COLORS[conf - 1] : theme.colors.divider,
+                              },
+                            ]}
                           />
                         ))}
                       </View>
-                      <Text style={[styles.confText, { color: theme.colors.textPrimary }]}>{conf}/5</Text>
+                      <Text style={[styles.confText, { color: theme.colors.textPrimary }]}>
+                        {conf}/5
+                      </Text>
                     </View>
                   )}
                 </Pressable>
@@ -193,11 +233,20 @@ export default function ExamDetailScreen() {
         </Pressable>
       )}
 
-      <Modal visible={howOpen} transparent animationType="fade" onRequestClose={() => setHowOpen(false)}>
+      <Modal
+        visible={howOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setHowOpen(false)}
+      >
         <Pressable style={styles.overlay} onPress={() => setHowOpen(false)}>
           <Pressable style={styles.sheet} onPress={() => {}}>
             <Text style={styles.sheetBody}>{COPY.howBody}</Text>
-            <Pressable style={styles.primaryBtn} onPress={() => setHowOpen(false)} accessibilityRole="button">
+            <Pressable
+              style={styles.primaryBtn}
+              onPress={() => setHowOpen(false)}
+              accessibilityRole="button"
+            >
               <Text style={styles.primaryBtnText}>{COPY.howOk}</Text>
             </Pressable>
           </Pressable>
@@ -212,33 +261,62 @@ function createStyles(theme: Theme) {
     container: { flex: 1, backgroundColor: theme.colors.screenBg },
     content: { padding: 16, paddingBottom: 40 },
     title: {
-      fontSize: 20, fontWeight: theme.fonts.headingWeight, color: theme.colors.textPrimary,
-      fontFamily: theme.fonts.heading, letterSpacing: theme.fonts.letterSpacingHeading,
+      fontSize: 20,
+      fontWeight: theme.fonts.headingWeight,
+      color: theme.colors.textPrimary,
+      fontFamily: theme.fonts.heading,
+      letterSpacing: theme.fonts.letterSpacingHeading,
     },
     meta: { fontSize: 13, color: theme.colors.textMuted, marginTop: 4, marginBottom: 10 },
-    explainer: { fontSize: 13, color: theme.colors.textSecondary, marginBottom: 12, lineHeight: 18 },
-    hiddenNote: { fontSize: 12, color: theme.colors.textMuted, fontStyle: 'italic', marginBottom: 12 },
+    explainer: {
+      fontSize: 13,
+      color: theme.colors.textSecondary,
+      marginBottom: 12,
+      lineHeight: 18,
+    },
+    hiddenNote: {
+      fontSize: 12,
+      color: theme.colors.textMuted,
+      fontStyle: 'italic',
+      marginBottom: 12,
+    },
     tiles: { flexDirection: 'row', gap: 10, marginTop: 4 },
     tile: { flex: 1, borderRadius: theme.radii.card, padding: 14, alignItems: 'center' },
     tileVal: { fontSize: 26, fontWeight: '800' },
     tileLabel: { fontSize: 12, fontWeight: '600', marginTop: 2, opacity: 0.8 },
     howLink: { alignSelf: 'center', marginVertical: 12 },
     primaryBtn: {
-      backgroundColor: theme.colors.buttonPrimaryBg, borderRadius: theme.radii.button,
-      paddingVertical: 15, alignItems: 'center', marginBottom: 12,
+      backgroundColor: theme.colors.buttonPrimaryBg,
+      borderRadius: theme.radii.button,
+      paddingVertical: 15,
+      alignItems: 'center',
+      marginBottom: 12,
     },
     primaryBtnText: { color: theme.colors.buttonPrimaryText, fontSize: 15, fontWeight: '600' },
     links: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 18, gap: 12 },
     link: { fontSize: 13, fontWeight: '600', color: theme.colors.accent },
     sectionHeader: {
-      fontSize: 12, fontWeight: '700', color: theme.colors.textMuted, textTransform: 'uppercase',
-      letterSpacing: 0.5, marginBottom: 8,
+      fontSize: 12,
+      fontWeight: '700',
+      color: theme.colors.textMuted,
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
+      marginBottom: 8,
     },
     empty: { fontSize: 13, color: theme.colors.textMuted },
-    list: { backgroundColor: theme.colors.cardBg, borderRadius: theme.radii.card, overflow: 'hidden' },
+    list: {
+      backgroundColor: theme.colors.cardBg,
+      borderRadius: theme.radii.card,
+      overflow: 'hidden',
+    },
     topicRow: {
-      flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12,
-      borderBottomWidth: 0.5, borderBottomColor: theme.colors.divider,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      borderBottomWidth: 0.5,
+      borderBottomColor: theme.colors.divider,
     },
     topicName: { flex: 1, fontSize: 14, color: theme.colors.textPrimary },
     notChecked: { fontSize: 11, fontWeight: '500', color: theme.colors.textMuted },
@@ -250,8 +328,11 @@ function createStyles(theme: Theme) {
     hideBtnText: { fontSize: 13, color: theme.colors.textMuted, textDecorationLine: 'underline' },
     overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
     sheet: {
-      backgroundColor: theme.colors.cardBg, borderTopLeftRadius: 24, borderTopRightRadius: 24,
-      padding: 20, paddingBottom: 40,
+      backgroundColor: theme.colors.cardBg,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      padding: 20,
+      paddingBottom: 40,
     },
     sheetBody: { fontSize: 14, lineHeight: 20, color: theme.colors.textPrimary, marginBottom: 16 },
   });

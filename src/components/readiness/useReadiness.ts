@@ -35,7 +35,11 @@ export function useReadiness() {
     setLoadCount((n) => n + 1);
   }, [refreshUserData]);
 
-  useFocusEffect(useCallback(() => { void reload(); }, [reload]));
+  useFocusEffect(
+    useCallback(() => {
+      void reload();
+    }, [reload]),
+  );
 
   const bySubject = useMemo<SubjectReadiness[]>(
     () =>

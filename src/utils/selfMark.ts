@@ -61,9 +61,10 @@ export function revealCopy(r: Reveal, _mark?: SelfMark): { title: string; sub: s
   }
   return {
     title,
-    sub: r.suggested >= 4
-      ? 'Spot on. Your page backs it up.'
-      : "Honest call. It'll come back soon, so you get another go.",
+    sub:
+      r.suggested >= 4
+        ? 'Spot on. Your page backs it up.'
+        : "Honest call. It'll come back soon, so you get another go.",
   };
 }
 
@@ -95,5 +96,7 @@ export function lastTimeCopy(cmp: 'more' | 'same' | 'less' | null): string | nul
  */
 export function hasBlurtGap(latest: Blurt | undefined): boolean {
   if (!latest) return false;
-  return latest.selfMark === 'not_much' || latest.felt > suggestConfidence(latest.felt, latest.selfMark);
+  return (
+    latest.selfMark === 'not_much' || latest.felt > suggestConfidence(latest.felt, latest.selfMark)
+  );
 }

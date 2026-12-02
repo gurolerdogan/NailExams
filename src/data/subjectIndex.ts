@@ -123,7 +123,14 @@ export function isInternationalOnly(entry: IndexedSubject): boolean {
 // ─── Popular six (product, JCQ 2025 entry volumes; display order) ──────────────
 
 export const POPULAR_SUBJECTS: Record<ExamLevel, readonly string[]> = {
-  GCSE: ['Maths', 'English Language', 'English Literature', 'Combined Science', 'History', 'Geography'],
+  GCSE: [
+    'Maths',
+    'English Language',
+    'English Literature',
+    'Combined Science',
+    'History',
+    'Geography',
+  ],
   A_LEVEL: ['Maths', 'Psychology', 'Biology', 'Chemistry', 'Business', 'History'],
 };
 

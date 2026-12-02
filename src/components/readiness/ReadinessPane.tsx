@@ -31,7 +31,14 @@ type Props = {
  * - Hidden papers sit behind "n hidden · Show"; if every paper is hidden: "All papers hidden · Show".
  */
 export default function ReadinessPane({
-  subject, paletteIdx, rows, anyCheckedIn, theme, onPressBar, onPressHeader, onPressBoard,
+  subject,
+  paletteIdx,
+  rows,
+  anyCheckedIn,
+  theme,
+  onPressBar,
+  onPressHeader,
+  onPressBoard,
 }: Props) {
   const palette = TILE_PALETTE[paletteIdx % TILE_PALETTE.length];
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -56,7 +63,9 @@ export default function ReadinessPane({
         accessibilityLabel={`${name} topics`}
       >
         <View style={styles.headerText}>
-          <Text style={[styles.subjectName, { color: palette.text }]} numberOfLines={1}>{name}</Text>
+          <Text style={[styles.subjectName, { color: palette.text }]} numberOfLines={1}>
+            {name}
+          </Text>
           {board && !subject.boardUnconfirmed && (
             <Text style={[styles.board, { color: palette.text }]}>{board}</Text>
           )}
@@ -85,10 +94,16 @@ export default function ReadinessPane({
           onPress={() => setShowHidden((v) => !v)}
           hitSlop={6}
           accessibilityRole="button"
-          accessibilityLabel={showHidden ? 'Hide papers you do not sit' : `Show ${hiddenCount} hidden papers`}
+          accessibilityLabel={
+            showHidden ? 'Hide papers you do not sit' : `Show ${hiddenCount} hidden papers`
+          }
         >
           <Text style={[styles.footer, { color: palette.text }]}>
-            {showHidden ? COPY.hiddenChipShowing : allHidden ? COPY.allHidden : COPY.hiddenChip(hiddenCount)}
+            {showHidden
+              ? COPY.hiddenChipShowing
+              : allHidden
+                ? COPY.allHidden
+                : COPY.hiddenChip(hiddenCount)}
           </Text>
         </Pressable>
       )}
@@ -111,9 +126,16 @@ export default function ReadinessPane({
             accessibilityRole="button"
             accessibilityLabel={COPY.barA11y(name, r.paper.name, r.percent, r.daysUntil)}
           >
-            <View style={[styles.hTrack, notStarted(r) && { backgroundColor: theme.colors.divider }]}>
+            <View
+              style={[styles.hTrack, notStarted(r) && { backgroundColor: theme.colors.divider }]}
+            >
               {!notStarted(r) && (
-                <View style={[styles.hFill, { width: `${Math.max(r.percent, 3)}%`, backgroundColor: r.color }]} />
+                <View
+                  style={[
+                    styles.hFill,
+                    { width: `${Math.max(r.percent, 3)}%`, backgroundColor: r.color },
+                  ]}
+                />
               )}
             </View>
             <Text style={[styles.hPct, { color: pctColor(r) }]}>{r.percent}%</Text>
@@ -139,9 +161,16 @@ export default function ReadinessPane({
               accessibilityLabel={COPY.barA11y(name, r.paper.name, r.percent, r.daysUntil)}
             >
               <Text style={[styles.pct, { color: pctColor(r) }]}>{r.percent}%</Text>
-              <View style={[styles.track, notStarted(r) && { backgroundColor: theme.colors.divider }]}>
+              <View
+                style={[styles.track, notStarted(r) && { backgroundColor: theme.colors.divider }]}
+              >
                 {!notStarted(r) && (
-                  <View style={[styles.fill, { height: `${Math.max(r.percent, 4)}%`, backgroundColor: r.color }]} />
+                  <View
+                    style={[
+                      styles.fill,
+                      { height: `${Math.max(r.percent, 4)}%`, backgroundColor: r.color },
+                    ]}
+                  />
                 )}
               </View>
               <Text
@@ -185,8 +214,12 @@ function createStyles(theme: Theme) {
     barCol: { flex: 1, alignItems: 'center', minWidth: 0, maxWidth: 80 },
     pct: { fontSize: 13, fontWeight: '700', marginBottom: 4 },
     track: {
-      width: BAR_WIDTH, height: BAR_HEIGHT, borderRadius: 6,
-      backgroundColor: 'rgba(0,0,0,0.07)', justifyContent: 'flex-end', overflow: 'hidden',
+      width: BAR_WIDTH,
+      height: BAR_HEIGHT,
+      borderRadius: 6,
+      backgroundColor: 'rgba(0,0,0,0.07)',
+      justifyContent: 'flex-end',
+      overflow: 'hidden',
     },
     fill: { width: '100%', borderRadius: 6 },
     label: { fontSize: 11, fontWeight: '700', marginTop: 5, opacity: 0.9 },
@@ -194,7 +227,11 @@ function createStyles(theme: Theme) {
 
     hRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     hTrack: {
-      flex: 1, height: 10, borderRadius: 5, backgroundColor: 'rgba(0,0,0,0.07)', overflow: 'hidden',
+      flex: 1,
+      height: 10,
+      borderRadius: 5,
+      backgroundColor: 'rgba(0,0,0,0.07)',
+      overflow: 'hidden',
     },
     hFill: { height: '100%', borderRadius: 5 },
     hPct: { fontSize: 13, fontWeight: '700', minWidth: 38, textAlign: 'right' },

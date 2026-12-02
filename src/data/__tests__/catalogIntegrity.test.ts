@@ -11,8 +11,18 @@ import {
 import { getPastPaperLink } from '../pastPaperLinks';
 
 const levels = [
-  { level: 'GCSE' as const, groups: GCSE_SUBJECT_GROUPS, presets: GCSE_SUBJECT_PRESETS, catalog: GCSE_TOPIC_CATALOG },
-  { level: 'A_LEVEL' as const, groups: ALEVEL_SUBJECT_GROUPS, presets: ALEVEL_SUBJECT_PRESETS, catalog: ALEVEL_TOPIC_CATALOG },
+  {
+    level: 'GCSE' as const,
+    groups: GCSE_SUBJECT_GROUPS,
+    presets: GCSE_SUBJECT_PRESETS,
+    catalog: GCSE_TOPIC_CATALOG,
+  },
+  {
+    level: 'A_LEVEL' as const,
+    groups: ALEVEL_SUBJECT_GROUPS,
+    presets: ALEVEL_SUBJECT_PRESETS,
+    catalog: ALEVEL_TOPIC_CATALOG,
+  },
 ];
 
 describe.each(levels)('$level catalogue', ({ level, groups, presets, catalog }) => {

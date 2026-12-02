@@ -12,12 +12,13 @@ import PostHog from 'posthog-react-native';
  * events when the key is the placeholder value).
  */
 const POSTHOG_API_KEY = 'phc_m285kK8UJNUz9wKeY6mpZG8FEPHpJuuABP9GLUmfmdYA';
-const POSTHOG_HOST    = 'https://us.i.posthog.com';
+const POSTHOG_HOST = 'https://us.i.posthog.com';
 
 let _client: PostHog | null = null;
 
 /** Staging (qa-simulator) builds never send analytics: QA runs must not pollute production data. */
-const IS_STAGING = (Constants.expoConfig?.extra as { appEnv?: string } | undefined)?.appEnv === 'staging';
+const IS_STAGING =
+  (Constants.expoConfig?.extra as { appEnv?: string } | undefined)?.appEnv === 'staging';
 
 export function getPostHog(): PostHog | null {
   if (IS_STAGING) return null;
@@ -61,9 +62,13 @@ function watchFlagHealth(client: PostHog): void {
       if (line) console.warn(`[NailExams] ${line}`);
     });
     client.onFeatureFlags((flags) => {
-      console.log('[NailExams] PostHog flags loaded', { blurt_enabled: flags?.blurt_enabled ?? '(not set → ON)' });
+      console.log('[NailExams] PostHog flags loaded', {
+        blurt_enabled: flags?.blurt_enabled ?? '(not set → ON)',
+      });
     });
-  } catch { /* dev logging only */ }
+  } catch {
+    /* dev logging only */
+  }
 }
 
 // uid only — users are minors (14–18); never send email or other PII to analytics.

@@ -29,8 +29,14 @@ export const PLANNED_REMINDERS: NotificationMessage[] = [
  * (`blurt_enabled` flag, fail-open). Invites a blurt; no pressure, no loss aversion, no "!".
  */
 export const BLURT_PLANNED_REMINDERS: NotificationMessage[] = [
-  { title: '{when}: {topic} ({subject})', body: 'Write what you remember, then check your notes.{more}' },
-  { title: '{when}: {topic} ({subject})', body: 'Notes away. What do you remember? 3 minutes.{more}' },
+  {
+    title: '{when}: {topic} ({subject})',
+    body: 'Write what you remember, then check your notes.{more}',
+  },
+  {
+    title: '{when}: {topic} ({subject})',
+    body: 'Notes away. What do you remember? 3 minutes.{more}',
+  },
   { title: '{when}: {topic} ({subject})', body: 'Rate it, then prove it. 3 minutes.{more}' },
   { title: '{when}: {topic} ({subject})', body: 'Quick blurt, honest mark, done.{more}' },
 ];

@@ -1,5 +1,11 @@
 import type { ExamDate, Subject, Topic, UserProfile } from '../types/models';
-import { getPapers, paperKey, papersForTopics, WHOLE_SUBJECT_PAPER_ID, type Paper } from '../data/paperMap';
+import {
+  getPapers,
+  paperKey,
+  papersForTopics,
+  WHOLE_SUBJECT_PAPER_ID,
+  type Paper,
+} from '../data/paperMap';
 
 /**
  * Per-paper exam dates (2.0). Pure functions, no storage.
@@ -14,7 +20,9 @@ import { getPapers, paperKey, papersForTopics, WHOLE_SUBJECT_PAPER_ID, type Pape
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export type PaperResolver = (subject: Pick<Subject, 'name' | 'examLevel'> & { id?: string }) => Paper[];
+export type PaperResolver = (
+  subject: Pick<Subject, 'name' | 'examLevel'> & { id?: string },
+) => Paper[];
 
 /** The map alone. Fine where no papers are hidden and dates are subject-wide; prefer topicAwarePapersFor. */
 export const defaultPapersFor: PaperResolver = (s) => getPapers(s.name, s.examLevel);
@@ -24,11 +32,13 @@ export function topicAwarePapersFor(topics: Pick<Topic, 'subjectId' | 'name'>[])
   const bySubject = new Map<string, string[]>();
   for (const t of topics) {
     const list = bySubject.get(t.subjectId);
-    if (list) list.push(t.name); else bySubject.set(t.subjectId, [t.name]);
+    if (list) list.push(t.name);
+    else bySubject.set(t.subjectId, [t.name]);
   }
-  return (s) => (s.id == null
-    ? getPapers(s.name, s.examLevel)
-    : papersForTopics(s.name, s.examLevel, bySubject.get(s.id) ?? []));
+  return (s) =>
+    s.id == null
+      ? getPapers(s.name, s.examLevel)
+      : papersForTopics(s.name, s.examLevel, bySubject.get(s.id) ?? []);
 }
 
 /** Local-calendar 'YYYY-MM-DD' for a Date. */

@@ -24,14 +24,24 @@ export type SettingsStackParamList = {
   Paywall: undefined;
   Analytics: undefined;
   /** From Exam detail ("Edit exam date"): opens that paper's date picker straight away. */
-  ExamDates: { subjectId?: string; paperId?: string; fromExamDetail?: boolean; nonce?: number } | undefined;
+  ExamDates:
+    | { subjectId?: string; paperId?: string; fromExamDetail?: boolean; nonce?: number }
+    | undefined;
   ChoosePlan: undefined;
   Badges: undefined;
 };
 
 const Stack = createNativeStackNavigator<SettingsStackParamList>();
 
-export function BackButton({ onPress, bg, icon }: { onPress: () => void; bg: string; icon: string }) {
+export function BackButton({
+  onPress,
+  bg,
+  icon,
+}: {
+  onPress: () => void;
+  bg: string;
+  icon: string;
+}) {
   return (
     <Pressable onPress={onPress} style={[styles.backBtn, { backgroundColor: bg }]} hitSlop={8}>
       <Ionicons name="chevron-back" size={20} color={icon} />
@@ -40,7 +50,13 @@ export function BackButton({ onPress, bg, icon }: { onPress: () => void; bg: str
 }
 
 const styles = StyleSheet.create({
-  backBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  backBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });
 
 export default function SettingsNavigator() {
@@ -77,15 +93,43 @@ export default function SettingsNavigator() {
         headerStyle: { backgroundColor: theme.colors.headerBg },
       })}
     >
-      <Stack.Screen name="SettingsHome" component={SettingsScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="EditSubjects" component={EditSubjectsScreen} options={{ title: 'Edit subjects' }} />
-      <Stack.Screen name="PlanSettings" component={PlanSettingsScreen} options={{ title: 'Plan settings' }} />
-      <Stack.Screen name="ThemeSelector" component={ThemeSelectorScreen} options={{ title: 'Theme' }} />
+      <Stack.Screen
+        name="SettingsHome"
+        component={SettingsScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name="EditSubjects"
+        component={EditSubjectsScreen}
+        options={{ title: 'Edit subjects' }}
+      />
+      <Stack.Screen
+        name="PlanSettings"
+        component={PlanSettingsScreen}
+        options={{ title: 'Plan settings' }}
+      />
+      <Stack.Screen
+        name="ThemeSelector"
+        component={ThemeSelectorScreen}
+        options={{ title: 'Theme' }}
+      />
       <Stack.Screen name="Logs" component={LogsScreen} options={{ title: 'Logs' }} />
-      <Stack.Screen name="Paywall" component={PaywallScreen} options={{ title: 'NailExams Plus' }} />
+      <Stack.Screen
+        name="Paywall"
+        component={PaywallScreen}
+        options={{ title: 'NailExams Plus' }}
+      />
       <Stack.Screen name="Analytics" component={AnalyticsScreen} options={{ title: 'Analytics' }} />
-      <Stack.Screen name="ExamDates" component={ExamDatesScreen} options={{ title: 'Exam dates' }} />
-      <Stack.Screen name="ChoosePlan" component={ChoosePlanScreen} options={{ title: 'Choose a Plan' }} />
+      <Stack.Screen
+        name="ExamDates"
+        component={ExamDatesScreen}
+        options={{ title: 'Exam dates' }}
+      />
+      <Stack.Screen
+        name="ChoosePlan"
+        component={ChoosePlanScreen}
+        options={{ title: 'Choose a Plan' }}
+      />
       <Stack.Screen name="Badges" component={BadgesScreen} options={{ title: 'Your Badges' }} />
     </Stack.Navigator>
   );

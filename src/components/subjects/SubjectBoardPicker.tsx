@@ -71,9 +71,12 @@ export default function SubjectBoardPicker({
     const pop = new Set(popular.map((e) => e.subject));
     return index.filter((e) => !pop.has(e.subject));
   }, [index, popular]);
-  const results = useMemo(() => (query.trim() ? index.filter((e) => matchesQuery(e, query)) : []), [index, query]);
+  const results = useMemo(
+    () => (query.trim() ? index.filter((e) => matchesQuery(e, query)) : []),
+    [index, query],
+  );
 
-  const sheetEntry = sheetSubject ? index.find((e) => e.subject === sheetSubject) ?? null : null;
+  const sheetEntry = sheetSubject ? (index.find((e) => e.subject === sheetSubject) ?? null) : null;
   const sheetCurrent = sheetSubject ? picks.find((p) => p.subject === sheetSubject) : undefined;
 
   const openSheet = (entry: IndexedSubject) => {
@@ -126,7 +129,11 @@ export default function SubjectBoardPicker({
     return (
       <Pressable
         key={entry.subject}
-        style={[styles.row, { borderBottomColor: colors.border }, !selected && atCap && styles.dimmed]}
+        style={[
+          styles.row,
+          { borderBottomColor: colors.border },
+          !selected && atCap && styles.dimmed,
+        ]}
         onPress={() => onRowPress(entry)}
         accessibilityRole="button"
         accessibilityState={{ selected }}
@@ -162,13 +169,19 @@ export default function SubjectBoardPicker({
 
   const body = () => {
     if (index.length === 0) {
-      return <Text style={[styles.empty, { color: colors.muted }]}>Subjects didn't load. Close the app and try again.</Text>;
+      return (
+        <Text style={[styles.empty, { color: colors.muted }]}>
+          Subjects didn't load. Close the app and try again.
+        </Text>
+      );
     }
     if (query.trim()) {
       if (results.length === 0) {
         return (
           <View style={styles.noResult}>
-            <Text style={[styles.noResultTitle, { color: colors.text }]}>No subject called "{query.trim()}" yet.</Text>
+            <Text style={[styles.noResultTitle, { color: colors.text }]}>
+              No subject called "{query.trim()}" yet.
+            </Text>
             <Text style={[styles.noResultBody, { color: colors.muted }]}>
               Try a shorter word, like "bio". We're adding more subjects over time.
             </Text>
@@ -318,7 +331,13 @@ const styles = StyleSheet.create({
   dimmed: { opacity: 0.4 },
   dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 1.5 },
   rowName: { flex: 1, fontSize: 16 },
-  check: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  check: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   checkMark: { fontSize: 12, fontWeight: '700' },
 
   noResult: { paddingTop: 24, gap: 6 },

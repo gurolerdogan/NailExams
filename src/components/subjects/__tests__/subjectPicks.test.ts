@@ -29,14 +29,24 @@ const opt = (level: 'GCSE' | 'A_LEVEL', subject: string, board: string) =>
   entry(level, subject).boards.find((b) => b.board === board)!;
 
 const subj = (id: string, name: string, extra: Partial<Subject> = {}): Subject => ({
-  id, name, examLevel: 'A_LEVEL', createdAt: 1, updatedAt: 1, ...extra,
+  id,
+  name,
+  examLevel: 'A_LEVEL',
+  createdAt: 1,
+  updatedAt: 1,
+  ...extra,
 });
 
 describe('picks', () => {
   it('"Not sure yet" uses the default board and is flagged', () => {
     const maths = entry('GCSE', 'Maths');
     const p = makePick(maths, defaultBoardFor(maths)!, true);
-    expect(p).toEqual({ subject: 'Maths', board: 'Edexcel', catalogName: 'Edexcel Math', notSure: true });
+    expect(p).toEqual({
+      subject: 'Maths',
+      board: 'Edexcel',
+      catalogName: 'Edexcel Math',
+      notSure: true,
+    });
     expect(chipParts(p)).toEqual({ subject: 'Maths', board: 'Edexcel · to confirm' });
     expect(chipA11yLabel(p)).toBe('Maths, Edexcel, board to confirm. Double tap to change board.');
   });
@@ -45,7 +55,10 @@ describe('picks', () => {
     const a = makePick(entry('A_LEVEL', 'Maths'), opt('A_LEVEL', 'Maths', 'AQA'), false);
     const b = makePick(entry('A_LEVEL', 'Biology'), opt('A_LEVEL', 'Biology', 'OCR'), false);
     let picks = upsertPick(upsertPick([], a), b);
-    picks = upsertPick(picks, makePick(entry('A_LEVEL', 'Maths'), opt('A_LEVEL', 'Maths', 'OCR'), false));
+    picks = upsertPick(
+      picks,
+      makePick(entry('A_LEVEL', 'Maths'), opt('A_LEVEL', 'Maths', 'OCR'), false),
+    );
     expect(picks.map((p) => p.catalogName)).toEqual(['OCR Maths', 'OCR Biology']);
     expect(chipParts(picks[0])).toEqual({ subject: 'Maths', board: 'OCR' });
     expect(removePick(picks, 'Maths').map((p) => p.subject)).toEqual(['Biology']);
@@ -74,13 +87,19 @@ describe('picks', () => {
 describe('Edit subjects save diff', () => {
   let n = 0;
   const newId = () => `new${++n}`;
-  beforeEach(() => { n = 0; });
+  beforeEach(() => {
+    n = 0;
+  });
 
   it('confirming the default board keeps the id and clears the flag', () => {
     const original = [subj('1', 'AQA Maths', { boardUnconfirmed: true })];
-    const picks = [{ subject: 'Maths', board: 'AQA' as const, catalogName: 'AQA Maths', notSure: false }];
+    const picks = [
+      { subject: 'Maths', board: 'AQA' as const, catalogName: 'AQA Maths', notSure: false },
+    ];
     const d = diffSubjects({ level: 'A_LEVEL', original, picks, ts: 5, newId });
-    expect(d.next).toEqual([{ id: '1', name: 'AQA Maths', examLevel: 'A_LEVEL', createdAt: 1, updatedAt: 5 }]);
+    expect(d.next).toEqual([
+      { id: '1', name: 'AQA Maths', examLevel: 'A_LEVEL', createdAt: 1, updatedAt: 5 },
+    ]);
     expect(d.added).toEqual([]);
     expect(d.switches).toEqual([]);
     expect(d.removed).toEqual([]);
@@ -89,9 +108,15 @@ describe('Edit subjects save diff', () => {
   it('a different board is a switch (remove + add, new id)', () => {
     const original = [subj('1', 'AQA Maths'), subj('2', 'AQA Biology')];
     const picks = picksFromSubjects('A_LEVEL', original);
-    const next = upsertPick(picks, makePick(entry('A_LEVEL', 'Maths'), opt('A_LEVEL', 'Maths', 'OCR'), false));
+    const next = upsertPick(
+      picks,
+      makePick(entry('A_LEVEL', 'Maths'), opt('A_LEVEL', 'Maths', 'OCR'), false),
+    );
     const d = diffSubjects({ level: 'A_LEVEL', original, picks: next, ts: 5, newId });
-    expect(d.next.map((s) => [s.id, s.name])).toEqual([['new1', 'OCR Maths'], ['2', 'AQA Biology']]);
+    expect(d.next.map((s) => [s.id, s.name])).toEqual([
+      ['new1', 'OCR Maths'],
+      ['2', 'AQA Biology'],
+    ]);
     expect(d.removed).toEqual([]);
     expect(d.switches).toHaveLength(1);
     expect(d.switches[0]).toMatchObject({ subject: 'Maths', fromBoard: 'AQA', toBoard: 'OCR' });
@@ -110,21 +135,62 @@ describe('Edit subjects save diff', () => {
     expect(d.removed.map((s) => s.id)).toEqual(['2']);
     expect(d.switches).toEqual([]);
     expect(d.added).toEqual([
-      { id: 'new1', name: 'AQA Biology', examLevel: 'A_LEVEL', createdAt: 5, updatedAt: 5, boardUnconfirmed: true },
+      {
+        id: 'new1',
+        name: 'AQA Biology',
+        examLevel: 'A_LEVEL',
+        createdAt: 5,
+        updatedAt: 5,
+        boardUnconfirmed: true,
+      },
     ]);
   });
 });
 
 describe('board switch in an active plan', () => {
   const plan: WeeklyPlan = {
-    id: 'p', planStart: '2026-12-01', weekStart: '2026-12-01', durationDays: 30,
-    subjectIds: ['1', '2'], topicsPerDay: 2, topicOrder: 'round-robin', sessionsPerDay: 2,
+    id: 'p',
+    planStart: '2026-12-01',
+    weekStart: '2026-12-01',
+    durationDays: 30,
+    subjectIds: ['1', '2'],
+    topicsPerDay: 2,
+    topicOrder: 'round-robin',
+    sessionsPerDay: 2,
     sessions: [
-      { id: 'a', date: '2026-12-01', subjectId: '1', topicId: 't1', title: 'x', status: 'DONE', createdAt: 1, updatedAt: 1 },
-      { id: 'b', date: '2026-12-03', subjectId: '1', topicId: 't2', title: 'x', status: 'PLANNED', createdAt: 1, updatedAt: 1 },
-      { id: 'c', date: '2026-12-03', subjectId: '2', topicId: 't3', title: 'x', status: 'PLANNED', createdAt: 1, updatedAt: 1 },
+      {
+        id: 'a',
+        date: '2026-12-01',
+        subjectId: '1',
+        topicId: 't1',
+        title: 'x',
+        status: 'DONE',
+        createdAt: 1,
+        updatedAt: 1,
+      },
+      {
+        id: 'b',
+        date: '2026-12-03',
+        subjectId: '1',
+        topicId: 't2',
+        title: 'x',
+        status: 'PLANNED',
+        createdAt: 1,
+        updatedAt: 1,
+      },
+      {
+        id: 'c',
+        date: '2026-12-03',
+        subjectId: '2',
+        topicId: 't3',
+        title: 'x',
+        status: 'PLANNED',
+        createdAt: 1,
+        updatedAt: 1,
+      },
     ],
-    createdAt: 1, updatedAt: 1,
+    createdAt: 1,
+    updatedAt: 1,
   };
 
   it('drops the old subject future PLANNED sessions and its subjectId, keeps history (R6-3)', () => {
@@ -133,14 +199,23 @@ describe('board switch in an active plan', () => {
     expect(next.sessions.map((s) => s.id)).toEqual(['a', 'c']);
     expect(next.subjectIds).toEqual(['2']);
     expect(next.updatedAt).toBe(9);
-    const config: PlanConfig = { durationDays: 30, subjectIds: ['1', '2'], topicsPerDay: 2, topicOrder: 'round-robin', studyDays: [0] };
+    const config: PlanConfig = {
+      durationDays: 30,
+      subjectIds: ['1', '2'],
+      topicsPerDay: 2,
+      topicOrder: 'round-robin',
+      studyDays: [0],
+    };
     expect(dropSubjectsFromConfig(config, ['1']).subjectIds).toEqual(['2']);
   });
 
   it('confirm copy follows the spec', () => {
     const sw = {
-      subject: 'Maths', from: subj('1', 'AQA Maths'), to: subj('n', 'Edexcel International Maths'),
-      fromBoard: 'AQA' as const, toBoard: 'Edexcel International' as const,
+      subject: 'Maths',
+      from: subj('1', 'AQA Maths'),
+      to: subj('n', 'Edexcel International Maths'),
+      fromBoard: 'AQA' as const,
+      toBoard: 'Edexcel International' as const,
     };
     expect(switchConfirmCopy(sw, { hasData: true, inPlan: false })).toEqual({
       title: 'Switch Maths to Pearson Edexcel International?',
@@ -149,7 +224,9 @@ describe('board switch in an active plan', () => {
       cancel: 'Keep AQA',
     });
     const inPlan = switchConfirmCopy(sw, { hasData: false, inPlan: true });
-    expect(inPlan.body).toBe('Maths is in your plan. Switching board takes it out of your plan. You can rebuild the plan after.');
+    expect(inPlan.body).toBe(
+      'Maths is in your plan. Switching board takes it out of your plan. You can rebuild the plan after.',
+    );
     expect(inPlan.cancel).toBe('Cancel');
   });
 });
@@ -162,7 +239,10 @@ describe('cleanProfileForDiff (QA R6-7)', () => {
   it('removed subject: its dates and hidden papers go; others stay', () => {
     const r = cleanProfileForDiff(
       {
-        examDates: [{ subjectId: 'law', date: '2027-06-01' }, { subjectId: 'chem', paperId: '7405-1', date: '2027-06-02' }],
+        examDates: [
+          { subjectId: 'law', date: '2027-06-01' },
+          { subjectId: 'chem', paperId: '7405-1', date: '2027-06-02' },
+        ],
         hiddenPaperIds: ['law:7162-3', 'chem:7405-3'],
       },
       { removed: [law], switches: [] },
@@ -174,22 +254,39 @@ describe('cleanProfileForDiff (QA R6-7)', () => {
   });
 
   it('switch: a subject-wide date carries to the new subject; per-paper dates are reported lost', () => {
-    const sw = { subject: 'Biology', from: bio, to: ocrBio, fromBoard: 'AQA' as const, toBoard: 'OCR' as const };
-    const wide = cleanProfileForDiff({ examDates: [{ subjectId: 'bio', date: '2027-06-08' }] }, { removed: [], switches: [sw] });
+    const sw = {
+      subject: 'Biology',
+      from: bio,
+      to: ocrBio,
+      fromBoard: 'AQA' as const,
+      toBoard: 'OCR' as const,
+    };
+    const wide = cleanProfileForDiff(
+      { examDates: [{ subjectId: 'bio', date: '2027-06-08' }] },
+      { removed: [], switches: [sw] },
+    );
     expect(wide.examDates).toEqual([{ subjectId: 'ocrbio', date: '2027-06-08' }]);
     expect(wide.datesLost).toEqual([]);
     const perPaper = cleanProfileForDiff(
-      { examDates: [{ subjectId: 'bio', paperId: '7402-1', date: '2027-06-08' }], hiddenPaperIds: ['bio:7402-2'] },
+      {
+        examDates: [{ subjectId: 'bio', paperId: '7402-1', date: '2027-06-08' }],
+        hiddenPaperIds: ['bio:7402-2'],
+      },
       { removed: [], switches: [sw] },
     );
     expect(perPaper.examDates).toEqual([]);
     expect(perPaper.hiddenPaperIds).toEqual([]);
     expect(perPaper.datesLost).toEqual(['Biology']);
-    expect(switchConfirmCopy(sw, { hasData: false, inPlan: false, datesLost: true }).body).toMatch(/exam dates are cleared/);
+    expect(switchConfirmCopy(sw, { hasData: false, inPlan: false, datesLost: true }).body).toMatch(
+      /exam dates are cleared/,
+    );
   });
 
   it('nothing gone → unchanged', () => {
-    const r = cleanProfileForDiff({ examDates: [{ subjectId: 'chem', date: '2027-06-02' }] }, { removed: [], switches: [] });
+    const r = cleanProfileForDiff(
+      { examDates: [{ subjectId: 'chem', date: '2027-06-02' }] },
+      { removed: [], switches: [] },
+    );
     expect(r.changed).toBe(false);
   });
 });

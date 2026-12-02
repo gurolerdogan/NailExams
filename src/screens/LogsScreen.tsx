@@ -77,7 +77,12 @@ export default function LogsScreen() {
     <View style={styles.container}>
       <View style={styles.headerRow}>
         <Text style={styles.title}>Logs</Text>
-        <PrimaryButton title="Refresh" onPress={() => void load()} disabled={busy} style={styles.smallBtn} />
+        <PrimaryButton
+          title="Refresh"
+          onPress={() => void load()}
+          disabled={busy}
+          style={styles.smallBtn}
+        />
       </View>
 
       <Text style={styles.meta}>Stored: {logs.length}</Text>

@@ -9,24 +9,24 @@ export type NotifSettings = {
   mainEnabled: boolean;
   /** Extra reminder on top of the main one. */
   extraEnabled: boolean;
-  extraHour: number;    // 0–23
-  extraMinute: number;  // 0–59
+  extraHour: number; // 0–23
+  extraMinute: number; // 0–59
 };
 
 export const DEFAULT_NOTIF_SETTINGS: NotifSettings = {
   mainEnabled: true,
   extraEnabled: false,
-  extraHour: 20,   // 8 pm default for extra
+  extraHour: 20, // 8 pm default for extra
   extraMinute: 0,
 };
 
 export async function loadNotifSettings(): Promise<NotifSettings> {
   const raw = await getJson<Partial<NotifSettings>>(STORAGE_KEYS.notifSettingsV1, {});
   return {
-    mainEnabled:  raw.mainEnabled  ?? DEFAULT_NOTIF_SETTINGS.mainEnabled,
+    mainEnabled: raw.mainEnabled ?? DEFAULT_NOTIF_SETTINGS.mainEnabled,
     extraEnabled: raw.extraEnabled ?? DEFAULT_NOTIF_SETTINGS.extraEnabled,
-    extraHour:    raw.extraHour    ?? DEFAULT_NOTIF_SETTINGS.extraHour,
-    extraMinute:  raw.extraMinute  ?? DEFAULT_NOTIF_SETTINGS.extraMinute,
+    extraHour: raw.extraHour ?? DEFAULT_NOTIF_SETTINGS.extraHour,
+    extraMinute: raw.extraMinute ?? DEFAULT_NOTIF_SETTINGS.extraMinute,
   };
 }
 

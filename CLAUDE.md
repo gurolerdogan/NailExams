@@ -237,6 +237,7 @@ RootNavigator
 ```
 
 **Tab press behaviour:**
+
 - **Settings** tab always resets to SettingsHome via `tabPress` listener (`e.preventDefault()` + `navigate('Settings', { screen: 'SettingsHome' })`). Back button uses `canGoBack()` guard — navigates to SettingsHome if stack has no history.
 - Labels: Home route shows "Ready", Practice route shows "Subjects".
 - **Practice** tab always resets to PracticeHome via `tabPress` listener (same pattern — prevents landing on a stale Session screen).
@@ -247,6 +248,7 @@ RootNavigator
 ## Core behaviours & rules
 
 ### Exam readiness (2.0) — spec `org/specs/2.0-readiness.md`, copy `org/specs/2.0-readiness-copy.md`
+
 - Ready (Home): title, rhythm + next exam lines, two-line **Revise weakest** button ABOVE the panes
   ("Top up your weakest" when every paper ≥ 80%), add-dates nudge / all-exams-done card, one pane per
   subject (TILE_PALETTE; vertical bar per paper, "%" above, short + countdown below; single-paper panes
@@ -260,6 +262,7 @@ RootNavigator
 - Plan generation (rolling + PlanSettings) gets `planExamDatesFromProfile` + `topicsForPlan` input.
 
 ### Confidence levels
+
 - Topics seeded with `confidence: 0` (never checked in)
 - `0` = not touched — no bars, "Not checked in" label
 - `1–5` = checked in — bars, colour pill, last-practiced date shown in sheet
@@ -270,12 +273,14 @@ RootNavigator
   - Navigation back to `returnTo` tab fires AFTER celebration animation completes (via onComplete callback)
 
 ### Subject limits by plan
+
 - Subjects are NOT a Plus feature (founder decision 2026-11-28)
 - GCSE: up to 15 for everyone (warning at 12)
 - A-Level: up to 5 for everyone
 - Hard cap enforced in both `OnboardingSubjectsScreen` and `EditSubjectsScreen`
 
 ### Subject picker: subject first, then board (2.0) — spec `org/specs/2.0-onboarding.md`
+
 - One shared component, `components/subjects/SubjectBoardPicker.tsx`, used by onboarding step 2
   ("What are you studying?") AND Settings → Edit subjects. Pure logic in `subjectPicks.ts` (unit-tested).
 - One alphabetical list of subjects with no board names, a search field (aliases incl. "ial"; search
@@ -296,9 +301,10 @@ RootNavigator
   subject outright is still blocked while it is in the active plan. On Save, exam dates and hidden papers
   of gone subjects are dropped; a switch carries a subject-wide date over (`cleanProfileForDiff`).
 - Analytics: `onboarding_board_sheet_shown {subject, level}`, `onboarding_subject_picked {subject,
-  board, not_sure}` (catalogue display names only). No `subject_board_changed` event (founder pending).
+board, not_sure}` (catalogue display names only). No `subject_board_changed` event (founder pending).
 
 ### Subject tile palette
+
 ```
 Index 0:  bg #FAEEDA  text #633806    Index 6:  bg #FEF9C3  text #854D0E
 Index 1:  bg #FBEAF0  text #72243E    Index 7:  bg #F3E8FF  text #5B21B6
@@ -309,15 +315,18 @@ Index 5:  bg #E1F5EE  text #085041    Index 11: bg #FFF7ED  text #9A3412
 ```
 
 ### Confidence bar colours (levels 1–5)
+
 `['#E24B4A', '#EF9F27', '#FAC775', '#97C459', '#1D9E75']`
 
 ### Plan → Practice deep-link
+
 - `tabNav.navigate('Practice', { screen: 'Session', params: { subjectId, topicId, returnTo: 'Plan'|'Home' } })`
 - Notification taps use the same route via `navigationRef` (`src/navigation/navigationRef.ts`), handled in
   `RootNavigator` (cold start + live). Never navigates while a Session is focused.
 - `returnTo` navigation only fires when `openedFromPlanRef.current === true` (set by auto-open effect, cleared by manual openSheet)
 
 ### Storage keys (`src/services/storage/keys.ts`)
+
 ```
 NE_PROFILE_V1       NE_SUBJECTS_V1      NE_TOPICS_V1
 NE_ONBOARDING_DONE  NE_STORAGE_VERSION  NE_LOGS_V1
@@ -330,6 +339,7 @@ NE_BLURTS_V1 (2.0)
 `NE_PLAN_SETTINGS_V1` stores `PlanConfig` including `studyDays`. Weekly goal is derived at runtime as `topicsPerDay × studyDays.length` — not stored separately.
 
 ### Build environments
+
 - `APP_ENV` (eas.json profile env) → `extra.appEnv`. `development`/`production` use the production Firebase
   project. `staging` = eas profile `qa-simulator` only: Firebase project `nailexams-staging`, bundle id
   `com.gurolerdogan.nailexams.staging`, name "NailExams (QA)", no PostHog, no submit profile.
@@ -337,6 +347,7 @@ NE_BLURTS_V1 (2.0)
   points at a staging project. Founder setup: `org/qa/staging-setup.md`.
 
 ### Notifications ("kind rhythm", 1.8)
+
 - **Main reminder**: rolling one-shot `DATE` triggers `ne-main-0…9` for the next 10 days. Rules are pure
   functions in `reminderSchedule.ts` (unit-tested): names that day's planned topic ("Tonight: Quadratics
   (Maths)"), else generic; fires at the learned usual check-in time (median first check-in per day over
@@ -362,27 +373,31 @@ NE_BLURTS_V1 (2.0)
 - All use `SchedulableTriggerInputTypes` enum (no `as any` casts)
 
 ### Themes (THEME_REGISTRY order)
+
 1. `default` — free, always available
 2. `soft-focus` — Plus only
 3. `teen-energy` (display name: "Neon") — Plus only
 4. `dark-terminal` — Plus only
 
 ### Admin accounts
+
 `SettingsScreen.tsx` has `ADMIN_EMAILS = new Set(['gurolerdogan@gmail.com'])`.
 Admin users see "View logs" row in the Account section.
 
 ### Session screen timer (critical — do not rewrite without reading this)
+
 `SessionScreen.tsx` has a fully **inlined** timer — it does NOT use `useSessionTimer`. This was
 necessary because React 19.1 + React Native 0.81 + Fabric defers `setState` calls from
 `setInterval` and never flushes them to the screen while the app is idle in the foreground.
 
 **Architecture:**
+
 - `timerAnim` — a single `Animated.Value` counting from `durationSeconds` to `0`.  
   Started with `Animated.timing(..., { easing: Easing.linear, useNativeDriver: true })`.  
   Runs entirely on the UI thread; JS is not involved after `.start()`.
 - `digitYs` — four derived animated values (M-tens, M-ones, S-tens, S-ones), each computed
   via `Animated.modulo / .divide / .subtract / .add / .interpolate` from `timerAnim`.  
-  Each column holds a stable digit for its full period and rolls for exactly 1 second *after*
+  Each column holds a stable digit for its full period and rolls for exactly 1 second _after_
   the ones-column wraps (mechanical odometer style). All native-driver-compatible.
 - `colonAnim` — `Animated.loop` on opacity, also native driver, for the blinking colon.
 - `setInterval` (1 s) — only needed to detect `remaining <= 0` and call `setPhase('checkin')`.
@@ -403,6 +418,7 @@ The single long-running native animation is the only mechanism that bypasses thi
 ---
 
 ### "Prove it" check-in (2.0) — `SessionScreen.tsx`
+
 - Phases after the timer: `checkin` (rate 1–5) → `blurt` (type and/or photo, **no countdown**) →
   `mark` (self-mark `most | some | not_much` against own notes) → `reveal` ("You said X. Your page
   says Y." with two confidence pills + "We picked Y from your page. Tap to change it.") → save.
@@ -423,6 +439,7 @@ The single long-running native animation is the only mechanism that bypasses thi
   tap|typed|photo, `selfMark`). **Never** pass blurt text, photo names or URIs to `logEvent`.
 
 ### Blurt storage (2.0)
+
 - Metadata: `NE_BLURTS_V1` (`services/storage/blurtStorage.ts`, type `types/blurt.ts`), capped at 2000.
   Never stored on `PracticeAttempt`.
 - Photos: `documentDirectory/blurts/<uid>/<blurtId>.jpg` (`services/blurt/blurtFiles.ts`). Store the
@@ -433,6 +450,7 @@ The single long-running native animation is the only mechanism that bypasses thi
 - Viewer: `screens/BlurtsScreen.tsx` (Practice stack route `Blurts`: all / `subjectId` pack / `topicId` history).
 
 ### Auto-rolling plan (2.0) — `services/plan/rollingPlan.ts`
+
 - `ensureRolledPlan()` regenerates **tomorrow → plan end** once a day (app foreground, PlanScreen focus)
   and after every check-in (`force`). Past days and today are kept; today's topics aren't repeated tomorrow.
 - Always call it through `services/plan/rollAndReschedule.ts` (roll, **then** `rescheduleAll()`), so future
@@ -445,15 +463,15 @@ The single long-running native animation is the only mechanism that bypasses thi
 
 ## Plus features gated (`PlusContext.usePlus()`)
 
-| Feature | Free | Plus |
-|---|---|---|
-| GCSE / A-Level subjects | up to 15 / 5 | up to 15 / 5 |
-| Topic notes | ✓ | ✓ |
-| Share cards (topic nailed, subject cleared, badge) | ✓ | ✓ |
-| Plan duration | 30 days | 30 / 60 / 90 days |
-| Manual planning | ✗ | ✓ |
-| Themes | Default only | All 4 |
-| Analytics screen (incl. progress image share) | ✗ | ✓ |
+| Feature                                            | Free         | Plus              |
+| -------------------------------------------------- | ------------ | ----------------- |
+| GCSE / A-Level subjects                            | up to 15 / 5 | up to 15 / 5      |
+| Topic notes                                        | ✓            | ✓                 |
+| Share cards (topic nailed, subject cleared, badge) | ✓            | ✓                 |
+| Plan duration                                      | 30 days      | 30 / 60 / 90 days |
+| Manual planning                                    | ✗            | ✓                 |
+| Themes                                             | Default only | All 4             |
+| Analytics screen (incl. progress image share)      | ✗            | ✓                 |
 
 Upgrade copy (Home promos, Paywall, Settings banner) must only claim the Plus-only rows above.
 

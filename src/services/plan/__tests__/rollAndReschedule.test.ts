@@ -12,7 +12,9 @@ jest.mock('../rollingPlan', () => ({
   }),
 }));
 jest.mock('../../notifications/notificationService', () => ({
-  rescheduleAll: jest.fn(async () => { order.push('reschedule'); }),
+  rescheduleAll: jest.fn(async () => {
+    order.push('reschedule');
+  }),
 }));
 
 beforeEach(() => {

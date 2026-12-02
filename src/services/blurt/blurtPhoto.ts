@@ -14,7 +14,10 @@ export type PickResult =
   | { status: 'denied' };
 
 /** Resize so the longest edge is ≤ MAX_EDGE (never upscale). Pure; exported for tests. */
-export function resizeTarget(width: number, height: number): { width: number } | { height: number } | null {
+export function resizeTarget(
+  width: number,
+  height: number,
+): { width: number } | { height: number } | null {
   if (width <= 0 || height <= 0) return null;
   if (Math.max(width, height) <= MAX_EDGE) return null;
   return width >= height ? { width: MAX_EDGE } : { height: MAX_EDGE };
@@ -49,9 +52,10 @@ export async function pickBlurtPhoto(source: PickSource): Promise<PickResult> {
     quality: 1,
     exif: false,
   };
-  const res = source === 'camera'
-    ? await ImagePicker.launchCameraAsync(opts)
-    : await ImagePicker.launchImageLibraryAsync(opts);
+  const res =
+    source === 'camera'
+      ? await ImagePicker.launchCameraAsync(opts)
+      : await ImagePicker.launchImageLibraryAsync(opts);
   if (res.canceled || !res.assets?.[0]) return { status: 'cancelled' };
   const a = res.assets[0];
   try {

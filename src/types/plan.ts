@@ -22,8 +22,8 @@ export type PlanConfig = {
 
 export type WeeklyPlan = {
   id: string;
-  planStart: string;    // YYYY-MM-DD — today when generated
-  weekStart: string;    // kept for calendar compat, equals planStart
+  planStart: string; // YYYY-MM-DD — today when generated
+  weekStart: string; // kept for calendar compat, equals planStart
   durationDays: number;
   subjectIds: string[];
   topicsPerDay: number;

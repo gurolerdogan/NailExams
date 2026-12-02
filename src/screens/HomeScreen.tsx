@@ -1,12 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
@@ -51,35 +44,64 @@ function createStyles(theme: Theme) {
     content: { padding: 16, paddingBottom: 28 },
 
     title: {
-      fontSize: 28, fontWeight: theme.fonts.headingWeight, color: theme.colors.textPrimary,
-      fontFamily: theme.fonts.heading, letterSpacing: theme.fonts.letterSpacingHeading,
+      fontSize: 28,
+      fontWeight: theme.fonts.headingWeight,
+      color: theme.colors.textPrimary,
+      fontFamily: theme.fonts.heading,
+      letterSpacing: theme.fonts.letterSpacingHeading,
     },
     metaLine: { fontSize: 13, fontWeight: '500', color: theme.colors.textSecondary, marginTop: 4 },
     metaSpacer: { height: 14 },
 
     nudge: {
-      flexDirection: 'row', alignItems: 'center', gap: 10,
-      backgroundColor: theme.colors.cardBg, borderRadius: 12, padding: 12, marginBottom: 12,
-      borderWidth: 1, borderColor: theme.colors.cardBorder,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      backgroundColor: theme.colors.cardBg,
+      borderRadius: 12,
+      padding: 12,
+      marginBottom: 12,
+      borderWidth: 1,
+      borderColor: theme.colors.cardBorder,
     },
     nudgeTitle: { fontSize: 13, fontWeight: '700', color: theme.colors.textPrimary },
     nudgeBody: { fontSize: 11, color: theme.colors.textMuted, marginTop: 2 },
 
     primaryBtn: {
-      backgroundColor: theme.colors.buttonPrimaryBg, borderRadius: theme.radii.button,
-      paddingVertical: 15, paddingHorizontal: 16, alignItems: 'center', marginTop: 4, marginBottom: 12,
+      backgroundColor: theme.colors.buttonPrimaryBg,
+      borderRadius: theme.radii.button,
+      paddingVertical: 15,
+      paddingHorizontal: 16,
+      alignItems: 'center',
+      marginTop: 4,
+      marginBottom: 12,
     },
     primaryBtnText: { color: theme.colors.buttonPrimaryText, fontSize: 16, fontWeight: '600' },
-    primaryBtnSub: { color: theme.colors.buttonPrimaryText, fontSize: 13, opacity: 0.8, marginTop: 2 },
+    primaryBtnSub: {
+      color: theme.colors.buttonPrimaryText,
+      fontSize: 13,
+      opacity: 0.8,
+      marginTop: 2,
+    },
 
     todayCard: {
-      flexDirection: 'row', alignItems: 'center', gap: 10,
-      backgroundColor: theme.colors.cardBg, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14,
-      borderWidth: 0.5, borderColor: theme.colors.cardBorder, marginBottom: 8,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      backgroundColor: theme.colors.cardBg,
+      borderRadius: 14,
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+      borderWidth: 0.5,
+      borderColor: theme.colors.cardBorder,
+      marginBottom: 8,
     },
     todayText: { flex: 1, fontSize: 14, fontWeight: '600', color: theme.colors.textPrimary },
     todayBtn: {
-      backgroundColor: theme.colors.buttonPrimaryBg, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10,
+      backgroundColor: theme.colors.buttonPrimaryBg,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 10,
     },
     todayBtnText: { fontSize: 13, fontWeight: '600', color: theme.colors.buttonPrimaryText },
     todayLink: { fontSize: 13, fontWeight: '600', color: theme.colors.accent },
@@ -111,12 +133,13 @@ export default function HomeScreen() {
   // Pick a random promo once per mount so it feels fresh each time the screen is visited
   const promo = useMemo(
     () => PLUS_PROMOS[Math.floor(Math.random() * PLUS_PROMOS.length)],
-     
+
     [],
   );
 
   const [plan, setPlan] = useState<WeeklyPlan | null>(null);
-  const [balanceWarning, setBalanceWarning] = useState<ReturnType<typeof computeBalanceWarning>>(null);
+  const [balanceWarning, setBalanceWarning] =
+    useState<ReturnType<typeof computeBalanceWarning>>(null);
   const [warnDismissed, setWarnDismissed] = useState(false);
   const [rhythm, setRhythm] = useState<WeeklyRhythm | null>(null);
   const [attempts, setAttempts] = useState<PracticeAttempt[]>([]);
@@ -133,7 +156,11 @@ export default function HomeScreen() {
     setRhythm(computeWeeklyRhythm(a, new Date(), config.studyDays?.length ?? 5));
   }, []);
 
-  useFocusEffect(useCallback(() => { void load(); }, [load]));
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
 
   useEffect(() => {
     setBalanceWarning(computeBalanceWarning(subjects, allTopics, attempts, plan));
@@ -155,7 +182,8 @@ export default function HomeScreen() {
   const visibleRows = useMemo(() => allRows.filter((r) => !r.hidden), [allRows]);
   /** R6-5: "All your exams are done" only when every visible paper has a date and all are past. */
   const allExamsDone = useMemo(
-    () => visibleRows.length > 0 && visibleRows.every((r) => r.daysUntil != null && r.daysUntil < 0),
+    () =>
+      visibleRows.length > 0 && visibleRows.every((r) => r.daysUntil != null && r.daysUntil < 0),
     [visibleRows],
   );
   /** Every visible paper with topics is >= 80% -> "Top up your weakest". */
@@ -177,7 +205,10 @@ export default function HomeScreen() {
 
   const openTopic = useCallback(
     (subjectId: string, topicId: string) =>
-      tabNav.navigate('Practice', { screen: 'Session', params: { topicId, subjectId, returnTo: 'Home' } }),
+      tabNav.navigate('Practice', {
+        screen: 'Session',
+        params: { topicId, subjectId, returnTo: 'Home' },
+      }),
     [tabNav],
   );
 
@@ -201,7 +232,9 @@ export default function HomeScreen() {
     const topicById = new Map(allTopics.map((t) => [t.id, t]));
     const greenTopics: WeeklyCardTopic[] = stats.turnedGreen.flatMap((id) => {
       const t = topicById.get(id);
-      return t ? [{ id, name: shortTopicName(t.name), subjectName: subjectName.get(t.subjectId) ?? '' }] : [];
+      return t
+        ? [{ id, name: shortTopicName(t.name), subjectName: subjectName.get(t.subjectId) ?? '' }]
+        : [];
     });
     return {
       ...stats,
@@ -216,16 +249,18 @@ export default function HomeScreen() {
   const weeklyCardParam = route.params?.weeklyCard;
   const handledWeeklyParam = useRef<number | undefined>(undefined);
   useEffect(() => {
-    if (!weeklyCardParam || !attemptsLoaded || handledWeeklyParam.current === weeklyCardParam) return;
+    if (!weeklyCardParam || !attemptsLoaded || handledWeeklyParam.current === weeklyCardParam)
+      return;
     handledWeeklyParam.current = weeklyCardParam;
     if (weekly.checkins > 0) setWeeklyCardOpen(true);
   }, [weeklyCardParam, attemptsLoaded, weekly.checkins]);
 
   const shareWeeklyCard = useCallback(async () => {
     const green = weekly.greenTopics.length;
-    const fallback = green > 0
-      ? `${green} topic${green === 1 ? '' : 's'} turned green this week on NailExams!`
-      : `${weekly.checkins} check-in${weekly.checkins === 1 ? '' : 's'} this week on NailExams.`;
+    const fallback =
+      green > 0
+        ? `${green} topic${green === 1 ? '' : 's'} turned green this week on NailExams!`
+        : `${weekly.checkins} check-in${weekly.checkins === 1 ? '' : 's'} this week on NailExams.`;
     await shareCardImage(weeklyCardRef, fallback, 'share_card', { type: 'weekly' });
     setWeeklyCardOpen(false);
   }, [weekly]);
@@ -242,7 +277,11 @@ export default function HomeScreen() {
           {COPY.rhythm(rhythm.daysThisWeek, plan ? rhythm.target : null)}
         </Text>
       )}
-      {nextLabel && <Text style={styles.metaLine} numberOfLines={2}>{nextLabel}</Text>}
+      {nextLabel && (
+        <Text style={styles.metaLine} numberOfLines={2}>
+          {nextLabel}
+        </Text>
+      )}
       <View style={styles.metaSpacer} />
 
       {/* ── Weekly card entry (Sunday + Monday) ── */}
@@ -250,9 +289,15 @@ export default function HomeScreen() {
         <Pressable
           onPress={() => setWeeklyCardOpen(true)}
           style={{
-            flexDirection: 'row', alignItems: 'center', gap: 12,
-            backgroundColor: theme.colors.cardBg, borderRadius: 14, padding: 14, marginBottom: 14,
-            borderWidth: 1, borderColor: theme.colors.cardBorder,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+            backgroundColor: theme.colors.cardBg,
+            borderRadius: 14,
+            padding: 14,
+            marginBottom: 14,
+            borderWidth: 1,
+            borderColor: theme.colors.cardBorder,
           }}
           accessibilityRole="button"
           accessibilityLabel="See your week and share it"
@@ -296,13 +341,19 @@ export default function HomeScreen() {
               }}
               accessibilityRole="button"
               accessibilityLabel={COPY.reviseWeakestA11y(
-                displayName(weakest.row.subjectId), weakest.row.paper.name, weakest.row.percent,
+                displayName(weakest.row.subjectId),
+                weakest.row.paper.name,
+                weakest.row.percent,
               )}
             >
-              <Text style={styles.primaryBtnText}>{allStrong ? COPY.topUpWeakest : COPY.reviseWeakest}</Text>
+              <Text style={styles.primaryBtnText}>
+                {allStrong ? COPY.topUpWeakest : COPY.reviseWeakest}
+              </Text>
               <Text style={styles.primaryBtnSub} numberOfLines={1}>
                 {COPY.reviseWeakestLine2(
-                  displayName(weakest.row.subjectId), paperShortLabel(weakest.row.paper), weakest.row.percent,
+                  displayName(weakest.row.subjectId),
+                  paperShortLabel(weakest.row.paper),
+                  weakest.row.percent,
                 )}
               </Text>
             </Pressable>
@@ -345,18 +396,32 @@ export default function HomeScreen() {
               rows={s.rows}
               anyCheckedIn={s.anyCheckedIn}
               theme={theme}
-              onPressBar={(r) => stackNav.navigate('ExamDetail', { subjectId: r.subjectId, paperId: r.paper.id })}
+              onPressBar={(r) =>
+                stackNav.navigate('ExamDetail', { subjectId: r.subjectId, paperId: r.paper.id })
+              }
               onPressBoard={() => tabNav.navigate('Settings', { screen: 'EditSubjects' })}
               onPressHeader={() =>
-                tabNav.navigate('Practice', { screen: 'PracticeHome', params: { subjectId: s.subject.id } })}
+                tabNav.navigate('Practice', {
+                  screen: 'PracticeHome',
+                  params: { subjectId: s.subject.id },
+                })
+              }
             />
           ))}
 
           {/* ── Today's plan, one line ── */}
           {today ? (
-            <Pressable style={styles.todayCard} onPress={() => tabNav.navigate('Plan')} accessibilityRole="button">
+            <Pressable
+              style={styles.todayCard}
+              onPress={() => tabNav.navigate('Plan')}
+              accessibilityRole="button"
+            >
               <Text style={styles.todayText}>
-                {today.count === 0 ? COPY.todayRest : today.firstOpen ? COPY.todayCard(today.count) : COPY.todayDone}
+                {today.count === 0
+                  ? COPY.todayRest
+                  : today.firstOpen
+                    ? COPY.todayCard(today.count)
+                    : COPY.todayDone}
               </Text>
               {today.firstOpen && (
                 <Pressable
@@ -386,27 +451,42 @@ export default function HomeScreen() {
         <Pressable
           onPress={() => setWarnDismissed(true)}
           style={{
-            flexDirection: 'row', alignItems: 'flex-start', gap: 10,
+            flexDirection: 'row',
+            alignItems: 'flex-start',
+            gap: 10,
             backgroundColor: balanceWarning.severity === 3 ? '#FAEEDA' : theme.colors.cardBg,
-            borderRadius: 12, padding: 12, marginTop: 8,
+            borderRadius: 12,
+            padding: 12,
+            marginTop: 8,
             borderWidth: 1,
             borderColor: balanceWarning.severity === 3 ? '#EF9F27' : theme.colors.cardBorder,
           }}
         >
           <Text style={{ fontSize: 18 }}>
-            {balanceWarning.type === 'neglected' ? '⚖️' : balanceWarning.type === 'weekly_skew' ? '📊' : '💡'}
+            {balanceWarning.type === 'neglected'
+              ? '⚖️'
+              : balanceWarning.type === 'weekly_skew'
+                ? '📊'
+                : '💡'}
           </Text>
           <View style={{ flex: 1 }}>
-            <Text style={{
-              fontSize: 13, fontWeight: '600', lineHeight: 18,
-              color: balanceWarning.severity === 3 ? '#633806' : theme.colors.textPrimary,
-            }}>
+            <Text
+              style={{
+                fontSize: 13,
+                fontWeight: '600',
+                lineHeight: 18,
+                color: balanceWarning.severity === 3 ? '#633806' : theme.colors.textPrimary,
+              }}
+            >
               {balanceWarning.message}
             </Text>
-            <Text style={{
-              fontSize: 11, marginTop: 2,
-              color: balanceWarning.severity === 3 ? '#854D0E' : theme.colors.textMuted,
-            }}>
+            <Text
+              style={{
+                fontSize: 11,
+                marginTop: 2,
+                color: balanceWarning.severity === 3 ? '#854D0E' : theme.colors.textMuted,
+              }}
+            >
               {balanceWarning.detail}
             </Text>
           </View>
@@ -419,10 +499,15 @@ export default function HomeScreen() {
         <Pressable
           onPress={() => tabNav.navigate('Settings', { screen: 'Paywall' })}
           style={{
-            flexDirection: 'row', alignItems: 'center', gap: 12,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
             backgroundColor: theme.colors.cardBg,
-            borderRadius: 14, padding: 14, marginTop: 8,
-            borderWidth: 1, borderColor: theme.colors.cardBorder,
+            borderRadius: 14,
+            padding: 14,
+            marginTop: 8,
+            borderWidth: 1,
+            borderColor: theme.colors.cardBorder,
           }}
         >
           <Text style={{ fontSize: 22 }}>{promo.icon}</Text>
@@ -431,10 +516,14 @@ export default function HomeScreen() {
               {promo.text}
             </Text>
           </View>
-          <View style={{
-            backgroundColor: '#FAC775', borderRadius: 8,
-            paddingHorizontal: 8, paddingVertical: 3,
-          }}>
+          <View
+            style={{
+              backgroundColor: '#FAC775',
+              borderRadius: 8,
+              paddingHorizontal: 8,
+              paddingVertical: 3,
+            }}
+          >
             <Text style={{ fontSize: 10, fontWeight: '700', color: '#633806' }}>PLUS</Text>
           </View>
         </Pressable>
@@ -455,8 +544,12 @@ export default function HomeScreen() {
             onPress={() => {}}
             style={{
               backgroundColor: theme.colors.cardBg,
-              borderTopLeftRadius: 24, borderTopRightRadius: 24,
-              paddingTop: 20, paddingHorizontal: 20, paddingBottom: 40, alignItems: 'center',
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              paddingTop: 20,
+              paddingHorizontal: 20,
+              paddingBottom: 40,
+              alignItems: 'center',
             }}
           >
             <WeeklyCard
@@ -466,22 +559,38 @@ export default function HomeScreen() {
               checkins={weekly.checkins}
               topicsRevised={weekly.topicsRevised}
             />
-            <Text style={{ fontSize: 11, color: theme.colors.textMuted, marginTop: 12, textAlign: 'center' }}>
+            <Text
+              style={{
+                fontSize: 11,
+                color: theme.colors.textMuted,
+                marginTop: 12,
+                textAlign: 'center',
+              }}
+            >
               Only shared if you send it. Nothing is posted anywhere.
             </Text>
             <Pressable
               onPress={() => void shareWeeklyCard()}
               style={{
-                alignSelf: 'stretch', marginTop: 14, paddingVertical: 15, alignItems: 'center',
-                backgroundColor: theme.colors.buttonPrimaryBg, borderRadius: theme.radii.button,
+                alignSelf: 'stretch',
+                marginTop: 14,
+                paddingVertical: 15,
+                alignItems: 'center',
+                backgroundColor: theme.colors.buttonPrimaryBg,
+                borderRadius: theme.radii.button,
               }}
               accessibilityRole="button"
             >
-              <Text style={{ color: theme.colors.buttonPrimaryText, fontSize: 15, fontWeight: '600' }}>
+              <Text
+                style={{ color: theme.colors.buttonPrimaryText, fontSize: 15, fontWeight: '600' }}
+              >
                 Share my week
               </Text>
             </Pressable>
-            <Pressable onPress={() => setWeeklyCardOpen(false)} style={{ marginTop: 12, padding: 6 }}>
+            <Pressable
+              onPress={() => setWeeklyCardOpen(false)}
+              style={{ marginTop: 12, padding: 6 }}
+            >
               <Text style={{ color: theme.colors.textMuted, fontSize: 13 }}>Not now</Text>
             </Pressable>
           </Pressable>

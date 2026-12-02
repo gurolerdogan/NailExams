@@ -1,7 +1,9 @@
 import { describeFlagError } from '../posthog';
 
 it('a 401 says the kill switch is dead, loudly', () => {
-  const line = describeFlagError(Object.assign(new Error('HTTP error while fetching PostHog: status=401'), { status: 401 }));
+  const line = describeFlagError(
+    Object.assign(new Error('HTTP error while fetching PostHog: status=401'), { status: 401 }),
+  );
   expect(line).toMatch(/401/);
   expect(line).toMatch(/kill switch/);
 });

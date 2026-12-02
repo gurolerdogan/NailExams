@@ -19,7 +19,10 @@ type TopicLike = Pick<Topic, 'name' | 'confidence'>;
 const norm = (s: string) => s.trim().toLowerCase();
 
 /** The student's topics that belong to a paper ('ALL' = every topic of the subject). */
-export function topicsForPaper<T extends Pick<Topic, 'name'>>(paper: Paper, subjectTopics: T[]): T[] {
+export function topicsForPaper<T extends Pick<Topic, 'name'>>(
+  paper: Paper,
+  subjectTopics: T[],
+): T[] {
   if (paper.topics === 'ALL') return subjectTopics;
   const names = new Set(paper.topics.map(norm));
   return subjectTopics.filter((t) => names.has(norm(t.name)));
@@ -206,7 +209,9 @@ export function hiddenTopicIds(params: {
     if (hiddenPapers.length === 0) continue;
     const visiblePapers = papers.filter((p) => !hidden.has(paperKey(s.id, p.id)));
     const subjectTopics = params.topics.filter((t) => t.subjectId === s.id);
-    const visibleIds = new Set(visiblePapers.flatMap((p) => topicsForPaper(p, subjectTopics)).map((t) => t.id));
+    const visibleIds = new Set(
+      visiblePapers.flatMap((p) => topicsForPaper(p, subjectTopics)).map((t) => t.id),
+    );
     for (const p of hiddenPapers) {
       for (const t of topicsForPaper(p, subjectTopics)) if (!visibleIds.has(t.id)) out.add(t.id);
     }
