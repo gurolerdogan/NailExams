@@ -57,13 +57,15 @@ src/
     PaywallScreen.tsx
     ChoosePlanScreen.tsx
     ThemeSelectorScreen.tsx
-    ExamDatesScreen.tsx
+    ExamDatesScreen.tsx     # 2.0: one row per exam paper, grouped by subject (unmapped subject = one row)
+    ExamDetailScreen.tsx    # 2.0: one paper — readiness, "checked in x/y", topics weakest first, hide paper
   navigation/
     RootNavigator.tsx
     AuthNavigator.tsx
     OnboardingNavigator.tsx
-    TabNavigator.tsx        # Home, Practice, Plan, Settings tabs
-    HomeNavigator.tsx
+    TabNavigator.tsx        # 2.0 tabs: Ready · Plan · Subjects · Settings. Route names stay
+                            # Home / Practice (labels only), so navigate() calls and deep links are unchanged
+    HomeNavigator.tsx       # HomeMain (Ready) + ExamDetail; owns the header (tab header off)
     SettingsNavigator.tsx   # SettingsHome, EditSubjects, PlanSettings, ThemeSelector,
                             # Paywall, ChoosePlan, Analytics, ExamDates, Logs
   services/
@@ -92,8 +94,20 @@ src/
                           # Reviewed vs board specs 2026-11-28; optional-route subjects list ONE common route
                           # Seeds topics only when a subject is added — editing it never changes existing users' topics
                           # exports: GCSE_SUBJECT_GROUPS, ALEVEL_SUBJECT_GROUPS, *_SUBJECT_PRESETS
+                          # 2.0: + 9 Pearson Edexcel International A Level (IAL) subjects, group
+                          # 'Pearson Edexcel International' (4th A-Level group), names "Edexcel International …",
+                          # topics written unit by unit with the unit code as prefix ("P1: …", "U4: …")
+    paperMap.ts           # 2.0: PAPER_MAP (A-Level only) subjectName → Paper[] { id, name, short, durationMins?,
+                          # topics: string[] | 'ALL' }, joined to topics by NAME at runtime (no migration).
+                          # getPapers(name, examLevel) → fallback [{ id:'all', name:'Whole subject' }] for GCSE /
+                          # unmapped. Paper ids = board component / IAL unit codes, never rename (stored on device).
+                          # Guarded by data/__tests__/paperMap.test.ts (names must exist in the catalogue).
+                          # paperKey(subjectId, paperId) = hiddenPaperIds value. Lit/History/Geography + AQA/OCR
+                          # Business deliberately unmapped (Whole subject).
     pastPaperLinks.ts     # getPastPaperLink(examLevel, subjectName) — GCSE and A-Level share subject names
   components/
+    readiness/        # 2.0: ReadinessPane (one subject pane, bar per paper; compact when 1 paper),
+                      # useReadiness() (topics + profile → per-subject PaperReadiness rows, on focus)
     PrimaryButton.tsx
     AuthInput.tsx
     LoadingScreen.tsx
@@ -111,6 +125,15 @@ src/
     weeklyCard.ts     # weekStartOf, weeklyCardWindow, computeWeeklyStats ("turned green" = latest 4–5 this week, <4 before)
     reviewPrompt.ts   # maybePromptOnRhythm(rhythmWeeks ≥ 2), maybePromptOnNailedIt(conf, total)
     catalog.ts        # getTopicWeight(name) → 1|2|3, getEstimatedMinutes(name) → number
+    readiness.ts      # 2.0 PURE: readiness = Σ(weight×conf/5)/Σweight per paper (unchecked = 0), coverage,
+                      # colour bands (<20/<40/<60/<80/≥80 = confidence colours), subjectReadiness(),
+                      # pickReviseWeakest() ((1−readiness) × 1/(1+days/14); no date = 0.15), nextExam(),
+                      # topicsForPlan() (drops topics only in hidden papers). Nothing stored.
+    examDates.ts      # 2.0 PURE: getPaperDate (own paperId wins; no paperId or 'all' = subject-wide, 1.x
+                      # format), planExamDatesFromProfile() (earliest upcoming per subject → generatePlan;
+                      # identical for old data), setPaperDate() (expands an old subject-wide date on first
+                      # per-paper edit), visibleExamDates() (hidden papers out of reminders/weekly summary)
+    subjectDisplay.ts # 2.0: subjectDisplayName ("AQA Chemistry" → "Chemistry"), boardShort, isInternationalSubject
     fastLane.ts       # computeFastLane(), getActiveFastLaneIds() — detects stuck topics
     balance.ts        # computeBalanceWarning() — neglected/skewed subject detection
     sessionTimer.ts   # useSessionTimer(durationSeconds) hook + formatTime()
@@ -138,6 +161,7 @@ src/
     default.ts / softFocus.ts / teenEnergy.ts / darkTerminal.ts / types.ts
   constants/
     palette.ts        # TILE_PALETTE (12 entries)
+    readinessCopy.ts  # 2.0: all Ready / Exam detail / Exam dates strings (product's R2 copy)
 ```
 
 ---
@@ -146,8 +170,12 @@ src/
 
 ```ts
 // models.ts
-ExamDate = { subjectId: string; date: string }  // ISO date
-UserProfile = { examLevel, examDates?: ExamDate[], createdAt, updatedAt, ... }
+ExamDate = { subjectId: string; paperId?: string; date: string }  // ISO date; no paperId = whole subject (1.x)
+UserProfile = { examLevel, examDates?: ExamDate[], hiddenPaperIds?: string[], createdAt, updatedAt, ... }
+              // hiddenPaperIds: paperKey() = `${subjectId}:${paperId}` ("I don't sit this paper/unit")
+
+// data/paperMap.ts (2.0)
+Paper = { id, name, short, durationMins?, topics: string[] | 'ALL' }
 Topic = { id, subjectId, name, confidence?: 0|1|2|3|4|5, lastPracticedAt?, createdAt, updatedAt }
 
 // plan.ts
@@ -177,9 +205,12 @@ RootNavigator
 │   ├── OnboardingSubjects    ← step 2: grouped by provider (AQA/Edexcel/OCR), collapsible
 │   └── OnboardingConfirm     ← step 3: completes onboarding, calls setOnboardingDone + refreshOnboarding
 └── TabNavigator (logged in + onboarded)
-    ├── Home  → HomeNavigator → HomeMain  ← params: { weeklyCard?: nonce } opens the weekly card
-    ├── Practice  ← params: { subjectId?, topicId?, returnTo?: 'Plan'|'Home' }
+    ├── Home ("Ready") → HomeNavigator
+    │   ├── HomeMain  ← params: { weeklyCard?: nonce } opens the weekly card
+    │   └── ExamDetail  ← params: { subjectId, paperId }  (paperId 'all' = Whole subject)
     ├── Plan
+    ├── Practice ("Subjects") → PracticeNavigator: PracticeHome { subjectId? }, Session { topicId, subjectId,
+    │                           returnTo?: 'Plan'|'Home' }, Blurts
     └── Settings → SettingsNavigator
         ├── SettingsHome (headerShown: false)
         ├── EditSubjects
@@ -188,18 +219,33 @@ RootNavigator
         ├── Paywall
         ├── ChoosePlan
         ├── Analytics
-        ├── ExamDates
+        ├── ExamDates  ← params: { subjectId?, paperId?, fromExamDetail? } (opens that paper's picker;
+        │               back returns to Exam detail)
         └── Logs
 ```
 
 **Tab press behaviour:**
 - **Settings** tab always resets to SettingsHome via `tabPress` listener (`e.preventDefault()` + `navigate('Settings', { screen: 'SettingsHome' })`). Back button uses `canGoBack()` guard — navigates to SettingsHome if stack has no history.
+- Labels: Home route shows "Ready", Practice route shows "Subjects".
 - **Practice** tab always resets to PracticeHome via `tabPress` listener (same pattern — prevents landing on a stale Session screen).
 - Tab bar is hidden on the Session screen via `getFocusedRouteNameFromRoute(route) === 'Session'`.
 
 ---
 
 ## Core behaviours & rules
+
+### Exam readiness (2.0) — spec `org/specs/2.0-readiness.md`, copy `org/specs/2.0-readiness-copy.md`
+- Ready (Home): title, rhythm + next exam lines, two-line **Revise weakest** button ABOVE the panes
+  ("Top up your weakest" when every paper ≥ 80%), add-dates nudge / all-exams-done card, one pane per
+  subject (TILE_PALETTE; vertical bar per paper, "%" above, short + countdown below; single-paper panes
+  compact), one-line Today card.
+- 0% with nothing checked in = grey track, muted "0%" (never a red bar). Countdowns are neutral colour.
+- Copy uses the subject without its board (`subjectDisplayName`). No emoji on these screens.
+- Hidden papers: out of Ready, Revise weakest, plan generation (`topicsForPlan`), plan exam pressure
+  and reminders' last-exam date. Un-hide from Exam detail or Exam dates ("Hidden · Show").
+- PostHog (ids/buckets only): `readiness_home_viewed {subjects, papers_with_dates}`,
+  `exam_detail_opened {paper_id, readiness_bucket}`, `revise_weakest_tapped {source}`, `paper_date_set {paper_id}`.
+- Plan generation (rolling + PlanSettings) gets `planExamDatesFromProfile` + `topicsForPlan` input.
 
 ### Confidence levels
 - Topics seeded with `confidence: 0` (never checked in)
@@ -219,7 +265,7 @@ RootNavigator
 
 ### Onboarding subject picker
 - GCSE: grouped by AQA / Edexcel / OCR, collapsible sections with selected-count badges
-- A-Level: same grouped layout (ALEVEL_SUBJECT_GROUPS)
+- A-Level: same grouped layout (ALEVEL_SUBJECT_GROUPS), incl. "Pearson Edexcel International" (2.0; R11 rebuilds this picker subject-first)
 - No custom subject input (removed)
 
 ### Subject tile palette
