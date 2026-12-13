@@ -35,6 +35,8 @@ export type TodayOptions = {
   yesterdayTopicIds?: readonly string[];
   /** Items already done today: kept first, and counted in the budget and the caps. */
   done?: readonly TodayItem[];
+  /** The timed paper was put off for today: leave timed papers out and fill the day as usual. */
+  skipTimed?: boolean;
 };
 
 const daysLeft = (p: PaperMarks) => p.daysUntil ?? Infinity;
@@ -162,20 +164,49 @@ export function buildToday(model: MarksModel, options: TodayOptions): TodayPlan 
     );
   }
 
-  // An item goes in only if it fits in the minutes left. The first one always does, so the budget
-  // never leaves Today empty.
+  // 5. A timed paper that is due goes first and may take the whole day, whatever the budget.
+  const examToday = model.papers.some((p) => !p.hidden && p.daysUntil === 0);
+  const noLongItems = examToday || items.some((i) => i.type === 'find_level' || i.type === 'timed');
+  const dated = papers.filter((p) => p.date != null);
+  const timedPaper =
+    noLongItems || options.skipTimed
+      ? undefined
+      : dated.find(
+          (p) =>
+            p.state === 'shown' &&
+            timedDue({
+              examDate: p.date!,
+              dayISO: todayISO,
+              lastWhole: lastWholePaperDay(model, p),
+              nearest: p === dated[0],
+              studyDays,
+            }),
+        );
+  if (timedPaper) {
+    items.push({
+      id: `timed:${timedPaper.key}`,
+      type: 'timed',
+      ...ref(timedPaper),
+      ...seriesFor(model, timedPaper),
+      minutes: timedPaper.paper.durationMins ?? DEFAULT_PAPER_MINUTES,
+    });
+  }
+
+  // Anything else goes in only if it fits in the minutes left. The first item always does, so the
+  // budget never leaves Today empty.
   const fits = (min: number) =>
     items.length < MAX_ITEMS && (items.length === 0 || used() + min <= budget);
 
   // 3. Redos: capped; after the first, only while a drill still fits next to them.
   const cap = budget <= 30 ? 2 : 3;
+  const roomForDrill = timedPaper ? 0 : DRILL_MINUTES;
   let redos = redosDone;
   const waiting: RedoItem[] = [];
   for (const i of redoList(model).due) {
     // An exam happening today is out of the list (nothing to redo for it this morning).
     if (paperRowFor(model, i)?.daysUntil === 0) continue;
     const min = redoMinutes(i);
-    if (redos < cap && fits(items.length === 0 ? min : min + DRILL_MINUTES)) {
+    if (redos < cap && fits(items.length === 0 ? min : min + roomForDrill)) {
       items.push(redoItem(i));
       redos++;
     } else {
@@ -183,18 +214,13 @@ export function buildToday(model: MarksModel, options: TodayOptions): TodayPlan 
     }
   }
 
-  // 4 + 5. One long item a day, for the nearest exam that needs one. None on an exam day.
-  const examToday = model.papers.some((p) => !p.hidden && p.daysUntil === 0);
-  const longDone = items.some((i) => i.type === 'find_level' || i.type === 'timed');
-  const dated = examToday || longDone ? [] : papers.filter((p) => p.date != null);
-  let longPaper: PaperMarks | null = null;
-  for (const p of dated) {
-    const item = longItem(model, p, p === dated[0], budget - used(), studyDays);
-    if (!item || !fits(item.minutes)) continue;
-    items.push(item);
-    longPaper = p;
-    break;
-  }
+  // 4. Find your level, for the nearest exam that needs it. One long item a day; none on exam days.
+  const levelPaper =
+    noLongItems || timedPaper
+      ? undefined
+      : papers.find((p) => needsLevel(p) && fits(findLevelItem(model, p, budget - used()).minutes));
+  if (levelPaper) items.push(findLevelItem(model, levelPaper, budget - used()));
+  const longPaper = timedPaper ?? levelPaper;
 
   // §3.1 timing drill, unless that paper already has a whole paper today.
   if (fits(TIMING_MINUTES) && !items.some((i) => i.type === 'timing')) {
@@ -239,38 +265,25 @@ export function buildToday(model: MarksModel, options: TodayOptions): TodayPlan 
   return plan('study');
 }
 
-/** "Find your level" (exam ≤ 42 days away, under 20 marks of evidence) or a timed paper, if due. */
-function longItem(
-  model: MarksModel,
-  p: PaperMarks,
-  nearest: boolean,
-  minutesLeft: number,
-  studyDays: readonly number[],
-): TodayItem | null {
+/** Exam ≤ 42 days away and not enough marks for a %. */
+function needsLevel(p: PaperMarks): boolean {
+  return p.date != null && p.state !== 'shown' && daysLeft(p) <= FIND_LEVEL_WITHIN_DAYS;
+}
+
+/** The whole paper when it fits in the minutes left, else half of it. */
+function findLevelItem(model: MarksModel, p: PaperMarks, minutesLeft: number): TodayItem {
   const full = p.paper.durationMins ?? DEFAULT_PAPER_MINUTES;
-  if (p.state !== 'shown') {
-    if (daysLeft(p) > FIND_LEVEL_WITHIN_DAYS) return null;
-    const half = full > minutesLeft;
-    const mid = p.paper.questionCount ? Math.ceil(p.paper.questionCount / 2) : undefined;
-    return {
-      id: `find_level:${p.key}`,
-      type: 'find_level',
-      ...ref(p),
-      ...seriesFor(model, p),
-      half,
-      ...(half && mid ? { upToQuestion: mid } : {}),
-      minutes: half ? Math.ceil(full / 2) : full,
-    };
-  }
-  const due = timedDue({
-    examDate: p.date!,
-    dayISO: model.todayISO,
-    lastWhole: lastWholePaperDay(model, p),
-    nearest,
-    studyDays,
-  });
-  if (!due) return null;
-  return { id: `timed:${p.key}`, type: 'timed', ...ref(p), ...seriesFor(model, p), minutes: full };
+  const half = full > minutesLeft;
+  const mid = p.paper.questionCount ? Math.ceil(p.paper.questionCount / 2) : undefined;
+  return {
+    id: `find_level:${p.key}`,
+    type: 'find_level',
+    ...ref(p),
+    ...seriesFor(model, p),
+    half,
+    ...(half && mid ? { upToQuestion: mid } : {}),
+    minutes: half ? Math.ceil(full / 2) : full,
+  };
 }
 
 export type RankedDrill = { paper: PaperMarks; topicId: string; score: number };
@@ -320,7 +333,7 @@ export type ExamRow = {
 /** "One row per dated, visible paper, nearest first" (§4.5). Exams today are included. */
 export function buildExamRows(
   model: MarksModel,
-  options: Pick<TodayOptions, 'studyDays'>,
+  options: Pick<TodayOptions, 'studyDays' | 'skipTimed'>,
 ): ExamRow[] {
   const dated = model.papers
     .map((p, i) => ({ p, i }))
@@ -333,7 +346,8 @@ export function buildExamRows(
     let nextTimed: string | null = null;
     if (!findLevelFirst) {
       const lastWhole = lastWholePaperDay(model, paper);
-      for (let day = model.todayISO; day < paper.date!; day = addDays(day, 1)) {
+      const from = options.skipTimed ? addDays(model.todayISO, 1) : model.todayISO;
+      for (let day = from; day < paper.date!; day = addDays(day, 1)) {
         // Nearest on that day = no other exam between that day and this one.
         const nearest = dated.find((p) => p.date! > day) === paper;
         if (

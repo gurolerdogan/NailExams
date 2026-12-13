@@ -21,7 +21,10 @@ import { clearedAt, isRedoDue, wonBackFor } from './redo';
  */
 
 export const HALF_LIFE_DAYS = 28;
-/** Recency-weighted marks needed before a paper bar / topic score is shown. */
+/**
+ * Marks needed before a paper bar / topic score is shown. Plain marks, not recency-weighted: once a
+ * % is shown, time alone never takes it away (deleting logs can).
+ */
 export const PAPER_EVIDENCE = 20;
 export const TOPIC_EVIDENCE = 6;
 /** Whole paper, topic with no dropped marks: weak evidence that it's fine. */
@@ -221,7 +224,7 @@ function paperEvidence(entries: MarkEntry[], todayISO: string) {
     available += e.available;
   }
   const state: EvidenceState =
-    entries.length === 0 ? 'none' : mass >= PAPER_EVIDENCE - EPS ? 'shown' : 'early';
+    entries.length === 0 ? 'none' : available >= PAPER_EVIDENCE ? 'shown' : 'early';
   const percent = state === 'shown' ? toPercent(earnedW / mass) : null;
   return {
     state,
@@ -230,7 +233,7 @@ function paperEvidence(entries: MarkEntry[], todayISO: string) {
     mass,
     earned,
     available,
-    marksToShow: state === 'shown' ? 0 : Math.ceil(PAPER_EVIDENCE - mass - EPS),
+    marksToShow: state === 'shown' ? 0 : PAPER_EVIDENCE - available,
   };
 }
 
@@ -240,13 +243,14 @@ function scoreTopics(
   entries: MarkEntry[],
 ): Map<string, TopicScore> {
   const paperTopicIds = new Map(papers.map((p) => [p.key, p.topics.map((t) => t.id)]));
-  const sums = new Map<string, { earned: number; mass: number }>();
+  const sums = new Map<string, { earned: number; mass: number; raw: number }>();
   for (const e of entries) {
     const r = recencyWeight(ageDays(e.ts, input.todayISO));
     for (const s of topicSlices(e, paperTopicIds.get(paperKey(e.subjectId, e.paperId)) ?? [])) {
-      const cur = sums.get(s.topicId) ?? { earned: 0, mass: 0 };
+      const cur = sums.get(s.topicId) ?? { earned: 0, mass: 0, raw: 0 };
       cur.earned += r * s.earned;
       cur.mass += r * s.available;
+      cur.raw += s.available;
       sums.set(s.topicId, cur);
     }
   }
@@ -257,12 +261,12 @@ function scoreTopics(
   }
   return new Map(
     input.topics.map((t) => {
-      const { earned, mass } = sums.get(t.id) ?? { earned: 0, mass: 0 };
+      const { earned, mass, raw } = sums.get(t.id) ?? { earned: 0, mass: 0, raw: 0 };
       const score = mass > 0 ? earned / mass : 0;
       const state: EvidenceState =
-        mass <= 0 ? 'none' : mass >= TOPIC_EVIDENCE - EPS ? 'shown' : 'early';
+        mass <= 0 ? 'none' : raw >= TOPIC_EVIDENCE - EPS ? 'shown' : 'early';
       const base = leakPrior(t.confidence, latestBlurt.get(t.id), input.todayISO);
-      const w = Math.min(1, mass / TOPIC_EVIDENCE);
+      const w = Math.min(1, raw / TOPIC_EVIDENCE);
       const prior = w * (1 - score) + (1 - w) * base;
       const leak = mass - earned;
       return [

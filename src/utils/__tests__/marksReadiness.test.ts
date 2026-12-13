@@ -50,7 +50,7 @@ describe('worked example, ux.md §2.4', () => {
     expect(s).toMatchObject({ state: 'early', percent: null, leak: 0 });
     expect(s.mass).toBeCloseTo(1.6, 1);
     // §2.6 blend: w·(1−score) + (1−w)·0.5, ranked at 20× (ruling 2)
-    expect(s.prior).toBeCloseTo((1 - s.mass / 6) * 0.5, 6);
+    expect(s.prior).toBeCloseTo((1 - 2 / 6) * 0.5, 6);
     expect(s.need).toBeCloseTo(20 * s.prior, 6);
   });
 
@@ -78,6 +78,24 @@ describe('paper states', () => {
     });
     const m20 = model({ entries: [entry({ earned: 20, available: 20 })] });
     expect(paperOf(m20, 'wma13')).toMatchObject({ state: 'shown', percent: 100 });
+  });
+
+  it('time alone never takes a shown % away; deleting logs can', () => {
+    const e = entry({
+      earned: 14,
+      available: 20,
+      ts: at(200),
+      topicTags: [{ topicId: CHAIN, lost: 6 }],
+    });
+    const old = model({ entries: [e] });
+    expect(paperOf(old, 'wma13')).toMatchObject({ state: 'shown', percent: 70, marksToShow: 0 });
+    expect(old.topicScores.get(CHAIN)).toMatchObject({ state: 'shown', percent: 70 });
+    const ten = entry({ available: 10, ts: at(200) });
+    expect(paperOf(model({ entries: [ten, ten] }), 'wma13').state).toBe('shown');
+    expect(paperOf(model({ entries: [ten] }), 'wma13')).toMatchObject({
+      state: 'early',
+      marksToShow: 10,
+    });
   });
 
   it('a hidden paper counts for nothing outside its own row; un-hiding brings it back', () => {

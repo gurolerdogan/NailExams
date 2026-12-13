@@ -20,6 +20,8 @@ export type TodayView = {
   items: { item: TodayItem; done: boolean }[];
   /** "Today: all done. Nice." */
   allDone: boolean;
+  /** The timed paper was put off today. Pass it to buildExamRows as `skipTimed`. */
+  timedOff: boolean;
   model: MarksModel;
 };
 
@@ -50,6 +52,7 @@ export function resolveToday(snapshot: TodaySnapshot, model: MarksModel): TodayV
     plan: snapshot.plan,
     items,
     allDone: loggable.length > 0 && loggable.every((i) => i.done),
+    timedOff: !!snapshot.timedOff,
     model,
   };
 }
@@ -59,7 +62,19 @@ export function resolveToday(snapshot: TodaySnapshot, model: MarksModel): TodayV
  * when the day, the minutes, the study days, or the papers and their dates change (items already
  * done stay at the top), or when nothing is left because every redo was snoozed.
  */
-export async function ensureToday(now: Date = new Date()): Promise<TodayView> {
+export function ensureToday(now: Date = new Date()): Promise<TodayView> {
+  return todayView(now, false);
+}
+
+/**
+ * "Not now" on a timed paper: it goes, today fills up with the usual items (what's done stays), and
+ * it is offered again on the next study day. Does nothing when there is no timed paper left to do.
+ */
+export function putOffTimed(now: Date = new Date()): Promise<TodayView> {
+  return todayView(now, true);
+}
+
+async function todayView(now: Date, putOff: boolean): Promise<TodayView> {
   const [model, config, prev] = await Promise.all([
     loadMarksModel(now),
     loadPlanConfig(),
@@ -69,7 +84,8 @@ export async function ensureToday(now: Date = new Date()): Promise<TodayView> {
   const key = inputsKey(model, minutes, config.studyDays);
   const sameDay = prev?.plan.date === model.todayISO ? prev : null;
   const current = sameDay ? resolveToday(sameDay, model) : null;
-  if (sameDay && current && sameDay.inputsKey === key) {
+  const puttingOff = putOff && !!current?.items.some((i) => i.item.type === 'timed' && !i.done);
+  if (sameDay && current && sameDay.inputsKey === key && !puttingOff) {
     if (current.items.length > 0 || sameDay.plan.kind === 'rest') return current;
   }
 
@@ -81,12 +97,20 @@ export async function ensureToday(now: Date = new Date()): Promise<TodayView> {
     : prev && prev.plan.date === addDays(model.todayISO, -1)
       ? drillTopics(prev.plan.items)
       : [];
+  const timedOff = puttingOff || !!sameDay?.timedOff;
   const snapshot: TodaySnapshot = {
-    plan: buildToday(model, { minutes, studyDays: config.studyDays, yesterdayTopicIds, done }),
+    plan: buildToday(model, {
+      minutes,
+      studyDays: config.studyDays,
+      yesterdayTopicIds,
+      done,
+      skipTimed: timedOff,
+    }),
     builtAt: now.getTime(),
     inputsKey: key,
     doneIds: done.map((i) => i.id),
     yesterdayTopicIds,
+    ...(timedOff ? { timedOff } : {}),
   };
   await setJson(STORAGE_KEYS.todayV1, snapshot);
   return resolveToday(snapshot, model);

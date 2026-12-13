@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { ensureToday, previewDay, type TodayView } from '../todayService';
+import { ensureToday, previewDay, putOffTimed, type TodayView } from '../todayService';
 import { addMarkEntry, recordRedoTry, snoozeRedo } from '../../marks/marksService';
 import { saveProfile, saveSubjects, saveTopics } from '../../storage/nailexamsStorage';
 import { loadPlanConfig, savePlanConfig } from '../../storage/planStorage';
@@ -103,6 +103,21 @@ it("snoozed redos leave the list and it refills; yesterday's drills aren't repea
   const done = await todayAt(dec(16, 1));
   expect(types(done)).toEqual(['redo*']);
   expect(done.allDone).toBe(true);
+});
+
+it('"Not now" on a timed paper refills the day; it comes back the next day', async () => {
+  await log();
+  expect(types(await todayAt(dec(20)))).toEqual(['timed']);
+  setNow(dec(20, 1));
+  const off = await putOffTimed(dec(20, 1));
+  expect(off.timedOff).toBe(true);
+  expect(types(off)).toEqual(['redo']);
+  expect(await putOffTimed(dec(20, 2))).toEqual(off); // nothing left to put off
+  await savePlanConfig({ ...(await loadPlanConfig()), minutesPerDay: 90 });
+  expect(types(await todayAt(dec(20, 3)))).toEqual(['redo', 'drill', 'drill']); // stays off today
+  const next = await todayAt(dec(21));
+  expect(types(next)[0]).toBe('timed');
+  expect(next.timedOff).toBe(false);
 });
 
 it('previewDay looks ahead without storing anything', async () => {

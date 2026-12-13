@@ -42,12 +42,19 @@ export function seriesLabel(series: string): string {
   return name ? `${name} ${series.slice(0, 4)}` : series;
 }
 
-/** Newest series not yet logged as a whole paper; undefined when every one has been. */
+/** Boards hold back recent papers, so we only suggest a series once it is this old. */
+const SUGGEST_AFTER_YEARS = 1;
+
+/**
+ * Newest series that is at least 12 months old and not yet logged as a whole paper; undefined when
+ * there is none. Newer ones are still in seriesOptions() (students may have them from school).
+ */
 export function suggestSeries(
   paper: Pick<Paper, 'seriesPattern' | 'firstSeries'>,
   loggedWholeSeries: Iterable<string>,
   todayISO: string,
 ): string | undefined {
   const done = new Set(loggedWholeSeries);
-  return seriesOptions(paper, todayISO).find((s) => !done.has(s));
+  const newest = `${Number(todayISO.slice(0, 4)) - SUGGEST_AFTER_YEARS}${todayISO.slice(4, 7)}`;
+  return seriesOptions(paper, todayISO).find((s) => s <= newest && !done.has(s));
 }

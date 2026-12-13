@@ -25,10 +25,13 @@ describe('series', () => {
     expect(seriesOptions({}, '2026-06-30')[0]).toBe('2025-06');
   });
 
-  it('suggests the newest one not logged yet', () => {
-    const paper = { seriesPattern: 'ial' as const, firstSeries: '2026-06' };
-    expect(suggestSeries(paper, ['2026-10'], TODAY)).toBe('2026-06');
-    expect(suggestSeries(paper, ['2026-10', '2026-06'], TODAY)).toBeUndefined();
+  it('suggests the newest one at least 12 months old and not logged yet', () => {
+    const paper = { seriesPattern: 'ial' as const, firstSeries: '2025-06' };
+    expect(seriesOptions(paper, TODAY)[0]).toBe('2026-10'); // still in the picker
+    expect(suggestSeries(paper, [], TODAY)).toBe('2025-10');
+    expect(suggestSeries(paper, [], '2027-01-05')).toBe('2026-01');
+    expect(suggestSeries(paper, ['2025-10'], TODAY)).toBe('2025-06');
+    expect(suggestSeries(paper, ['2025-10', '2025-06'], TODAY)).toBeUndefined();
     expect(seriesLabel('2024-01')).toBe('Jan 2024');
   });
 });
