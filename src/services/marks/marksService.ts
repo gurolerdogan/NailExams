@@ -206,6 +206,16 @@ export async function recordRedoTry(
   });
 }
 
+/**
+ * Undo for recordRedoTry ("Got full marks" tapped by mistake): `before` is the item as it was,
+ * `after` the one recordRedoTry returned. Does nothing once something else has happened to it.
+ */
+export async function undoRedoTry(before: RedoItem, after: RedoItem): Promise<void> {
+  await changeRedo(before.id, (cur) =>
+    cur.updatedAt === after.updatedAt ? { item: before, result: undefined } : null,
+  );
+}
+
 /** "Not now". Returns the new due date. */
 export async function snoozeRedo(
   item: Pick<RedoItem, 'id' | 'subjectId' | 'paperId'>,

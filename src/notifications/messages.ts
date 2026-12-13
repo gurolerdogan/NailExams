@@ -44,6 +44,12 @@ export const EXTRA_REMINDERS: NotificationMessage[] = [
   { title: 'NailExams', body: 'Your reminder: a few questions whenever you’re ready.' },
 ];
 
+/** A timed paper's countdown ended (paperAlarm.ts). Neutral: it can show on a locked screen. */
+export const PAPER_END: NotificationMessage = {
+  title: "Time's up",
+  body: "Log your marks when you're ready.",
+};
+
 /** Weekly summary, Sunday 8pm, when marks were banked that week. Never a score or a %. */
 export const WEEKLY_SUMMARY: NotificationMessage[] = [
   { title: 'Your week in NailExams', body: '{banked} mark{bs} banked. Tap to see your week.' },

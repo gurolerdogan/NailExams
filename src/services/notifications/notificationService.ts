@@ -14,6 +14,7 @@ import { ensureToday, previewDay } from '../today/todayService';
 import { EXTRA_REMINDERS } from '../../notifications/messages';
 import { examDatesForEndOfExams } from '../../utils/examDates';
 import { loadActivity } from './activity';
+import { cancelPaperAlarm } from './paperAlarm';
 import { todaySummary } from './todayReminder';
 import {
   buildExtraSchedule,
@@ -113,8 +114,9 @@ export async function requestNotificationPermissions(): Promise<boolean> {
   return status === 'granted';
 }
 
-/** Cancels every NailExams reminder (logout). */
+/** Cancels every NailExams notification (logout): reminders and a timed paper's alert. */
 export function cancelAllReminders(): Promise<void> {
+  void cancelPaperAlarm();
   return serial(() => cancelWhere(isOurs));
 }
 

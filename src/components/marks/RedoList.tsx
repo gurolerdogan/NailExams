@@ -16,10 +16,11 @@ import {
   recordRedoTry,
   removeRedo,
   snoozeRedo,
+  undoRedoTry,
   undoRemoveRedo,
   validateMarks,
 } from '../../services/marks/marksService';
-import { mutateMarks, onMarksChanged } from '../../services/storage/marksStorage';
+import { onMarksChanged } from '../../services/storage/marksStorage';
 import type { RedoItem } from '../../types/marks';
 import { daysBetween } from '../../utils/examDates';
 import { paperRowFor, redoList } from '../../utils/marksReadiness';
@@ -38,21 +39,6 @@ type Props = {
   onClose: () => void;
   onToast: (toast: ToastMessage) => void;
 };
-
-/**
- * Puts an item back as it was before a try ("Got full marks" tapped by mistake). Only when that try
- * is still the last thing that happened to it.
- */
-async function undoTry(before: RedoItem, after: RedoItem): Promise<void> {
-  await mutateMarks((s) =>
-    s.redoItems.some((i) => i.id === before.id && i.updatedAt === after.updatedAt)
-      ? {
-          state: { ...s, redoItems: s.redoItems.map((i) => (i.id === before.id ? before : i)) },
-          result: undefined,
-        }
-      : null,
-  );
-}
 
 export default function RedoList({ params, onClose, onToast }: Props) {
   const { theme } = useTheme();
@@ -117,7 +103,7 @@ export default function RedoList({ params, onClose, onToast }: Props) {
             ? TOAST_COPY.nice(outcome.backInDays)
             : TOAST_COPY.dropped(outcome.backInDays),
         onUndo: async () => {
-          await undoTry(item, out.item);
+          await undoRedoTry(item, out.item);
           return null;
         },
       });

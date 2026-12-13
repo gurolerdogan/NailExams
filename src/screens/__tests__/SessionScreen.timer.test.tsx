@@ -111,6 +111,14 @@ const mockOpenLogMarks = jest.fn();
 jest.mock('../../navigation/marksLauncher', () => ({
   openLogMarks: (p: unknown) => mockOpenLogMarks(p),
 }));
+let mockCanAlert = true;
+const mockArm = jest.fn(async (..._a: unknown[]) => mockCanAlert);
+const mockCancelAlarm = jest.fn(async () => {});
+jest.mock('../../services/notifications/paperAlarm', () => ({
+  canAlertAtPaperEnd: async () => mockCanAlert,
+  armPaperAlarm: (...a: unknown[]) => mockArm(...a),
+  cancelPaperAlarm: () => mockCancelAlarm(),
+}));
 // Real featureFlags module; fake PostHog client so we can deliver flags mid-session.
 let mockFlag: boolean | undefined;
 let mockFlagCb: (() => void) | null = null;
@@ -146,6 +154,9 @@ beforeEach(() => {
   jest.setSystemTime(new Date(2026, 11, 7, 18, 0, 0));
   mockParams = mockTopicParams;
   mockOpenLogMarks.mockClear();
+  mockCanAlert = true;
+  mockArm.mockClear();
+  mockCancelAlarm.mockClear();
   mockNav.goBack.mockClear();
   mockParentNavigate.mockClear();
   mockFlag = undefined;
@@ -232,12 +243,14 @@ async function appState(s: 'active' | 'inactive' | 'background'): Promise<void> 
     appStateHandler?.(s);
   });
 }
+let mounted: ReactTestRenderer | null = null;
 async function render(): Promise<ReactTestInstance> {
   let r!: ReactTestRenderer;
   await act(async () => {
     r = TestRenderer.create(<SessionScreen />);
   });
   await act(async () => {});
+  mounted = r;
   return r.root;
 }
 const lastStart = () => timerStarts[timerStarts.length - 1];
@@ -709,5 +722,81 @@ describe('timed paper', () => {
     await press(root, "Stop, don't log it");
     expect(mockOpenLogMarks).not.toHaveBeenCalled();
     expect(mockNav.goBack).toHaveBeenCalled();
+  });
+
+  describe("the time's up alert", () => {
+    const MIN = 60_000;
+    const endOf = (call: number) => (mockArm.mock.calls[call][1] as number) - Date.now();
+
+    it('is set on Start, dropped on pause, set for the new end on resume', async () => {
+      mockParams = p1;
+      const root = await render();
+      expect(mockArm).not.toHaveBeenCalled();
+      await press(root, 'Start');
+      expect(mockArm.mock.calls[0][0]).toEqual({
+        subjectId: 'm1',
+        paperId: '7357-1',
+        series: '2024-06',
+      });
+      expect(endOf(0)).toBe(120 * MIN - 1000);
+      expect(hasText(root, "You'll get a notification when time's up")).toBe(true);
+      await runFor(10 * 60);
+      await press(root, '⏸');
+      expect(mockCancelAlarm).toHaveBeenCalledTimes(1);
+      await runFor(5 * 60);
+      await press(root, '▶');
+      expect(endOf(1)).toBe(110 * MIN - 1000);
+    });
+
+    it('rings by itself at the end, and is cleared on leaving', async () => {
+      mockParams = p1;
+      const root = await render();
+      await press(root, 'Start');
+      await runFor(120 * 60);
+      expect(hasText(root, 'Mark it with the mark scheme')).toBe(true);
+      // Not cancelled at zero: that could silence it in the same second it is due.
+      expect(mockCancelAlarm).not.toHaveBeenCalled();
+      act(() => mounted!.unmount());
+      expect(mockCancelAlarm).toHaveBeenCalledTimes(1);
+    });
+
+    it('is dropped on "Finished early" and on leaving mid-paper', async () => {
+      mockParams = p1;
+      const root = await render();
+      await press(root, 'Start');
+      await press(root, 'Finished early');
+      expect(mockCancelAlarm).toHaveBeenCalledTimes(1);
+
+      const again = await render();
+      await press(again, 'Start');
+      act(() => mounted!.unmount());
+      expect(mockCancelAlarm).toHaveBeenCalledTimes(2);
+    });
+
+    it('not allowed: the screen says so, the timer still runs, and turning it on is picked up', async () => {
+      mockCanAlert = false;
+      mockParams = p1;
+      const root = await render();
+      expect(hasText(root, "you won't get an alert")).toBe(true);
+      await press(root, 'Start');
+      expect(timerStarts).toEqual([120 * 60 - 1]);
+      expect(hasText(root, "you won't get an alert")).toBe(true);
+
+      await appState('background'); // iOS Settings
+      suspendFor(60);
+      mockCanAlert = true;
+      await appState('active');
+      expect(hasText(root, "you won't get an alert")).toBe(false);
+      expect(endOf(1)).toBe(119 * MIN - 1000);
+    });
+
+    it('topic sessions never set or cancel one', async () => {
+      const root = await render();
+      await press(root, 'Time it');
+      await runFor(60);
+      act(() => mounted!.unmount());
+      expect(mockArm).not.toHaveBeenCalled();
+      expect(mockCancelAlarm).not.toHaveBeenCalled();
+    });
   });
 });

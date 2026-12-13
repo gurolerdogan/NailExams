@@ -7,12 +7,13 @@ import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-c
 import AuthNavigator from './AuthNavigator';
 import OnboardingNavigator from './OnboardingNavigator';
 import TabNavigator from './TabNavigator';
+import { openLogMarks } from './marksLauncher';
 import { navigationRef } from './navigationRef';
 import { useAuth } from '../context/AuthContext';
 import LoadingScreen from '../components/LoadingScreen';
 import MarksHost, { type MarksHostHandle } from '../components/marks/MarksHost';
 import WalkthroughScreen from '../screens/WalkthroughScreen';
-import { loadTopics } from '../services/storage/nailexamsStorage';
+import { loadSubjects, loadTopics } from '../services/storage/nailexamsStorage';
 import { logEvent } from '../services/logging/logEvent';
 import { cancelAllReminders, rescheduleAll } from '../services/notifications/notificationService';
 import { resolveTapTarget, tapType } from '../services/notifications/notificationTap';
@@ -79,14 +80,20 @@ export default function RootNavigator() {
     const data = pendingTap.current;
     pendingTap.current = null;
     void (async () => {
-      const topics = await loadTopics();
+      const [topics, subjects] = await Promise.all([loadTopics(), loadSubjects()]);
       const target = resolveTapTarget(data, new Set(topics.map((t) => t.id)));
       if (!navigationRef.isReady()) return;
-      // Never yank a student out of a running session.
+      // Never yank a student out of a running session. ("Time's up" lands here too while its timer
+      // is still open: that screen has caught up with the clock and says the paper is done.)
       if (navigationRef.getCurrentRoute()?.name === 'Session') return;
       // …or out of a half-typed log.
       if (marksHost.current?.makeWay() === false) return;
-      if (target.kind === 'session') {
+      if (target.kind === 'paperEnd') {
+        const { minutes, ...paper } = target.paper;
+        if (subjects.some((s) => s.id === paper.subjectId)) {
+          openLogMarks({ ...paper, entryPoint: 'today', kind: minutes ? 'quick' : 'paper' });
+        } else navigationRef.navigate('Home', { screen: 'HomeMain' });
+      } else if (target.kind === 'session') {
         navigationRef.navigate('Practice', {
           screen: 'Session',
           initial: false,

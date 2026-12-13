@@ -254,10 +254,6 @@ function createStyles(theme: Theme) {
   };
 }
 
-/** What the reminder says now (the row's own hint still describes the old topic plan). */
-const REMINDER_ON_HINT =
-  "Names what's on Today, plus a Sunday summary. Moves to when you usually log.";
-
 export default function SettingsScreen({ navigation }: Props) {
   const { theme } = useTheme();
   const { user, profile, subjects, logout, refreshOnboarding, refreshUserData } = useAuth();
@@ -332,7 +328,7 @@ export default function SettingsScreen({ navigation }: Props) {
     return `${displayH}:${String(m).padStart(2, '0')} ${period}`;
   };
 
-  const rowState = reminderRowState({
+  const reminderRow = reminderRowState({
     mainEnabled: notifSettings.mainEnabled,
     permission,
     remindersOver: remindersAreOver(
@@ -345,7 +341,6 @@ export default function SettingsScreen({ navigation }: Props) {
     ),
     timeLabel: formatTime(Math.floor(usualMinutes / 60), usualMinutes % 60),
   });
-  const reminderRow = rowState.on ? { ...rowState, hint: REMINDER_ON_HINT } : rowState;
 
   // The main toggle also controls the Sunday weekly summary (founder, DECISIONS batch 4).
   const toggleMain = async () => {

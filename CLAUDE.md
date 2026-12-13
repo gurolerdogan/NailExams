@@ -43,6 +43,9 @@ topic sessions. Sections below marked "(pre-beta)" describe code and data that a
   (`notifications/todayReminder.ts`), then generic copy. Rest days come from `studyDays`. Activity
   (`notifications/activity.ts`) = logs, redo tries, blurts and ratings. Payload is `{ type }` only and a tap
   opens Ready. Rebuilt on `onMarksChanged()` too. The weekly summary counts marks banked / won back, never a score.
+- **"Time's up"** (`notifications/paperAlarm.ts`, id `ne-paper-end`): one notification for the end of a timed
+  paper. Set on start / resume, cancelled on pause, finish early, leaving and sign-out (not at zero, so it can
+  ring). Not a reminder: rebuilds and the back-off ignore it. Tap → the open timer, else that paper's log.
 - **Edit subjects**: `saveSubjects()` deletes the marks of subjects that are gone, so a removal or board switch with
   marks, ratings or blurts always asks first. Being in the old plan no longer blocks removal.
 - **Analytics**: marks events only through `services/marks/markEvents.ts` builders (counts and buckets).

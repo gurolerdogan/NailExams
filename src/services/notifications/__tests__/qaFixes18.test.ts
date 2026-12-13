@@ -278,6 +278,9 @@ describe('bug 4: Settings row tells the truth', () => {
       on: true,
       action: 'toggle',
     });
+    expect(r.hint).toBe(
+      "Names what's on Today, plus a Sunday summary. Moves to when you usually log.",
+    );
   });
 
   it('iOS permission denied → Off, says why, and taps through to iOS Settings', () => {

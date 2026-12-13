@@ -7,6 +7,7 @@ import {
   removeRedo,
   restoreMarkEntry,
   snoozeRedo,
+  undoRedoTry,
   undoRemoveRedo,
   updateMarkEntry,
   validateMarks,
@@ -159,6 +160,18 @@ describe('logs and their redo items', () => {
     expect(await recordRedoTry(item, 26)).toBeNull();
     await undoRemoveRedo(item.id);
     expect((await loadRedoItems())[0]).toMatchObject({ status: 'open', step: 1 });
+  });
+
+  it('undoing a redo try puts the item back, unless something happened to it since', async () => {
+    const [item] = (await addMarkEntry(draft())).redo;
+    const first = (await recordRedoTry(item, 26))!;
+    await undoRedoTry(item, first.item);
+    expect(await loadRedoItems()).toEqual([item]);
+
+    const second = (await recordRedoTry(item, 26))!;
+    const changed = { ...second.item, updatedAt: second.item.updatedAt + 1 };
+    await undoRedoTry(item, changed); // a stale Undo
+    expect(await loadRedoItems()).toEqual([second.item]);
   });
 });
 

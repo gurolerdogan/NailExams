@@ -47,6 +47,11 @@ import { shareCardImage } from '../components/share/shareCard';
 import type { AppTabParamList } from '../navigation/TabNavigator';
 import type { PracticeStackParamList } from '../navigation/PracticeNavigator';
 import { openLogMarks } from '../navigation/marksLauncher';
+import {
+  armPaperAlarm,
+  canAlertAtPaperEnd,
+  cancelPaperAlarm,
+} from '../services/notifications/paperAlarm';
 import { BETA_ALL_FREE } from '../constants/beta';
 import { SESSION_COPY as COPY, durationLabel } from '../constants/sessionCopy';
 import { getPapers, paperShortLabel, WHOLE_SUBJECT_PAPER } from '../data/paperMap';
@@ -237,6 +242,14 @@ function createStyles(theme: Theme) {
     tipText: { fontSize: 12, color: '#633806', lineHeight: 18, flex: 1 },
 
     bgHint: { fontSize: 10, color: theme.colors.textMuted, textAlign: 'center', marginBottom: 8 },
+
+    noAlert: { alignItems: 'center', gap: 6, marginBottom: 12 },
+    noAlertText: {
+      fontSize: 12,
+      lineHeight: 17,
+      color: theme.colors.textSecondary,
+      textAlign: 'center',
+    },
 
     finishLink: { alignItems: 'center', paddingVertical: 8 },
     finishLinkText: {
@@ -774,10 +787,51 @@ export default function SessionScreen() {
     }, 1000);
   }
 
+  // ── "Time's up" alert (timed papers only). Beside the countdown: it never changes it. ──
+  /** null = not known yet. False = no notification will come, and the screen says so. */
+  const [willAlert, setWillAlert] = useState<boolean | null>(null);
+  const alarmArmed = useRef(false);
+  const armAlarm = (secs: number) => {
+    if (!timed) return;
+    alarmArmed.current = true;
+    const { subjectId: sid, paperId, series, minutes } = timed;
+    const info = {
+      subjectId: sid,
+      paperId,
+      ...(series ? { series } : {}),
+      ...(minutes ? { minutes } : {}),
+    };
+    void armPaperAlarm(info, Date.now() + secs * 1000).then((ok) => {
+      // Cancelled meanwhile (paused, left): says nothing about permission.
+      if (alarmArmed.current) setWillAlert(ok);
+    });
+  };
+  const armAlarmRef = useRef(armAlarm);
+  armAlarmRef.current = armAlarm;
+  const cancelAlarm = () => {
+    if (!alarmArmed.current) return; // never cancel one this screen didn't set
+    alarmArmed.current = false;
+    void cancelPaperAlarm();
+  };
+
+  // Told before they press Start.
+  useEffect(() => {
+    if (!timed) return;
+    let live = true;
+    void canAlertAtPaperEnd().then((ok) => {
+      if (live) setWillAlert(ok);
+    });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionKey]);
+
   // Clean up on unmount
   useEffect(
     () => () => {
       stopTick();
+      cancelAlarm();
     },
     [],
   );
@@ -786,6 +840,7 @@ export default function SessionScreen() {
   // State is already reset synchronously above (prevKey pattern).
   useEffect(() => {
     stopTick();
+    cancelAlarm();
     updateTimerDisplay(25 * 60);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionKey]);
@@ -823,7 +878,10 @@ export default function SessionScreen() {
           if (remaining <= 0) {
             stopTick();
             setPhase(afterTimerRef.current);
-          } else startTickFrom(remaining);
+          } else {
+            startTickFrom(remaining);
+            armAlarmRef.current(remaining); // notifications may have just been turned on
+          }
         }
       }
     });
@@ -1209,6 +1267,7 @@ export default function SessionScreen() {
   const startTimer = () => {
     setPhase('running');
     startTickFrom(Math.max(0, timerDuration - 1));
+    armAlarm(Math.max(0, timerDuration - 1));
   };
 
   if (timed ? !subject : !topic) {
@@ -1230,6 +1289,19 @@ export default function SessionScreen() {
   const tileTitle = timed
     ? [paperName, timed.series ? seriesLabel(timed.series) : null].filter(Boolean).join(' · ')
     : (topic?.name ?? '');
+
+  const noAlertNote = (
+    <View style={styles.noAlert}>
+      <Text style={styles.noAlertText}>{COPY.noAlert}</Text>
+      <Pressable
+        onPress={() => void Linking.openSettings()}
+        hitSlop={10}
+        accessibilityRole="button"
+      >
+        <Text style={styles.finishLinkText}>{COPY.openSettings}</Text>
+      </Pressable>
+    </View>
+  );
 
   return (
     <>
@@ -1271,6 +1343,7 @@ export default function SessionScreen() {
                   <Text style={styles.timedBody}>
                     {timed.minutes ? COPY.timingBody : COPY.timedBody}
                   </Text>
+                  {willAlert === false && noAlertNote}
                   <Pressable
                     style={styles.startBtn}
                     onPress={startTimer}
@@ -1358,6 +1431,7 @@ export default function SessionScreen() {
                               : 0;
                           const remaining = Math.max(0, pausedRemaining.current - elapsed);
                           stopTick();
+                          cancelAlarm();
                           currentRemaining.current = remaining;
                           // Settle the odometer on the whole second resume will start from, so a pause
                           // mid-roll doesn't freeze a half-scrolled digit (same snap resume does).
@@ -1366,6 +1440,7 @@ export default function SessionScreen() {
                         } else {
                           setPhase('running');
                           startTickFrom(currentRemaining.current);
+                          armAlarm(currentRemaining.current);
                         }
                       }}
                       style={styles.timerPauseBtn}
@@ -1389,7 +1464,13 @@ export default function SessionScreen() {
                     </View>
                   )}
 
-                  <Text style={styles.bgHint}>{COPY.background}</Text>
+                  {timed && willAlert === false ? (
+                    noAlertNote
+                  ) : (
+                    <Text style={styles.bgHint}>
+                      {timed && willAlert ? COPY.backgroundAlert : COPY.background}
+                    </Text>
+                  )}
 
                   {pastPapers && (
                     <Pressable
@@ -1404,6 +1485,7 @@ export default function SessionScreen() {
                   <Pressable
                     onPress={() => {
                       stopTick();
+                      cancelAlarm();
                       setPhase(afterTimer);
                     }}
                     style={styles.exitBtn}

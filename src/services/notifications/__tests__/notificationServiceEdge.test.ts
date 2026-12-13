@@ -119,7 +119,15 @@ describe('iOS 64 pending-notification cap', () => {
   it("never cancels notifications that aren't ours", async () => {
     mockExisting = [{ identifier: 'some-other-lib' }, { identifier: 'ne-main-3' }];
     await cancelAllReminders();
-    expect(mockCancel.mock.calls.map((c) => c[0])).toEqual(['ne-main-3']);
+    expect(mockCancel.mock.calls.map((c) => c[0]).sort()).toEqual(['ne-main-3', 'ne-paper-end']);
+  });
+
+  it("a rebuild leaves a timed paper's alert alone; signing out clears it", async () => {
+    mockExisting = [{ identifier: 'ne-paper-end' }, { identifier: 'ne-main-0' }];
+    await rescheduleAll();
+    expect(mockCancel).not.toHaveBeenCalledWith('ne-paper-end');
+    await cancelAllReminders();
+    expect(mockCancel).toHaveBeenCalledWith('ne-paper-end');
   });
 });
 
