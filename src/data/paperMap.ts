@@ -30,6 +30,14 @@ export type Paper = {
   durationMins?: number;
   /** Catalogue topic names in this paper, or 'ALL' for a synoptic / whole-subject paper. */
   topics: string[] | 'ALL';
+  /** 2.0 beta: marks on the whole paper (prefills "Total … / 75"). */
+  totalMarks?: number;
+  /** Typical number of questions (question pills, "Half of it: Q1–4"). */
+  questionCount?: number;
+  /** Which exam series exist: 'ial' = Jan/Jun/Oct, 'uk' = Jun + Nov 2020/2021. See utils/series.ts. */
+  seriesPattern?: 'ial' | 'uk';
+  /** First series of this spec, 'YYYY-MM'. */
+  firstSeries?: string;
 };
 
 export const WHOLE_SUBJECT_PAPER_ID = 'all';
