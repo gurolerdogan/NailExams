@@ -15,20 +15,10 @@ export function tapType(data: unknown): TapType {
 }
 
 /**
- * @param existingTopicIds topics on this device now; a tapped topic that was since
- *   removed falls back to Home instead of opening an empty session.
+ * Reminders open Ready, where "Next up" is the thing they named. Reminders scheduled by a version
+ * before the mark bank still carry a topic from the old plan: it is ignored on purpose.
+ * (RootNavigator still handles 'session', so a later version can deep-link again.)
  */
-export function resolveTapTarget(data: unknown, existingTopicIds: Set<string>): TapTarget {
-  const d = (data ?? {}) as { type?: unknown; topicId?: unknown; subjectId?: unknown };
-  const type = tapType(d);
-  if (type === 'weekly') return { kind: 'weeklyCard' };
-  if (
-    type === 'reminder' &&
-    typeof d.topicId === 'string' &&
-    typeof d.subjectId === 'string' &&
-    existingTopicIds.has(d.topicId)
-  ) {
-    return { kind: 'session', topicId: d.topicId, subjectId: d.subjectId };
-  }
-  return { kind: 'home' };
+export function resolveTapTarget(data: unknown, _existingTopicIds?: Set<string>): TapTarget {
+  return tapType(data) === 'weekly' ? { kind: 'weeklyCard' } : { kind: 'home' };
 }

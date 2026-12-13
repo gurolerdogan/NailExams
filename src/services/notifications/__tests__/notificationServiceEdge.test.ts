@@ -37,7 +37,14 @@ jest.mock('../../storage/notificationStorage', () => ({
 }));
 let mockAttempts: unknown[] = [];
 let mockProfile: unknown = null;
-jest.mock('../../storage/planStorage', () => ({ loadPlan: jest.fn(async () => null) }));
+jest.mock('@react-native-async-storage/async-storage', () =>
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+jest.mock('../../storage/planStorage', () => ({
+  loadPlan: jest.fn(async () => null),
+  loadPlanConfig: jest.fn(async () => ({ studyDays: [0, 1, 2, 3, 4, 5, 6] })),
+}));
 jest.mock('../../storage/practiceStorage', () => ({
   loadAttempts: jest.fn(async () => mockAttempts),
 }));
@@ -52,7 +59,10 @@ jest.mock('../../storage/nailexamsStorage', () => ({
   loadProfile: jest.fn(async () => mockProfile),
 }));
 let mockUid: string | null = 'u1';
-jest.mock('../../storage/userScope', () => ({ getActiveUserId: () => mockUid }));
+jest.mock('../../storage/userScope', () => ({
+  getActiveUserId: () => mockUid,
+  scopedKey: (k: string) => k,
+}));
 
 const reqs = () => mockSchedule.mock.calls.map((c) => c[0]);
 
@@ -148,11 +158,10 @@ describe('exams over', () => {
 });
 
 describe('payload privacy', () => {
-  it('notification data carries only type and ids, never names or note text', async () => {
+  it('notification data carries only the type: no ids, names or marks', async () => {
     await rescheduleAll();
     for (const r of reqs()) {
-      for (const k of Object.keys(r.content.data))
-        expect(['type', 'topicId', 'subjectId']).toContain(k);
+      expect(Object.keys(r.content.data)).toEqual(['type']);
     }
   });
 });

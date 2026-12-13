@@ -420,7 +420,8 @@ export default function ExamDetailScreen() {
 function createStyles(theme: Theme) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: theme.colors.screenBg },
-    content: { padding: 16, paddingBottom: 40 },
+    /** Room for the log toast. */
+    content: { padding: 16, paddingBottom: 96 },
     title: {
       fontSize: 20,
       fontWeight: theme.fonts.headingWeight,

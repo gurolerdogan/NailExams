@@ -260,34 +260,50 @@ export function planHasSubject(plan: WeeklyPlan | null, subjectId: string): bool
   return !!plan && plan.sessions.some((s) => s.subjectId === subjectId);
 }
 
-/** Copy for the native confirm before a board switch (product spec, plus the in-plan variant). */
-export function switchConfirmCopy(
-  sw: BoardSwitch,
-  opts: { hasData: boolean; inPlan: boolean; datesLost?: boolean },
-) {
+/** What a student would lose with a subject. */
+export type SubjectData = {
+  /** Mark logs or redo questions: saving deletes these for good. */
+  hasMarks: boolean;
+  /** Ratings or blurts from any version. */
+  hasRatings: boolean;
+};
+
+/** Copy for the native confirm before a board switch. Shown only when there is something to lose. */
+export function switchConfirmCopy(sw: BoardSwitch, opts: SubjectData & { datesLost?: boolean }) {
   const to = boardDisplay(sw.toBoard);
   const lines: string[] = [];
-  if (opts.hasData) {
+  if (opts.hasMarks) {
     lines.push(
-      "Switching board resets this subject's topics and check-ins. Your other subjects stay as they are.",
+      `The marks and redo questions you've logged for ${sw.subject} will be deleted, because the papers are different. You can't undo this.`,
     );
   }
-  if (opts.inPlan) {
-    lines.push(
-      `${sw.subject} is in your plan. Switching board takes it out of your plan. You can rebuild the plan after.`,
-    );
-  }
+  if (opts.hasRatings) lines.push('Its topics start again without your old ratings.');
   if (opts.datesLost) {
     lines.push(
       `Its exam dates are cleared, because papers differ between boards. Add them again in Exam dates.`,
     );
   }
+  lines.push('Your other subjects stay as they are.');
   return {
     title: `Switch ${sw.subject} to ${to}?`,
     body: lines.join('\n\n'),
     confirm: 'Switch board',
     // A legacy subject had no board to keep.
-    cancel: opts.inPlan || !sw.fromBoard ? 'Cancel' : `Keep ${boardDisplay(sw.fromBoard)}`,
+    cancel: !sw.fromBoard ? 'Cancel' : `Keep ${boardDisplay(sw.fromBoard)}`,
+  };
+}
+
+/** Copy for the confirm before removing subjects that have data. One confirm for all of them. */
+export function removeConfirmCopy(names: string[], data: SubjectData) {
+  const many = names.length > 1;
+  const list = many ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+  return {
+    title: many ? `Remove ${names.length} subjects?` : `Remove ${list}?`,
+    body: data.hasMarks
+      ? `The marks and redo questions you've logged for ${list} will be deleted. You can't undo this.`
+      : `Your ratings and blurts for ${list} won't show any more.`,
+    confirm: 'Remove',
+    cancel: many ? 'Keep them' : 'Keep it',
   };
 }
 

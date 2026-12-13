@@ -23,6 +23,7 @@ import { compareToLastTime, SELF_MARK_LABEL } from '../utils/selfMark';
 import type { Blurt, SelfMark } from '../types/blurt';
 import type { Topic } from '../types/models';
 import type { PracticeStackParamList } from '../navigation/PracticeNavigator';
+import { subjectDisplayName } from '../utils/subjectDisplay';
 import { TILE_PALETTE } from '../constants/palette';
 import EmptyState from '../components/EmptyState';
 import type { Theme } from '../themes';
@@ -240,7 +241,7 @@ export default function BlurtsScreen() {
         <EmptyState
           icon="document-text-outline"
           title="No pages yet"
-          body="Prove it on this topic and your page lands here."
+          body="Blurt this topic from Subjects and your page lands here."
         />
       ) : (
         <View style={styles.card}>
@@ -285,7 +286,7 @@ export default function BlurtsScreen() {
         </View>
       );
   } else if (subjectId) {
-    title = subject?.name ?? 'Subject';
+    title = subject ? subjectDisplayName(subject.name) : 'Subject';
     const mine = blurts.filter((b) => b.subjectId === subjectId);
     const byDomain = new Map<string, Map<string, Blurt[]>>();
     for (const b of mine) {
@@ -304,7 +305,7 @@ export default function BlurtsScreen() {
         <EmptyState
           icon="document-text-outline"
           title="No pages yet"
-          body="Prove it on a topic and your page lands here, filed by topic."
+          body="Blurt a topic from Subjects and your page lands here, filed by topic."
         />
       ) : (
         <>
@@ -345,7 +346,7 @@ export default function BlurtsScreen() {
         <EmptyState
           icon="document-text-outline"
           title="No pages yet"
-          body="Prove it on a topic: blurt from memory, then check your notes. Your pages collect here."
+          body="Pick a topic in Subjects, write what you remember, then check your notes. Your pages collect here."
         />
       ) : (
         <View style={styles.card}>
@@ -363,7 +364,7 @@ export default function BlurtsScreen() {
               />
               <View style={{ flex: 1 }}>
                 <Text style={styles.rowTitle} numberOfLines={1}>
-                  {s.name}
+                  {subjectDisplayName(s.name)}
                 </Text>
               </View>
               <Text style={styles.count}>

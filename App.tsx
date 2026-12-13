@@ -13,7 +13,7 @@ import {
   requestNotificationPermissions,
   rescheduleAll,
 } from './src/services/notifications/notificationService';
-import { rollAndReschedule } from './src/services/plan/rollAndReschedule';
+import { onMarksChanged } from './src/services/storage/marksStorage';
 import { onAttemptSaved } from './src/services/storage/practiceStorage';
 import { capture, getPostHog } from './src/services/analytics/posthog';
 import {
@@ -61,23 +61,21 @@ export default function App() {
   }, []);
 
   // Kind-rhythm reminders are rolling one-shots: rebuild on every foreground resume,
-  // on background (plan / exam-date / settings edits) and after every check-in.
+  // on background (exam-date / settings edits) and after every log, redo or rating.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         capture('app_open');
-        // Roll the auto plan first (once a day), then rebuild reminders from the rolled plan.
-        void rollAndReschedule();
-      } else if (state === 'background') {
-        void rescheduleAll();
       }
+      // The pre-beta topic plan is left as it was: nothing shows it or reads it for reminders.
+      if (state === 'active' || state === 'background') void rescheduleAll();
     });
-    const unsubscribe = onAttemptSaved(() => {
-      void rescheduleAll();
-    });
+    const offAttempts = onAttemptSaved(() => void rescheduleAll());
+    const offMarks = onMarksChanged(() => void rescheduleAll());
     return () => {
       sub.remove();
-      unsubscribe();
+      offAttempts();
+      offMarks();
     };
   }, []);
 

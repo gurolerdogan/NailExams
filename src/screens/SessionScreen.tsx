@@ -61,7 +61,6 @@ import { recordBlurt, checkinMethodFor } from '../services/blurt/blurtService';
 import { pickBlurtPhoto, discardTempPhoto, type PickSource } from '../services/blurt/blurtPhoto';
 import { photoUri } from '../services/blurt/blurtFiles';
 import { loadBlurts, latestBlurtByTopic } from '../services/storage/blurtStorage';
-import { rollAndReschedule } from '../services/plan/rollAndReschedule';
 import {
   computeReveal,
   revealCopy,
@@ -1054,10 +1053,6 @@ export default function SessionScreen() {
           selfMark: isBlurt ? selfMark! : undefined,
         }),
       );
-      // Bring weak / blurt-gap topics back in the auto plan (never touches manual plans),
-      // then rebuild reminders so tomorrow's named reminder matches the rolled plan.
-      void rollAndReschedule({ force: true });
-
       // Beta: a rating is only a feeling. No level-ups, popups, badges or share cards around it.
       if (BETA_ALL_FREE) {
         if (isBlurt) closeAndNavigate();

@@ -306,7 +306,8 @@ export default function PlanScreen() {
 function createStyles(theme: Theme) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: theme.colors.screenBg },
-    content: { padding: 16, paddingBottom: 32 },
+    /** Room for the log toast. */
+    content: { padding: 16, paddingBottom: 96 },
     flex: { flex: 1 },
     header: {
       flexDirection: 'row',
