@@ -6,27 +6,29 @@
  *
  * Rules (founder-approved, org/DECISIONS.md batch 2):
  * - Rolling one-shot reminders for the next WINDOW_DAYS days, rebuilt on app open,
- *   on background and after every check-in.
- * - Each names that day's planned topic; otherwise gentle generic copy.
- * - Fires at the student's usual check-in time (default 18:00, clamped to 07:00–21:30).
- * - After 2 delivered reminders in a row with no check-in: every other day, said kindly once.
+ *   on background and after every log, redo or rating.
+ * - Each names what is on Today for that day; otherwise gentle generic copy.
+ * - Fires at the student's usual time (default 18:00, clamped to 07:00–21:30).
+ * - After 2 delivered reminders in a row with nothing done: every other day, said kindly once.
  * - The last reminder is the evening BEFORE the last exam: nothing on or after exam day
- *   (founder, DECISIONS batch 4). Nothing on plan rest days. Nothing today once they've checked in.
+ *   (founder, DECISIONS batch 4). Nothing on rest days. Nothing today once they've done something.
  * - The optional extra reminder (student-chosen time) follows exactly the same day rules.
  */
-import type { PracticeAttempt } from '../../types/practice';
-import type { WeeklyPlan } from '../../types/plan';
+import type { Activity } from './activity';
+import type { MarkEntry, RedoItem } from '../../types/marks';
 import type { ExamDate } from '../../types/models';
 import {
   BACKOFF_REMINDER,
-  BLURT_PLANNED_REMINDERS,
   GENERIC_REMINDERS,
   PLANNED_REMINDERS,
   WEEKLY_FRESH_START,
   WEEKLY_SUMMARY,
-  WEEKLY_SUMMARY_GREEN,
+  WEEKLY_SUMMARY_REDOS,
+  WEEKLY_SUMMARY_WON_BACK,
 } from '../../notifications/messages';
-import { computeWeeklyStats, weekStartOf } from '../../utils/weeklyCard';
+import { marksStats } from '../../utils/marksReadiness';
+import { isStudyDay } from '../../utils/studyDays';
+import { weekStartOf } from '../../utils/weeklyCard';
 
 export const WINDOW_DAYS = 10;
 export const DEFAULT_MINUTES = 18 * 60; // 18:00
@@ -40,10 +42,7 @@ export const WEEKLY_HOUR = 20; // Sunday 8pm
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export type ReminderData =
-  | { type: 'reminder'; topicId?: string; subjectId?: string }
-  | { type: 'weekly' }
-  | { type: 'extra' };
+export type ReminderData = { type: 'reminder' } | { type: 'weekly' } | { type: 'extra' };
 
 export type ScheduledMessage = {
   date: Date;
@@ -59,10 +58,12 @@ export type ReminderSlot = ScheduledMessage & {
 
 export type ReminderInput = {
   now: Date;
-  attempts: PracticeAttempt[];
-  plan: WeeklyPlan | null;
-  topicNames: Map<string, string>;
-  subjectNames: Map<string, string>;
+  /** Logs, redos, blurts and ratings (activity.ts). */
+  activity: Activity[];
+  /** Mon=0 … Sun=6. No reminder on the other days. Absent = every day. */
+  studyDays?: readonly number[];
+  /** 'YYYY-MM-DD' → what Today asks for that day (todayReminder.ts). Missing days get generic copy. */
+  summaries?: ReadonlyMap<string, string>;
   examDates?: ExamDate[];
   /** Fire times (ms) of main reminders already delivered, from NE_REMINDER_STATE_V1. */
   sentTimes: number[];
@@ -71,8 +72,6 @@ export type ReminderInput = {
    * Used for the extra reminder; every day rule (check-in, rest day, exams, back-off) still applies.
    */
   atMinutes?: number;
-  /** 2.0: blurting is on (`blurt_enabled`, fail-open) → planned reminders invite a blurt. */
-  blurt?: boolean;
 };
 
 // ── Small date helpers (local time) ─────────────────────────────────────────
@@ -117,17 +116,17 @@ export function shortTopicName(name: string): string {
   return i > 0 && i < name.length - 2 ? name.slice(i + 2) : name;
 }
 
-// ── Usual check-in time ─────────────────────────────────────────────────────
+// ── Usual time ───────────────────────────────────────────────────────────────
 
 /**
- * Learns the student's usual check-in time from local attempts: the median of the
+ * Learns the student's usual time from what they did on this device: the median of the
  * first check-in of each day over the last 28 days, rounded down to 15 min.
  * Fewer than 3 check-in days → 18:00. Always clamped to 07:00–21:30.
  */
-export function learnUsualMinutes(attempts: PracticeAttempt[], now: Date): number {
+export function learnUsualMinutes(activity: Activity[], now: Date): number {
   const since = now.getTime() - LEARN_LOOKBACK_DAYS * DAY_MS;
   const firstPerDay = new Map<string, number>();
-  for (const a of attempts) {
+  for (const a of activity) {
     if (a.ts < since || a.ts > now.getTime()) continue;
     const d = new Date(a.ts);
     const key = toISODate(d);
@@ -172,75 +171,38 @@ export function remindersAreOver(examDates: ExamDate[] | undefined, now: Date): 
 // ── Back-off ────────────────────────────────────────────────────────────────
 
 /** Delivered main reminders since the student's last check-in. */
-export function ignoredSinceLastCheckin(
+export function ignoredSinceLastActivity(
   sentTimes: number[],
-  attempts: PracticeAttempt[],
+  activity: Activity[],
   now: Date,
 ): number {
-  const lastCheckin = attempts.reduce((m, a) => Math.max(m, a.ts), 0);
-  return sentTimes.filter((t) => t > lastCheckin && t <= now.getTime()).length;
+  const lastActive = activity.reduce((m, a) => Math.max(m, a.ts), 0);
+  return sentTimes.filter((t) => t > lastActive && t <= now.getTime()).length;
 }
 
 // ── Main schedule ───────────────────────────────────────────────────────────
 
-function plannedContent(
-  iso: string,
-  input: ReminderInput,
-  checkedInToday: Set<string>,
-  isToday: boolean,
-): { vars: Record<string, string>; topicId: string; subjectId: string } | null {
-  const sessions = (input.plan?.sessions ?? []).filter(
-    (s) => s.date === iso && s.status !== 'DONE' && !(isToday && checkedInToday.has(s.topicId)),
-  );
-  if (!sessions.length) return null;
-  const first = sessions[0];
-  // Session titles look like "Physics — Kinematics"; use them if the topic was since removed.
-  const [titleSubject, titleTopic] = first.title.split(' — ');
-  const topic = shortTopicName(input.topicNames.get(first.topicId) ?? titleTopic ?? first.title);
-  const subject = input.subjectNames.get(first.subjectId) ?? titleSubject ?? 'revision';
-  const extra = sessions.length - 1;
-  return {
-    vars: { topic, subject, more: extra > 0 ? ` ${extra} more planned too.` : '' },
-    topicId: first.topicId,
-    subjectId: first.subjectId,
-  };
-}
-
-/** True when the plan covers this date but schedules nothing on it (a rest day). */
-function isPlanRestDay(iso: string, plan: WeeklyPlan | null): boolean {
-  if (!plan || !plan.sessions.length) return false;
-  const dates = plan.sessions.map((s) => s.date);
-  const earliest = dates.reduce((a, b) => (a < b ? a : b));
-  const first = plan.planStart && plan.planStart < earliest ? plan.planStart : earliest;
-  const last = dates.reduce((a, b) => (a > b ? a : b));
-  if (iso < first || iso > last) return false;
-  return !plan.sessions.some((s) => s.date === iso);
-}
-
 /**
- * Builds the next WINDOW_DAYS of main reminders. Assumes no check-ins happen after `now`
- * (a check-in triggers a rebuild), so back-off is simulated forward: a student who stops
+ * Builds the next WINDOW_DAYS of main reminders. Assumes nothing is done after `now`
+ * (a log, redo or rating triggers a rebuild), so back-off is simulated forward: a student who stops
  * opening the app gets 2 daily reminders, then every other day, then silence when the
  * window runs out. That silence is deliberate.
  */
 export function buildReminderSchedule(input: ReminderInput): ReminderSlot[] {
-  const { now, attempts, plan, examDates } = input;
+  const { now, activity, studyDays, examDates } = input;
   if (remindersAreOver(examDates, now)) return [];
 
-  const usual = learnUsualMinutes(attempts, now);
+  const usual = learnUsualMinutes(activity, now);
   const fireMinutes = input.atMinutes ?? usual;
   const lastExam = lastExamISO(examDates);
   const today = startOfDay(now);
   const todayISO = toISODate(today);
-  const checkedInToday = new Set(
-    attempts.filter((a) => toISODate(new Date(a.ts)) === todayISO).map((a) => a.topicId),
-  );
-  const checkedInAnyToday = checkedInToday.size > 0;
+  const activeToday = activity.some((a) => toISODate(new Date(a.ts)) === todayISO);
 
-  let ignored = ignoredSinceLastCheckin(input.sentTimes, attempts, now);
-  const lastCheckin = attempts.reduce((m, a) => Math.max(m, a.ts), 0);
+  let ignored = ignoredSinceLastActivity(input.sentTimes, activity, now);
+  const lastActive = activity.reduce((m, a) => Math.max(m, a.ts), 0);
   const lastSent = input.sentTimes
-    .filter((t) => t > lastCheckin && t <= now.getTime())
+    .filter((t) => t > lastActive && t <= now.getTime())
     .sort((a, b) => b - a)[0];
   let lastSlotDay: number | null =
     lastSent !== undefined ? dayDiff(today, new Date(lastSent)) : null;
@@ -254,30 +216,28 @@ export function buildReminderSchedule(input: ReminderInput): ReminderSlot[] {
     const fireAt = new Date(day);
     fireAt.setHours(Math.floor(fireMinutes / 60), fireMinutes % 60, 0, 0);
     if (fireAt.getTime() <= now.getTime()) continue;
-    if (d === 0 && checkedInAnyToday) continue;
-    if (isPlanRestDay(iso, plan)) continue;
+    if (d === 0 && activeToday) continue;
+    if (studyDays && !isStudyDay(iso, studyDays)) continue;
     if (ignored >= BACKOFF_AFTER && lastSlotDay !== null && d - lastSlotDay < 2) continue;
 
     const backoff = ignored === BACKOFF_AFTER;
     const seed = dayDiff(new Date(2026, 0, 1), day);
     let title: string;
     let body: string;
-    let data: ReminderData = { type: 'reminder' };
 
-    const planned = plannedContent(iso, input, checkedInToday, d === 0);
-    if (planned) {
-      const vars = { ...planned.vars, when: fireMinutes >= 17 * 60 ? 'Tonight' : 'Today' };
-      const msg = pick(input.blurt ? BLURT_PLANNED_REMINDERS : PLANNED_REMINDERS, seed);
+    const summary = input.summaries?.get(iso);
+    if (summary) {
+      const vars = { summary, when: fireMinutes >= 17 * 60 ? 'Tonight' : 'Today' };
+      const msg = pick(PLANNED_REMINDERS, seed);
       title = fill(msg.title, vars);
       body = backoff ? BACKOFF_REMINDER.body : fill(msg.body, vars);
-      data = { type: 'reminder', topicId: planned.topicId, subjectId: planned.subjectId };
     } else {
       const msg = backoff ? BACKOFF_REMINDER : pick(GENERIC_REMINDERS, seed);
       title = msg.title;
       body = msg.body;
     }
 
-    slots.push({ date: fireAt, title, body, data, backoff });
+    slots.push({ date: fireAt, title, body, data: { type: 'reminder' }, backoff });
     ignored++;
     lastSlotDay = d;
   }
@@ -296,7 +256,7 @@ export function buildExtraSchedule(
   extraMessage: { title: string; body: string },
   mainEnabled: boolean,
 ): ScheduledMessage[] {
-  const usual = learnUsualMinutes(input.attempts, input.now);
+  const usual = learnUsualMinutes(input.activity, input.now);
   if (mainEnabled && extraMinutes === usual) return [];
   return buildReminderSchedule({ ...input, atMinutes: extraMinutes }).map((s) => ({
     date: s.date,
@@ -318,14 +278,13 @@ export function nextWeeklySummaryDate(now: Date): Date {
 }
 
 /**
- * Weekly summary computed fresh from local attempts for the Mon–Sun week the
- * notification lands in. Rebuilt on every app open and check-in, and check-ins only
- * happen in-app, so the numbers are current when it fires.
- * Zero week → a kind "fresh start" message; never "0 check-ins… keep the momentum going".
+ * Weekly summary on marks, for the Mon–Sun week the notification lands in. Rebuilt on every app
+ * open, log and redo, so the numbers are current when it fires. It never shows a score.
+ * Zero week → a kind "fresh start" message, never "0 marks".
  * Returns null on or after the day of the last exam.
  */
 export function buildWeeklySummary(
-  attempts: PracticeAttempt[],
+  marks: { entries: MarkEntry[]; redoItems: RedoItem[] },
   now: Date,
   examDates?: ExamDate[],
 ): ScheduledMessage | null {
@@ -334,23 +293,24 @@ export function buildWeeklySummary(
   if (last && toISODate(date) >= last) return null;
 
   const start = weekStartOf(date).getTime();
-  const stats = computeWeeklyStats(attempts, { start, end: date.getTime() });
+  const { banked, wonBack, redone } = marksStats(marks, { start, end: date.getTime() });
   const seed = Math.round(start / (7 * DAY_MS));
   const plural = (n: number) => (n === 1 ? '' : 's');
   const vars = {
-    checkins: String(stats.checkins),
-    s: plural(stats.checkins),
-    topics: String(stats.topicsRevised),
-    ts: plural(stats.topicsRevised),
-    green: String(stats.turnedGreen.length),
-    gs: plural(stats.turnedGreen.length),
+    banked: String(banked),
+    bs: plural(banked),
+    won: String(wonBack),
+    redone: String(redone),
+    rs: plural(redone),
   };
-
-  if (stats.checkins === 0) {
-    const msg = pick(WEEKLY_FRESH_START, seed);
-    return { date, title: msg.title, body: msg.body, data: { type: 'weekly' } };
-  }
-  const pool = stats.turnedGreen.length > 0 ? WEEKLY_SUMMARY_GREEN : WEEKLY_SUMMARY;
+  const pool =
+    banked > 0 && wonBack > 0
+      ? WEEKLY_SUMMARY_WON_BACK
+      : banked > 0
+        ? WEEKLY_SUMMARY
+        : redone > 0
+          ? WEEKLY_SUMMARY_REDOS
+          : WEEKLY_FRESH_START;
   const msg = pick(pool, seed);
   return {
     date,

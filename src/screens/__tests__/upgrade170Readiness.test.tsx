@@ -41,6 +41,7 @@ import {
   topicsForPlan,
 } from '../../utils/readiness';
 import { remindersAreOver } from '../../services/notifications/reminderSchedule';
+import { registerMarksUi } from '../../navigation/marksLauncher';
 import { getPapers, paperKey } from '../../data/paperMap';
 import type { ExamDate, Subject, Topic, UserProfile } from '../../types/models';
 import type { PlanConfig, PlanSession, WeeklyPlan } from '../../types/plan';
@@ -95,7 +96,13 @@ jest.mock('../../utils/reviewPrompt', () => ({
   maybePromptOnRhythm: jest.fn(),
   maybePromptOnNailedIt: jest.fn(),
 }));
-jest.mock('../../components/share/WeeklyCard', () => () => null);
+jest.mock('../../components/share/WeeklyCardSheet', () => ({
+  ...jest.requireActual('../../components/share/WeeklyCardSheet'),
+  default: () => null,
+  __esModule: true,
+}));
+jest.mock('react-native-view-shot', () => 'ViewShot');
+jest.mock('../../services/badges/badgeService', () => ({ markProgressShared: jest.fn() }));
 jest.mock('../../components/share/shareCard', () => ({ shareCardImage: jest.fn() }));
 const mockLog = jest.fn(async (..._args: unknown[]) => {});
 jest.mock('../../services/logging/logEvent', () => ({
@@ -106,6 +113,8 @@ jest.mock('../../services/logging/logEvent', () => ({
 jest.setTimeout(30_000);
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const HomeScreen = require('../HomeScreen').default as React.ComponentType;
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const PlanScreen = require('../PlanScreen').default as React.ComponentType;
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const ExamDatesScreen = require('../ExamDatesScreen').default as React.ComponentType;
 
@@ -313,13 +322,23 @@ function texts(r: ReactTestRenderer): string[] {
   });
 }
 
+async function pressText(r: ReactTestRenderer, label: string) {
+  const t = r.root.findAllByType(Text).find((n) => [n.props.children].flat().join('') === label);
+  if (!t) throw new Error(`No text "${label}"`);
+  let n: typeof t | null = t;
+  while (n && typeof n.props.onPress !== 'function') n = n.parent;
+  await act(async () => {
+    n!.props.onPress();
+  });
+}
+
 async function renderScreen(C: React.ComponentType): Promise<ReactTestRenderer> {
   let r!: ReactTestRenderer;
   await act(async () => {
     r = TestRenderer.create(<C />);
   });
-  // useReadiness: refreshUserData → loadTopics → state; HomeScreen load(): plan, attempts, config.
-  for (let i = 0; i < 5; i++)
+  // useMarks: refreshUserData → ensureToday (loads everything, saves today's list) → state.
+  for (let i = 0; i < 12; i++)
     await act(async () => {
       await Promise.resolve();
     });
@@ -342,9 +361,9 @@ afterEach(() => {
 // ─────────────────────────────────────────────────────────────────────────────────
 
 describe('1.7.0 → 2.0: Ready renders from 1.7.0 data', () => {
-  it('Ready shows one pane per subject, bars, next exam and Revise weakest; nothing is written', async () => {
+  it('old ratings never move a bar: every paper starts at "no marks yet", nothing old is rewritten', async () => {
     await seed1_7_0();
-    const before = JSON.stringify(await AsyncStorage.multiGet(await AsyncStorage.getAllKeys()));
+    const before = Object.fromEntries(await AsyncStorage.multiGet(await AsyncStorage.getAllKeys()));
 
     const r = await renderScreen(HomeScreen);
     const t = texts(r);
@@ -355,19 +374,17 @@ describe('1.7.0 → 2.0: Ready renders from 1.7.0 data', () => {
     // AQA Biology is mapped: P1 / P2 / P3 bars, each carrying the old subject-wide date.
     expect(t).toEqual(expect.arrayContaining(['P1', 'P2', 'P3']));
     // Next exam = Politics, 21 May 2027 (the earliest old date), shown with a countdown.
-    expect(t.join(' | ')).toMatch(/Politics/);
-    // Revise weakest is offered.
-    const revise = r.root.findAll(
-      (n) =>
-        n.props.accessibilityRole === 'button' &&
-        typeof n.props.onPress === 'function' &&
-        /percent|ready/i.test(String(n.props.accessibilityLabel ?? '')),
-    );
-    expect(revise.length).toBeGreaterThan(0);
+    expect(t.join(' | ')).toMatch(/Next exam: Politics/);
+    // 100% of Politics is rated 3 and Biology 4, yet no bar shows a %.
+    expect(t.some((x) => /^\d+%$/.test(x))).toBe(false);
+    expect(t).toContain('· no marks yet');
+    expect(t).toContain("New week. Log some marks when you're ready.");
 
-    // Viewing Ready never writes storage (readiness is computed, not stored).
-    const after = JSON.stringify(await AsyncStorage.multiGet(await AsyncStorage.getAllKeys()));
-    expect(after).toBe(before);
+    // Only today's list is written; every key from the old version is byte-for-byte the same.
+    const after = Object.fromEntries(await AsyncStorage.multiGet(await AsyncStorage.getAllKeys()));
+    const { [`${STORAGE_KEYS.todayV1}_${UID}`]: todayList, ...rest } = after;
+    expect(todayList).toBeTruthy();
+    expect(rest).toEqual(before);
 
     // readiness_home_viewed: counts only.
     const viewed = mockLog.mock.calls.find((c) => c[0] === 'readiness_home_viewed');
@@ -376,48 +393,53 @@ describe('1.7.0 → 2.0: Ready renders from 1.7.0 data', () => {
     r.unmount();
   });
 
-  it('Revise weakest opens Practice → Session on the weakest topic of the picked paper', async () => {
+  it('the "runs on marks" card shows once, for students with old ratings only', async () => {
     await seed1_7_0();
     const r = await renderScreen(HomeScreen);
-    const btn =
-      r.root.findAll(
-        (n) =>
-          n.props.accessibilityRole === 'button' &&
-          /percent/i.test(String(n.props.accessibilityLabel ?? '')) &&
-          typeof n.props.onPress === 'function' &&
-          /Revise|Top up/i.test(JSON.stringify(texts({ root: n } as never))),
-      )[0] ??
-      r.root.findAll(
-        (n) =>
-          typeof n.props.accessibilityLabel === 'string' &&
-          /ready/i.test(n.props.accessibilityLabel) &&
-          n.props.accessibilityRole === 'button',
-      )[0];
-    expect(btn).toBeDefined();
+    expect(texts(r)).toContain('Ready now runs on marks.');
+    await pressText(r, 'Got it');
+    expect(mockLog).toHaveBeenCalledWith('marks_migration_card', { action: 'dismiss' });
+    expect(texts(r)).not.toContain('Ready now runs on marks.');
+    r.unmount();
 
-    // Expected pick, computed from the same 1.7.0 data.
-    const rows = aSubjects.flatMap((s) =>
-      subjectReadiness({
-        subject: s,
-        topics: aTopics,
-        examDates: aProfile.examDates,
-        todayISO: TODAY,
-      }),
-    );
-    const pick = pickReviseWeakest(rows)!;
-    expect(pick).not.toBeNull();
+    const again = await renderScreen(HomeScreen);
+    expect(texts(again)).not.toContain('Ready now runs on marks.');
+    again.unmount();
 
-    await act(async () => {
-      btn.props.onPress();
-    });
-    expect(mockLog).toHaveBeenCalledWith('revise_weakest_tapped', { source: 'home' });
-    expect(mockNavigate).toHaveBeenCalledWith('Practice', {
-      screen: 'Session',
-      params: { topicId: pick.topic.id, subjectId: pick.row.subjectId, returnTo: 'Home' },
-    });
-    // The topic it opens really is in that paper and is never-checked-in (weakest first).
-    expect(pick.row.topics.map((x) => x.id)).toContain(pick.topic.id);
-    expect(pick.topic.confidence).toBe(0);
+    await AsyncStorage.clear();
+    await seed1_7_0({ topics: aTopics.map((x) => ({ ...x, confidence: 0 as const })) });
+    await setJson(STORAGE_KEYS.attemptsV1, []);
+    const unrated = await renderScreen(HomeScreen);
+    expect(texts(unrated)).not.toContain('Ready now runs on marks.');
+    unrated.unmount();
+  });
+
+  it('Next up names the first Today item and opens Today; + Log marks opens the log', async () => {
+    await seed1_7_0();
+    const openLog = jest.fn();
+    const openRedo = jest.fn();
+    const off = registerMarksUi({ openLogMarks: openLog, openRedoList: openRedo });
+    const r = await renderScreen(HomeScreen);
+    const t = texts(r);
+    const title = t[t.indexOf('Next up') + 1];
+    expect(title).toMatch(/^(Drill|Find your level) · /);
+    await pressText(r, 'Next up');
+    expect(mockNavigate).toHaveBeenCalledWith('Plan');
+    await pressText(r, '+ Log marks');
+    expect(openLog).toHaveBeenCalledWith({ entryPoint: 'ready' });
+    off();
+    r.unmount();
+  });
+
+  it('Today opens on the same data: one item list, one row per dated exam, no topic calendar', async () => {
+    await seed1_7_0();
+    const r = await renderScreen(PlanScreen);
+    const t = texts(r);
+    expect(t).toContain('Today · 45 min');
+    expect(t).toContain('Done? Log it');
+    expect(t.filter((x) => /days · /.test(x))).toHaveLength(5);
+    expect(t).toContain('Politics · 168 days · find your level first');
+    expect((await loadPlan())!.sessions).toEqual(plan170().sessions); // old plan untouched
     r.unmount();
   });
 

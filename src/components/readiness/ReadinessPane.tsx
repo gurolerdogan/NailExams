@@ -4,37 +4,55 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { TILE_PALETTE } from '../../constants/palette';
 import { READY_COPY as COPY } from '../../constants/readinessCopy';
 import { boardShort, subjectDisplayName } from '../../utils/subjectDisplay';
-import type { PaperReadiness } from '../../utils/readiness';
+import type { PaperMarks } from '../../utils/marksReadiness';
 import type { Subject } from '../../types/models';
 import type { Theme } from '../../themes';
 
 const BAR_HEIGHT = 76;
 const BAR_WIDTH = 28;
+const HATCH_GAP = 8;
 
 type Props = {
   subject: Subject;
   paletteIdx: number;
-  rows: PaperReadiness[];
-  anyCheckedIn: boolean;
+  rows: PaperMarks[];
   theme: Theme;
-  onPressBar: (row: PaperReadiness) => void;
+  onPressBar: (row: PaperMarks) => void;
   onPressHeader: () => void;
   /** "board?" caption tapped (subject added with "Not sure yet"): opens Edit subjects. */
   onPressBoard?: () => void;
 };
 
+/** Grey diagonal stripes: there are marks, but too few for an honest %. */
+function Hatch({ width, height }: { width: number; height: number }) {
+  const spill = height; // the lines lean, so start and end well outside the bar
+  return (
+    <View style={hatch.wrap}>
+      {Array.from({ length: Math.ceil((width + 2 * spill) / HATCH_GAP) }, (_, i) => (
+        <View
+          key={i}
+          style={[
+            hatch.line,
+            { left: i * HATCH_GAP - spill, top: -height / 2, height: height * 2 },
+          ]}
+        />
+      ))}
+    </View>
+  );
+}
+
 /**
- * One subject pane on Ready (copy + SE layout: org/specs/2.0-readiness-copy.md).
- * - Mapped subjects: one vertical bar per paper; "%" above, two lines below ("P1" / "23d").
- * - Single-paper (fallback) subjects render compact: one horizontal bar, to keep GCSE scroll short.
- * - A paper with nothing checked in is "not started": grey track and a muted 0%, never a red bar.
+ * One subject pane on Ready (org/specs/2.0-beta/ux.md §2.2, §5).
+ * - Subjects with papers: one vertical bar per paper, "%" above, two lines below ("P1" / "23d").
+ * - Whole-subject (fallback) subjects render compact: one horizontal bar, to keep GCSE scroll short.
+ * - Three states: % with a coloured bar · "early" with a hatched grey bar · no marks yet with an
+ *   empty grey track. Never red for something the student hasn't tried.
  * - Hidden papers sit behind "n hidden · Show"; if every paper is hidden: "All papers hidden · Show".
  */
 export default function ReadinessPane({
   subject,
   paletteIdx,
   rows,
-  anyCheckedIn,
   theme,
   onPressBar,
   onPressHeader,
@@ -51,8 +69,9 @@ export default function ReadinessPane({
   const shown = showHidden ? rows : rows.filter((r) => !r.hidden);
   const compact = rows.length === 1;
 
-  const notStarted = (r: PaperReadiness) => r.checkedIn === 0;
-  const pctColor = (r: PaperReadiness) => (notStarted(r) ? theme.colors.textMuted : palette.text);
+  const anyEmpty = shown.some((r) => r.state === 'none');
+  const a11y = (r: PaperMarks) =>
+    COPY.barA11y(name, r.paper.name, COPY.barStateA11y(r), r.daysUntil);
 
   const header = (
     <View style={styles.header}>
@@ -107,8 +126,8 @@ export default function ReadinessPane({
           </Text>
         </Pressable>
       )}
-      {!anyCheckedIn && !allHidden && (
-        <Text style={[styles.footer, { color: palette.text }]}>{COPY.checkInToStart}</Text>
+      {!compact && anyEmpty && (
+        <Text style={[styles.footer, { color: palette.text }]}>{COPY.noMarksKey}</Text>
       )}
     </>
   );
@@ -124,21 +143,28 @@ export default function ReadinessPane({
             style={[styles.hRow, r.hidden && { opacity: 0.35 }]}
             onPress={() => onPressBar(r)}
             accessibilityRole="button"
-            accessibilityLabel={COPY.barA11y(name, r.paper.name, r.percent, r.daysUntil)}
+            accessibilityLabel={a11y(r)}
           >
-            <View
-              style={[styles.hTrack, notStarted(r) && { backgroundColor: theme.colors.divider }]}
-            >
-              {!notStarted(r) && (
+            <View style={styles.hTrack}>
+              {r.state === 'early' && <Hatch width={360} height={10} />}
+              {r.state === 'shown' && (
                 <View
                   style={[
                     styles.hFill,
-                    { width: `${Math.max(r.percent, 3)}%`, backgroundColor: r.color },
+                    { width: `${Math.max(r.percent ?? 0, 3)}%`, backgroundColor: r.color ?? '' },
                   ]}
                 />
               )}
             </View>
-            <Text style={[styles.hPct, { color: pctColor(r) }]}>{r.percent}%</Text>
+            <Text
+              style={[r.state === 'shown' ? styles.hPct : styles.hState, { color: palette.text }]}
+            >
+              {r.state === 'shown'
+                ? `${r.percent}%`
+                : r.state === 'early'
+                  ? COPY.early
+                  : COPY.noMarksYet}
+            </Text>
             <Text style={[styles.hWhen, { color: palette.text }]}>{COPY.barWhen(r.daysUntil)}</Text>
           </Pressable>
         )}
@@ -158,17 +184,23 @@ export default function ReadinessPane({
               style={[styles.barCol, r.hidden && { opacity: 0.35 }]}
               onPress={() => onPressBar(r)}
               accessibilityRole="button"
-              accessibilityLabel={COPY.barA11y(name, r.paper.name, r.percent, r.daysUntil)}
+              accessibilityLabel={a11y(r)}
             >
-              <Text style={[styles.pct, { color: pctColor(r) }]}>{r.percent}%</Text>
-              <View
-                style={[styles.track, notStarted(r) && { backgroundColor: theme.colors.divider }]}
+              <Text
+                style={[r.state === 'shown' ? styles.pct : styles.state, { color: palette.text }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}
               >
-                {!notStarted(r) && (
+                {r.state === 'shown' ? `${r.percent}%` : r.state === 'early' ? COPY.early : '·'}
+              </Text>
+              <View style={styles.track}>
+                {r.state === 'early' && <Hatch width={BAR_WIDTH} height={BAR_HEIGHT} />}
+                {r.state === 'shown' && (
                   <View
                     style={[
                       styles.fill,
-                      { height: `${Math.max(r.percent, 4)}%`, backgroundColor: r.color },
+                      { height: `${Math.max(r.percent ?? 0, 4)}%`, backgroundColor: r.color ?? '' },
                     ]}
                   />
                 )}
@@ -198,6 +230,16 @@ export default function ReadinessPane({
   );
 }
 
+const hatch = StyleSheet.create({
+  wrap: { ...StyleSheet.absoluteFillObject, overflow: 'hidden' },
+  line: {
+    position: 'absolute',
+    width: 2,
+    backgroundColor: 'rgba(0,0,0,0.2)',
+    transform: [{ rotate: '35deg' }],
+  },
+});
+
 function createStyles(theme: Theme) {
   return StyleSheet.create({
     pane: { borderRadius: theme.radii.tile, padding: 14, marginBottom: 12 },
@@ -212,7 +254,8 @@ function createStyles(theme: Theme) {
 
     bars: { flexDirection: 'row', gap: 8, alignItems: 'flex-end' },
     barCol: { flex: 1, alignItems: 'center', minWidth: 0, maxWidth: 80 },
-    pct: { fontSize: 13, fontWeight: '700', marginBottom: 4 },
+    pct: { fontSize: 13, lineHeight: 17, fontWeight: '700', marginBottom: 4 },
+    state: { fontSize: 12, lineHeight: 17, fontWeight: '600', marginBottom: 4, opacity: 0.75 },
     track: {
       width: BAR_WIDTH,
       height: BAR_HEIGHT,
@@ -235,6 +278,7 @@ function createStyles(theme: Theme) {
     },
     hFill: { height: '100%', borderRadius: 5 },
     hPct: { fontSize: 13, fontWeight: '700', minWidth: 38, textAlign: 'right' },
+    hState: { fontSize: 12, fontWeight: '600', opacity: 0.75, textAlign: 'right' },
     hWhen: { fontSize: 12, opacity: 0.75, minWidth: 48, textAlign: 'right' },
 
     footer: { fontSize: 12, marginTop: 10, opacity: 0.8 },

@@ -4,11 +4,9 @@
  * no "don't break your streak", no "you're falling behind", no fake urgency.
  *
  * Placeholders:
- *   {topic}   topic name             {subject} subject name
+ *   {summary} what Today asks for: "1 redo + a drill on Moments (Maths)"
  *   {when}    "Tonight" (usual time 17:00+) or "Today"
- *   {more}    " 1 more planned too." or ""   (other topics planned that day)
- *   {checkins} {green} {topics}      weekly summary counts
- *   {s} {gs} {ts}                    plural suffixes for checkins / green / topics
+ *   {banked} {won} {redone}   weekly counts; {bs} {rs} plural suffixes for banked / redone
  */
 
 export type NotificationMessage = {
@@ -16,42 +14,25 @@ export type NotificationMessage = {
   body: string;
 };
 
-/** Main reminder when the plan has a topic that day. Title carries the topic. */
+/** Main reminder when Today has something to name that day. */
 export const PLANNED_REMINDERS: NotificationMessage[] = [
-  { title: '{when}: {topic} ({subject})', body: 'One focused session is plenty.{more}' },
-  { title: '{when}: {topic} ({subject})', body: 'Ready when you are. Ten minutes counts.{more}' },
-  { title: '{when}: {topic} ({subject})', body: 'Have a go, then rate how it felt.{more}' },
-  { title: '{when}: {topic} ({subject})', body: 'Quick session, honest rating, done.{more}' },
+  { title: '{when}: {summary}', body: 'Do what you can. Half of it counts.' },
+  { title: '{when}: {summary}', body: 'Past paper, pen, off you go.' },
+  { title: '{when}: {summary}', body: 'Then log what you got. That part takes a minute.' },
+  { title: '{when}: {summary}', body: 'Ready when you are.' },
 ];
 
-/**
- * 2.0 "Prove it": main reminder when the plan has a topic that day and blurting is on
- * (`blurt_enabled` flag, fail-open). Invites a blurt; no pressure, no loss aversion, no "!".
- */
-export const BLURT_PLANNED_REMINDERS: NotificationMessage[] = [
-  {
-    title: '{when}: {topic} ({subject})',
-    body: 'Write what you remember, then check your notes.{more}',
-  },
-  {
-    title: '{when}: {topic} ({subject})',
-    body: 'Notes away. What do you remember? 3 minutes.{more}',
-  },
-  { title: '{when}: {topic} ({subject})', body: 'Rate it, then prove it. 3 minutes.{more}' },
-  { title: '{when}: {topic} ({subject})', body: 'Quick blurt, honest mark, done.{more}' },
-];
-
-/** Main reminder when there is no plan for that day (or no plan at all). */
+/** Main reminder when there is nothing to name. */
 export const GENERIC_REMINDERS: NotificationMessage[] = [
-  { title: 'NailExams', body: 'Pick one topic and see how it feels.' },
-  { title: 'NailExams', body: 'Got ten minutes? One topic is plenty.' },
-  { title: 'NailExams', body: 'Fancy a quick check-in? Any topic counts.' },
-  { title: 'NailExams', body: 'Know what to revise today: open your plan.' },
+  { title: 'NailExams', body: 'Got ten minutes? A few past-paper questions is plenty.' },
+  { title: 'NailExams', body: 'Done some questions lately? Log what you got.' },
+  { title: 'NailExams', body: 'Not sure where to start? Open Today.' },
+  { title: 'NailExams', body: 'Any paper, any question. They all count.' },
 ];
 
 /**
- * Sent once, on the first reminder after two in a row went by without a check-in.
- * From then on reminders come every other day until the student checks in again.
+ * Sent once, on the first reminder after two in a row went by with nothing done.
+ * From then on reminders come every other day until the student does something again.
  */
 export const BACKOFF_REMINDER: NotificationMessage = {
   title: 'NailExams',
@@ -60,35 +41,31 @@ export const BACKOFF_REMINDER: NotificationMessage = {
 
 /** The user-chosen extra reminder (rolling one-shots; generic so it doesn't repeat the main one). */
 export const EXTRA_REMINDERS: NotificationMessage[] = [
-  { title: 'NailExams', body: 'Your reminder: a quick session whenever you’re ready.' },
+  { title: 'NailExams', body: 'Your reminder: a few questions whenever you’re ready.' },
 ];
 
-/** Weekly summary, Sunday 8pm, when the week had at least one check-in. */
+/** Weekly summary, Sunday 8pm, when marks were banked that week. Never a score or a %. */
 export const WEEKLY_SUMMARY: NotificationMessage[] = [
-  {
-    title: 'Your week in NailExams',
-    body: '{checkins} check-in{s} across {topics} topic{ts}. Tap to see your week.',
-  },
-  {
-    title: 'Week done',
-    body: '{checkins} check-in{s} this week. Tap to see what you covered.',
-  },
+  { title: 'Your week in NailExams', body: '{banked} mark{bs} banked. Tap to see your week.' },
+  { title: 'Week done', body: '{banked} mark{bs} banked this week. Tap to see it.' },
 ];
 
-/** Weekly summary variant when topics turned green that week. */
-export const WEEKLY_SUMMARY_GREEN: NotificationMessage[] = [
+/** Marks banked and some won back through redos. */
+export const WEEKLY_SUMMARY_WON_BACK: NotificationMessage[] = [
   {
     title: 'Your week in NailExams',
-    body: '{green} topic{gs} turned green this week. Tap to see your week.',
+    body: '{banked} mark{bs} banked, {won} won back. Tap to see your week.',
   },
-  {
-    title: 'Nice week',
-    body: '{green} topic{gs} went green from {checkins} check-in{s}. Tap to see them.',
-  },
+  { title: 'Nice week', body: 'You won back {won} of the marks you dropped. Tap to see it.' },
 ];
 
-/** Weekly summary for a week with no check-ins: a fresh start, never a telling-off. */
+/** A week of redos only. */
+export const WEEKLY_SUMMARY_REDOS: NotificationMessage[] = [
+  { title: 'Your week in NailExams', body: '{redone} question{rs} redone. Tap to see your week.' },
+];
+
+/** Nothing logged that week: a fresh start, never a telling-off. */
 export const WEEKLY_FRESH_START: NotificationMessage[] = [
-  { title: 'New week, fresh start', body: 'One topic is all it takes to get going.' },
-  { title: 'New week, fresh start', body: 'Pick something you half-know and give it ten minutes.' },
+  { title: 'New week, fresh start', body: 'A few past-paper questions is all it takes.' },
+  { title: 'New week, fresh start', body: 'Pick a paper, do the first three questions, log them.' },
 ];

@@ -12,7 +12,6 @@ const LEVELS: {
   value: ExamLevel;
   age: string;
   subjects: string;
-  topics: string;
   desc: string;
 }[] = [
   {
@@ -20,7 +19,6 @@ const LEVELS: {
     value: 'GCSE',
     age: 'Ages 14–16 · Year 10 & 11',
     subjects: '61 subjects',
-    topics: '1,200+ revision topics',
     desc: 'AQA · Edexcel · OCR — Maths, Sciences, English, Languages, Humanities and more',
   },
   {
@@ -28,7 +26,6 @@ const LEVELS: {
     value: 'A_LEVEL',
     age: 'Ages 16–18 · Year 12 & 13',
     subjects: '74 subjects',
-    topics: '1,600+ revision topics',
     desc: 'AQA · Edexcel · OCR — Sciences, Maths, Humanities, Languages, Social Sciences and more',
   },
 ];
@@ -94,9 +91,6 @@ export default function OnboardingExamLevelScreen({ navigation }: Props) {
                 <View style={styles.statsRow}>
                   <View style={styles.statPill}>
                     <Text style={styles.statPillText}>📚 {level.subjects}</Text>
-                  </View>
-                  <View style={styles.statPill}>
-                    <Text style={styles.statPillText}>🎯 {level.topics}</Text>
                   </View>
                 </View>
               </Pressable>
