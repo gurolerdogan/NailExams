@@ -1,0 +1,37 @@
+export { durationLabel } from './readinessCopy';
+
+/** SessionScreen: timed papers, "Blurt it" and "Rate how it feels" (org/specs/2.0-beta/ux.md §5). */
+export const SESSION_COPY = {
+  tagTimed: 'Timed paper',
+  tagTiming: 'Last 3 questions',
+  tagBlurt: 'Blurt it',
+  tagRate: 'How it feels',
+
+  timedBody:
+    "Paper in front of you, notes away. Press Start when you're ready. You can pause if you have to.",
+  timingBody: "Just the last 3 questions, against the clock. Press Start when you're ready.",
+  start: 'Start',
+  openPapers: 'Open past papers ↗',
+  notNow: 'Not now',
+  background: 'Keeps running in the background. Lock your phone if you like.',
+  finishEarly: 'Finished early',
+  finishTopic: "I'm done revising",
+  stop: "Stop, don't log it",
+
+  finishedTitle: 'Done. Nice.',
+  finishedBody: 'Mark it with the mark scheme, then log it as a whole paper.',
+  finishedTimingBody: 'Mark them with the mark scheme, then log what you got.',
+  logIt: 'Log it',
+  logLater: "I'll log it later",
+
+  feelTitle: 'How does this topic feel?',
+  feelBlurt: '1 = no idea, 5 = nailed it. Then see what you can write down.',
+  feelRate: "1 = no idea, 5 = nailed it. It's just a feeling: only marks move your bars.",
+  blurt: 'Blurt it',
+  timeIt: (mins: number) => `Revise it first? Time it · ${mins} min`,
+  yourPages: 'Your pages for this topic ›',
+  save: 'Save',
+  saving: 'Saving…',
+  savedTitle: 'Saved.',
+  savedSub: 'Log a few past questions on it and your bars move too.',
+};

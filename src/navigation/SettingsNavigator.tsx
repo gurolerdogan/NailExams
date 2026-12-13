@@ -106,7 +106,7 @@ export default function SettingsNavigator() {
       <Stack.Screen
         name="PlanSettings"
         component={PlanSettingsScreen}
-        options={{ title: 'Plan settings' }}
+        options={{ title: 'Minutes and study days' }}
       />
       <Stack.Screen
         name="ThemeSelector"

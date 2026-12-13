@@ -38,7 +38,6 @@ import { computeWeeklyRhythm, rhythmPopupCopy } from '../utils/rhythm';
 import { loadPlan, loadPlanConfig } from '../services/storage/planStorage';
 import { getEstimatedMinutes } from '../utils/catalog';
 import { getTipForSession } from '../notifications/revisionTips';
-import { getIntentionPlaceholder } from '../utils/intentionPlaceholders';
 import { checkForNewBadges, markBadgesSeen } from '../services/badges/badgeService';
 import { BADGE_BY_ID, type BadgeId } from '../types/badges';
 import TopicNailedCard from '../components/share/TopicNailedCard';
@@ -47,6 +46,13 @@ import BadgeUnlockCard from '../components/share/BadgeUnlockCard';
 import { shareCardImage } from '../components/share/shareCard';
 import type { AppTabParamList } from '../navigation/TabNavigator';
 import type { PracticeStackParamList } from '../navigation/PracticeNavigator';
+import { openLogMarks } from '../navigation/marksLauncher';
+import { BETA_ALL_FREE } from '../constants/beta';
+import { SESSION_COPY as COPY, durationLabel } from '../constants/sessionCopy';
+import { getPapers, paperShortLabel, WHOLE_SUBJECT_PAPER } from '../data/paperMap';
+import { DEFAULT_PAPER_MINUTES } from '../utils/buildToday';
+import { seriesLabel } from '../utils/series';
+import { subjectDisplayName } from '../utils/subjectDisplay';
 import type { Theme } from '../themes';
 import type { Blurt, CheckinMethod, Confidence, SelfMark } from '../types/blurt';
 import { useBlurtEnabled } from '../services/analytics/featureFlags';
@@ -155,6 +161,12 @@ function createStyles(theme: Theme) {
       fontStyle: 'italic',
     },
     label: { fontSize: 12, color: theme.colors.textSecondary, marginBottom: 8 },
+    timedBody: {
+      fontSize: 15,
+      lineHeight: 22,
+      color: theme.colors.textPrimary,
+      marginBottom: 16,
+    },
 
     intentionInput: {
       borderWidth: 0.5,
@@ -439,7 +451,13 @@ export default function SessionScreen() {
   const navigation = useNavigation<SessionNav>();
   const route = useRoute<SessionRoute>();
 
-  const { topicId, subjectId, returnTo } = route.params;
+  const { subjectId, returnTo } = route.params;
+  /** Timed paper: countdown only, no topic, no check-in; ends in the log sheet. */
+  const timed = route.params.mode === 'timed' ? route.params : null;
+  const topicId = route.params.mode === 'timed' ? null : route.params.topicId;
+  const mode = route.params.mode ?? 'blurt';
+  /** What this screen is about; a change resets everything below. */
+  const sessionKey = timed ? `${subjectId}:${timed.paperId}:${timed.minutes ?? ''}` : topicId;
 
   const styles = useMemo(() => createStyles(theme), [theme]);
 
@@ -456,16 +474,20 @@ export default function SessionScreen() {
   const [note, setNote] = useState('');
   // Blurt path: the free note field stays available, collapsed under the blurt (founder decision 2.0).
   const [noteOpen, setNoteOpen] = useState(false);
-  const [intention, setIntention] = useState('');
   const [busy, setBusy] = useState(false);
   // 'checkin' = rate (1–5). 'blurt' → 'mark' → 'reveal' is the "Prove it" path (2.0); the
   // one-tap save stays available from 'checkin' and 'blurt'. No second countdown: the blurt
-  // phases never touch the timer below.
+  // phases never touch the timer below. 'idle' and 'finished' belong to timed papers only: nothing
+  // ever starts a countdown by itself.
   const [phase, setPhase] = useState<
-    'idle' | 'running' | 'paused' | 'checkin' | 'blurt' | 'mark' | 'reveal'
-  >('idle');
+    'idle' | 'running' | 'paused' | 'finished' | 'checkin' | 'blurt' | 'mark' | 'reveal'
+  >(timed ? 'idle' : 'checkin');
+  /** Where the countdown leads: a paper is then marked and logged, a topic is rated or blurted. */
+  const afterTimer: 'finished' | 'checkin' = timed ? 'finished' : 'checkin';
 
   const blurtEnabled = useBlurtEnabled();
+  /** The blurt page is offered on the rating step ("Rate how it feels" only rates). */
+  const offerBlurt = blurtEnabled && mode !== 'rate';
   const [blurtText, setBlurtText] = useState('');
   // Blurt inputs are multiline (Return = newline). A bar pinned to the top edge of the keyboard
   // closes it. InputAccessoryView doesn't render on RN 0.81 / Fabric (QA 2.0 Session C), and an
@@ -519,7 +541,7 @@ export default function SessionScreen() {
 
   // Synchronous reset when topicId changes — avoids the one-frame flash that
   // useEffect would cause (it fires after the first render with the new topicId).
-  const [prevTopicId, setPrevTopicId] = useState(topicId);
+  const [prevKey, setPrevKey] = useState(sessionKey);
 
   const [celebration, setCelebration] = useState<{
     emoji: string;
@@ -573,6 +595,7 @@ export default function SessionScreen() {
       const w10 = Animated.modulo(timerAnim, 10);
       const w60 = Animated.modulo(timerAnim, 60);
       const w600 = Animated.modulo(timerAnim, 600);
+      const w6000 = Animated.modulo(timerAnim, 6000);
 
       // Roll fractions: 0 while stable, ramps 1→0 in the FIRST second after each wrap.
       // The wrap fires when the modulo value jumps from ~0 back to ~period-1 (countdown).
@@ -589,6 +612,12 @@ export default function SessionScreen() {
       });
       const roll600 = w600.interpolate({
         inputRange: [0, 599, 599.999],
+        outputRange: [0, 0, 1],
+        extrapolate: 'clamp',
+      });
+
+      const roll6000 = w6000.interpolate({
+        inputRange: [0, 5999, 5999.999],
         outputRange: [0, 0, 1],
         extrapolate: 'clamp',
       });
@@ -626,16 +655,29 @@ export default function SessionScreen() {
         extrapolate: 'clamp',
       });
 
+      // Minutes hundreds: floor(timerAnim/6000). Only rendered for papers over 100 minutes.
+      const mHundreds = Animated.add(floorOf(Animated.divide(timerAnim, 6000)), roll6000);
+
       // Seconds ones: direct modulo, natural 1-second scroll
       const sOnes = Animated.modulo(timerAnim, 10);
 
       return [
+        Animated.multiply(mHundreds, -DIGIT_H as unknown as Animated.Value),
         Animated.multiply(mTens, -DIGIT_H as unknown as Animated.Value),
         Animated.multiply(mOnes, -DIGIT_H as unknown as Animated.Value),
         Animated.multiply(sTens, -DIGIT_H as unknown as Animated.Value),
         Animated.multiply(sOnes, -DIGIT_H as unknown as Animated.Value),
       ];
     })(),
+  ).current;
+
+  // The hundreds column fades out under 100 minutes ("99:59", not "099:59").
+  const hundredsOpacity = useRef(
+    digitYs[0].interpolate({
+      inputRange: [-DIGIT_H, 0],
+      outputRange: [1, 0],
+      extrapolate: 'clamp',
+    }),
   ).current;
 
   // phaseRef / bgTimeRef: let the AppState handler read current phase without stale closures.
@@ -648,20 +690,33 @@ export default function SessionScreen() {
   const autoDismissRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ── Inline timer ──────────────────────────────────────────────────────────
-  const timerDuration = topic ? getEstimatedMinutes(topic.name) * 60 : 25 * 60;
+  const paper = useMemo(() => {
+    if (!timed || !subject) return null;
+    const papers = getPapers(subject.name, subject.examLevel);
+    return papers.find((p) => p.id === timed.paperId) ?? WHOLE_SUBJECT_PAPER;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionKey, subject]);
+  const timerDuration = timed
+    ? (timed.minutes ?? paper?.durationMins ?? DEFAULT_PAPER_MINUTES) * 60
+    : topic
+      ? getEstimatedMinutes(topic.name) * 60
+      : 25 * 60;
+  /** The countdown starts one second in, so a 100-minute paper opens on 99:59. */
+  const firstDigit = timerDuration - 1 >= 6000 ? 0 : 1;
+  const afterTimerRef = useRef(afterTimer);
+  afterTimerRef.current = afterTimer;
   const startTimeRef = useRef<number | null>(null);
   const pausedRemaining = useRef<number>(0);
   const currentRemaining = useRef<number>(25 * 60); // always accurate regardless of React batching
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Synchronous reset — must come after refs so we can mutate them during render.
-  if (prevTopicId !== topicId) {
-    setPrevTopicId(topicId);
-    setPhase('idle');
+  if (prevKey !== sessionKey) {
+    setPrevKey(sessionKey);
+    setPhase(timed ? 'idle' : 'checkin');
     setConfidence(null);
     setNote('');
     setNoteOpen(false);
-    setIntention('');
     setBlurtText('');
     setBlurtPhoto(null);
     setSelfMark(null);
@@ -715,7 +770,7 @@ export default function SessionScreen() {
       currentRemaining.current = remaining;
       if (remaining <= 0) {
         stopTick();
-        setPhase('checkin');
+        setPhase(afterTimerRef.current);
       }
     }, 1000);
   }
@@ -729,11 +784,12 @@ export default function SessionScreen() {
   );
 
   // Side-effects when topicId changes: stop any running tick and reset the display.
-  // State is already reset synchronously above (prevTopicId pattern).
+  // State is already reset synchronously above (prevKey pattern).
   useEffect(() => {
     stopTick();
     updateTimerDisplay(25 * 60);
-  }, [topicId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionKey]);
 
   // Keep phaseRef current so the AppState handler below never has a stale closure.
   // Leaving 'running' also drops any pending background timestamp, so a stale one can never
@@ -767,7 +823,7 @@ export default function SessionScreen() {
               : Math.max(0, currentRemaining.current - elapsed);
           if (remaining <= 0) {
             stopTick();
-            setPhase('checkin');
+            setPhase(afterTimerRef.current);
           } else startTickFrom(remaining);
         }
       }
@@ -776,16 +832,6 @@ export default function SessionScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // ──────────────────────────────────────────────────────────────────────────
-
-  const subjectTopics = useMemo(
-    () => allTopics.filter((t) => t.subjectId === subjectId),
-    [allTopics, subjectId],
-  );
-  const subjectTotal = subjectTopics.length;
-  const subjectCheckedIn = useMemo(
-    () => subjectTopics.filter((t) => (t.confidence ?? 0) > 0).length,
-    [subjectTopics],
-  );
 
   const blurtReady = checkinMethodFor(blurtText, blurtPhoto) !== 'tap';
   const vsLastTime = selfMark
@@ -809,6 +855,7 @@ export default function SessionScreen() {
 
   // Load topic, allTopics, attempts on mount
   useEffect(() => {
+    if (!topicId) return;
     void (async () => {
       const [topics, attempts, blurts] = await Promise.all([
         loadTopics(),
@@ -1011,6 +1058,13 @@ export default function SessionScreen() {
       // then rebuild reminders so tomorrow's named reminder matches the rolled plan.
       void rollAndReschedule({ force: true });
 
+      // Beta: a rating is only a feeling. No level-ups, popups, badges or share cards around it.
+      if (BETA_ALL_FREE) {
+        if (isBlurt) closeAndNavigate();
+        else showCelebration({ emoji: '👍', title: COPY.savedTitle, sub: COPY.savedSub });
+        return;
+      }
+
       const [allAttempts, plan, planConfig] = await Promise.all([
         loadAttempts(),
         loadPlan(),
@@ -1134,15 +1188,53 @@ export default function SessionScreen() {
         }
       }
     } catch {
-      Alert.alert('Save failed', 'Your check-in could not be saved. Please try again.');
+      Alert.alert('Save failed', 'Your rating could not be saved. Please try again.');
     } finally {
       setBusy(false);
     }
   };
 
-  if (!topic) {
+  /** After a timed paper: leave this screen, then open the log on that paper. */
+  const logPaper = () => {
+    if (!timed) return;
+    stopTick();
+    navigateAway();
+    openLogMarks({
+      entryPoint: returnTo === 'Home' ? 'exam_detail' : 'today',
+      subjectId,
+      paperId: timed.paperId,
+      kind: timed.minutes ? 'quick' : 'paper',
+      ...(timed.series ? { series: timed.series } : {}),
+    });
+  };
+  const leaveTimer = () => {
+    stopTick();
+    navigateAway();
+  };
+  const startTimer = () => {
+    setPhase('running');
+    startTickFrom(Math.max(0, timerDuration - 1));
+  };
+
+  if (timed ? !subject : !topic) {
     return <View style={styles.container} />;
   }
+
+  const pastPapers = subject ? getPastPaperLink(subject.examLevel, subject.name) : undefined;
+  const paperName =
+    paper && subject
+      ? [subjectDisplayName(subject.name), paperShortLabel(paper)].filter(Boolean).join(' ')
+      : '';
+  const tileTag = timed
+    ? timed.minutes
+      ? COPY.tagTiming
+      : COPY.tagTimed
+    : offerBlurt
+      ? COPY.tagBlurt
+      : COPY.tagRate;
+  const tileTitle = timed
+    ? [paperName, timed.series ? seriesLabel(timed.series) : null].filter(Boolean).join(' · ')
+    : (topic?.name ?? '');
 
   return (
     <>
@@ -1162,83 +1254,62 @@ export default function SessionScreen() {
                 <View style={styles.sessionTileIconWrap}>
                   <Text style={{ fontSize: 32 }}>🎯</Text>
                 </View>
-                <Text style={styles.sessionTileTag}>Study Session</Text>
-                {subject && (
+                <Text style={styles.sessionTileTag}>{tileTag}</Text>
+                {subject && !timed && (
                   <Text style={styles.sessionTileSubject} numberOfLines={1}>
-                    {subject.name}
+                    {subjectDisplayName(subject.name)}
                   </Text>
                 )}
                 <Text style={styles.sessionTileTopic} numberOfLines={3}>
-                  {topic.name}
+                  {tileTitle}
                 </Text>
-                {subjectTotal > 0 && (
-                  <View style={styles.sessionTileProgressRow}>
-                    <View style={styles.sessionTileTrack}>
-                      <View
-                        style={[
-                          styles.sessionTileFill,
-                          { width: `${(subjectCheckedIn / subjectTotal) * 100}%` },
-                        ]}
-                      />
-                    </View>
-                    <Text style={styles.sessionTileProgressLabel}>
-                      {subjectCheckedIn}/{subjectTotal} topics checked in
-                    </Text>
-                  </View>
+                {timed && (
+                  <Text style={styles.sessionTileSubject}>
+                    {durationLabel(Math.round(timerDuration / 60))}
+                  </Text>
                 )}
               </View>
 
-              {/* Phase: idle — intention + start timer */}
-              {phase === 'idle' && (
+              {/* Phase: idle — timed paper only. Nothing starts until they press Start. */}
+              {phase === 'idle' && timed && (
                 <>
-                  {topic.lastPracticedAt ? (
-                    <Text style={styles.lastCheckin}>
-                      Last checked in:{' '}
-                      {new Date(topic.lastPracticedAt).toLocaleDateString(undefined, {
-                        day: 'numeric',
-                        month: 'short',
-                        year: 'numeric',
-                      })}
-                    </Text>
-                  ) : (
-                    <Text style={styles.lastCheckin}>Not checked in yet</Text>
-                  )}
-                  {prevBlurt && (
-                    <Pressable
-                      onPress={() => navigation.navigate('Blurts', { topicId })}
-                      style={{ marginTop: -10, marginBottom: 16 }}
-                    >
-                      <Text style={styles.pastPaperLinkText}>Your pages for this topic ›</Text>
-                    </Pressable>
-                  )}
-
-                  <Text style={styles.label}>What's your goal for this session?</Text>
-                  <TextInput
-                    value={intention}
-                    onChangeText={setIntention}
-                    placeholder={getIntentionPlaceholder(topic.name)}
-                    placeholderTextColor={theme.colors.textMuted}
-                    style={styles.intentionInput}
-                    multiline
-                  />
-
+                  <Text style={styles.timedBody}>
+                    {timed.minutes ? COPY.timingBody : COPY.timedBody}
+                  </Text>
                   <Pressable
                     style={styles.startBtn}
-                    onPress={() => {
-                      if (intention.trim()) setNote(`Goal: ${intention.trim()}`);
-                      setPhase('running');
-                      startTickFrom(Math.max(0, timerDuration - 1));
-                    }}
+                    onPress={startTimer}
+                    accessibilityRole="button"
                   >
-                    <Text style={styles.startBtnText}>
-                      Start {Math.round(timerDuration / 60)}-min session
-                    </Text>
+                    <Text style={styles.startBtnText}>{COPY.start}</Text>
                   </Pressable>
+                  {pastPapers && (
+                    <Pressable
+                      onPress={() => void Linking.openURL(pastPapers)}
+                      style={styles.pastPaperLink}
+                      accessibilityRole="link"
+                    >
+                      <Text style={styles.pastPaperLinkText}>{COPY.openPapers}</Text>
+                    </Pressable>
+                  )}
+                  <Pressable onPress={leaveTimer} style={styles.exitBtn} accessibilityRole="button">
+                    <Text style={styles.exitBtnText}>{COPY.notNow}</Text>
+                  </Pressable>
+                </>
+              )}
 
-                  <Pressable onPress={() => setPhase('checkin')} style={styles.skipBtn}>
-                    <Text style={styles.skipBtnText}>
-                      {blurtEnabled ? 'Prove it now (about 3 min)' : 'Skip timer and check in now'}
-                    </Text>
+              {/* Phase: finished — timed paper only: mark it, then log it. */}
+              {phase === 'finished' && timed && (
+                <>
+                  <Text style={styles.stepTitle}>{COPY.finishedTitle}</Text>
+                  <Text style={styles.stepSub}>
+                    {timed.minutes ? COPY.finishedTimingBody : COPY.finishedBody}
+                  </Text>
+                  <Pressable style={styles.startBtn} onPress={logPaper} accessibilityRole="button">
+                    <Text style={styles.startBtnText}>{COPY.logIt}</Text>
+                  </Pressable>
+                  <Pressable onPress={leaveTimer} style={styles.exitBtn} accessibilityRole="button">
+                    <Text style={styles.exitBtnText}>{COPY.logLater}</Text>
                   </Pressable>
                 </>
               )}
@@ -1246,21 +1317,22 @@ export default function SessionScreen() {
               {/* Phase: running / paused — timer block */}
               {(phase === 'running' || phase === 'paused') && (
                 <>
-                  {intention.trim() ? (
-                    <Text style={styles.intentionDisplay}>"{intention}"</Text>
-                  ) : null}
-
                   <View style={styles.timerBlock}>
                     <View>
                       <View style={styles.timerDigits}>
-                        {digitYs.map((yAnim, i) => (
-                          <React.Fragment key={i}>
-                            {i === 2 && (
+                        {digitYs.slice(firstDigit).map((yAnim, i) => (
+                          <React.Fragment key={i + firstDigit}>
+                            {i + firstDigit === 3 && (
                               <Animated.Text style={[styles.timerNumber, { opacity: colonAnim }]}>
                                 :
                               </Animated.Text>
                             )}
-                            <View style={{ height: DIGIT_H, overflow: 'hidden' }}>
+                            <Animated.View
+                              style={[
+                                { height: DIGIT_H, overflow: 'hidden' },
+                                i + firstDigit === 0 && { opacity: hundredsOpacity },
+                              ]}
+                            >
                               <Animated.View style={{ transform: [{ translateY: yAnim }] }}>
                                 {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => (
                                   <Text
@@ -1274,7 +1346,7 @@ export default function SessionScreen() {
                                   </Text>
                                 ))}
                               </Animated.View>
-                            </View>
+                            </Animated.View>
                           </React.Fragment>
                         ))}
                       </View>
@@ -1309,42 +1381,60 @@ export default function SessionScreen() {
                     </Pressable>
                   </View>
 
-                  <View style={styles.tipBlock}>
-                    <Text style={{ fontSize: 14, flexShrink: 0 }}>💡</Text>
-                    <Text style={styles.tipText}>
-                      {getTipForSession(topic.confidence ?? 0, fastLaneIds.has(topic.id), topic.id)}
-                    </Text>
-                  </View>
+                  {topic && (
+                    <View style={styles.tipBlock}>
+                      <Text style={{ fontSize: 14, flexShrink: 0 }}>💡</Text>
+                      <Text style={styles.tipText}>
+                        {getTipForSession(
+                          topic.confidence ?? 0,
+                          fastLaneIds.has(topic.id),
+                          topic.id,
+                        )}
+                      </Text>
+                    </View>
+                  )}
 
-                  <Text style={styles.bgHint}>Timer keeps running in the background</Text>
+                  <Text style={styles.bgHint}>{COPY.background}</Text>
 
-                  {subject && getPastPaperLink(subject.examLevel, subject.name) && (
+                  {pastPapers && (
                     <Pressable
-                      onPress={() =>
-                        void Linking.openURL(getPastPaperLink(subject.examLevel, subject.name)!)
-                      }
+                      onPress={() => void Linking.openURL(pastPapers)}
                       style={styles.pastPaperLink}
+                      accessibilityRole="link"
                     >
-                      <Text style={styles.pastPaperLinkText}>Find past questions →</Text>
+                      <Text style={styles.pastPaperLinkText}>{COPY.openPapers}</Text>
                     </Pressable>
                   )}
 
                   <Pressable
                     onPress={() => {
                       stopTick();
-                      setPhase('checkin');
+                      setPhase(afterTimer);
                     }}
                     style={styles.exitBtn}
+                    accessibilityRole="button"
                   >
-                    <Text style={styles.exitBtnText}>Finish session and check-in</Text>
+                    <Text style={styles.exitBtnText}>
+                      {timed ? COPY.finishEarly : COPY.finishTopic}
+                    </Text>
                   </Pressable>
+                  {timed && (
+                    <Pressable
+                      onPress={leaveTimer}
+                      style={styles.finishLink}
+                      accessibilityRole="button"
+                    >
+                      <Text style={styles.finishLinkText}>{COPY.stop}</Text>
+                    </Pressable>
+                  )}
                 </>
               )}
 
               {/* Phase: checkin — confidence selector */}
               {phase === 'checkin' && (
                 <>
-                  <Text style={styles.label}>How confident are you?</Text>
+                  <Text style={styles.stepTitle}>{COPY.feelTitle}</Text>
+                  <Text style={styles.stepSub}>{offerBlurt ? COPY.feelBlurt : COPY.feelRate}</Text>
                   <View style={styles.confSelector}>
                     {([1, 2, 3, 4, 5] as const).map((v) => {
                       const selected = confidence === v;
@@ -1368,7 +1458,7 @@ export default function SessionScreen() {
                     })}
                   </View>
 
-                  {!blurtEnabled && (
+                  {!offerBlurt && (
                     <>
                       <Text style={styles.label}>Note (optional)</Text>
                       <TextInput
@@ -1383,14 +1473,14 @@ export default function SessionScreen() {
                     </>
                   )}
 
-                  {blurtEnabled ? (
+                  {offerBlurt ? (
                     <>
                       <Pressable
                         style={[styles.saveBtn, (busy || confidence === null) && { opacity: 0.4 }]}
                         onPress={() => setPhase('blurt')}
                         disabled={busy || confidence === null}
                       >
-                        <Text style={styles.saveBtnText}>Prove it</Text>
+                        <Text style={styles.saveBtnText}>{COPY.blurt}</Text>
                       </Pressable>
                       <Text style={styles.proveHint}>
                         Write what you remember, then check your notes. About 3 minutes.
@@ -1414,14 +1504,33 @@ export default function SessionScreen() {
                       onPress={() => void submit('tap')}
                       disabled={busy || confidence === null}
                     >
-                      <Text style={styles.saveBtnText}>{busy ? 'Saving…' : 'Save check-in'}</Text>
+                      <Text style={styles.saveBtnText}>{busy ? COPY.saving : COPY.save}</Text>
                     </Pressable>
                   )}
-                  {confidence === null && (
-                    <Text style={styles.saveHint}>Pick a confidence level to save</Text>
+                  {confidence === null && <Text style={styles.saveHint}>Pick a number first</Text>}
+                  {offerBlurt && (
+                    <Pressable
+                      style={styles.finishLink}
+                      onPress={startTimer}
+                      disabled={busy}
+                      accessibilityRole="button"
+                    >
+                      <Text style={styles.finishLinkText}>
+                        {COPY.timeIt(Math.round(timerDuration / 60))}
+                      </Text>
+                    </Pressable>
+                  )}
+                  {prevBlurt && topicId && (
+                    <Pressable
+                      onPress={() => navigation.navigate('Blurts', { topicId })}
+                      style={styles.finishLink}
+                      accessibilityRole="button"
+                    >
+                      <Text style={styles.finishLinkText}>{COPY.yourPages}</Text>
+                    </Pressable>
                   )}
                   <Pressable style={styles.exitBtn} onPress={closeAndNavigate} disabled={busy}>
-                    <Text style={styles.exitBtnText}>Exit without check-in</Text>
+                    <Text style={styles.exitBtnText}>{COPY.notNow}</Text>
                   </Pressable>
                 </>
               )}
@@ -1650,7 +1759,7 @@ export default function SessionScreen() {
                     onPress={() => void submit(checkinMethodFor(blurtText, blurtPhoto))}
                     disabled={busy}
                   >
-                    <Text style={styles.saveBtnText}>{busy ? 'Saving…' : 'Save check-in'}</Text>
+                    <Text style={styles.saveBtnText}>{busy ? 'Saving…' : COPY.save}</Text>
                   </Pressable>
                   <Pressable
                     style={styles.finishLink}

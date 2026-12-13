@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import Constants from 'expo-constants';
 import type { CustomerInfo } from 'react-native-purchases';
+import { BETA_ALL_FREE } from '../constants/beta';
 import {
   isRevenueCatConfigured,
   getCustomerInfo,
@@ -64,7 +65,7 @@ export function PlusProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<PlusState>(
     () => ({
-      isPlus: PLUS_GATE_BYPASS || checkIsPlus(customerInfo),
+      isPlus: BETA_ALL_FREE || PLUS_GATE_BYPASS || checkIsPlus(customerInfo),
       customerInfo,
       rcReady,
       refreshPlus,

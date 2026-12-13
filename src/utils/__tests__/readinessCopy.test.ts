@@ -44,11 +44,10 @@ describe('R2 copy', () => {
     );
   });
 
-  it('rhythm with and without a plan; revise weakest line 2', () => {
-    expect(READY_COPY.rhythm(2, 5)).toBe('2/5 days this week');
-    expect(READY_COPY.rhythm(2, null)).toBe('2 days this week');
-    expect(READY_COPY.reviseWeakestLine2('Chemistry', 'P2', 41)).toBe('Chemistry · P2 · 41% ready');
-    expect(READY_COPY.reviseWeakestLine2('Biology', null, 41)).toBe('Biology · 41% ready');
+  it('marks banked this week; a new week is kind, never a zero', () => {
+    expect(READY_COPY.banked(214)).toBe('214 marks banked this week');
+    expect(READY_COPY.banked(1)).toBe('1 mark banked this week');
+    expect(READY_COPY.banked(0)).toBe("New week. Log some marks when you're ready.");
   });
 
   it('durations and exam-date rows', () => {
