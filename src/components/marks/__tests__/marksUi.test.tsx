@@ -129,6 +129,9 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+// The first render can pass Jest's 5 s default on a cold cache or a busy CPU.
+jest.setTimeout(30_000);
+
 describe('quick log', () => {
   it('from Ready with defaults: 9 taps in the sheet, topic and reason included', async () => {
     await seed([A, { ...B, createdAt: at(0) }]);
