@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
+import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context';
 
 import AuthNavigator from './AuthNavigator';
 import OnboardingNavigator from './OnboardingNavigator';
@@ -9,6 +10,7 @@ import TabNavigator from './TabNavigator';
 import { navigationRef } from './navigationRef';
 import { useAuth } from '../context/AuthContext';
 import LoadingScreen from '../components/LoadingScreen';
+import MarksHost, { type MarksHostHandle } from '../components/marks/MarksHost';
 import WalkthroughScreen from '../screens/WalkthroughScreen';
 import { loadTopics } from '../services/storage/nailexamsStorage';
 import { logEvent } from '../services/logging/logEvent';
@@ -28,6 +30,7 @@ export default function RootNavigator() {
   const [tapNonce, setTapNonce] = useState(0);
   const pendingTap = useRef<unknown>(null);
   const handledTaps = useRef(new Set<string>());
+  const marksHost = useRef<MarksHostHandle>(null);
 
   const tabsMounted = !!user && onboardingComplete;
 
@@ -81,6 +84,8 @@ export default function RootNavigator() {
       if (!navigationRef.isReady()) return;
       // Never yank a student out of a running session.
       if (navigationRef.getCurrentRoute()?.name === 'Session') return;
+      // …or out of a half-typed log.
+      if (marksHost.current?.makeWay() === false) return;
       if (target.kind === 'session') {
         navigationRef.navigate('Practice', {
           screen: 'Session',
@@ -110,8 +115,18 @@ export default function RootNavigator() {
   }
 
   return (
-    <NavigationContainer ref={navigationRef} onReady={() => setNavReady(true)}>
-      {!user ? <AuthNavigator /> : !onboardingComplete ? <OnboardingNavigator /> : <TabNavigator />}
-    </NavigationContainer>
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+      <NavigationContainer ref={navigationRef} onReady={() => setNavReady(true)}>
+        {!user ? (
+          <AuthNavigator />
+        ) : !onboardingComplete ? (
+          <OnboardingNavigator />
+        ) : (
+          <TabNavigator />
+        )}
+      </NavigationContainer>
+      {/* Log marks + redo list, drawn over the tabs. Opened through marksLauncher. */}
+      {tabsMounted && <MarksHost key={user?.uid} ref={marksHost} />}
+    </SafeAreaProvider>
   );
 }

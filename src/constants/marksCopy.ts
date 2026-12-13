@@ -1,0 +1,169 @@
+import type { EvidenceSource, LostReason, RedoReason } from '../types/marks';
+
+/**
+ * Strings for logging marks and the redo list. Base copy: org/specs/2.0-beta/ux.md §1 and §3.
+ * Voice: org/BRAND_VOICE.md. Nothing here blames the student for dropped marks or late redos.
+ */
+
+const s = (n: number) => (n === 1 ? '' : 's');
+const marks = (n: number) => `${n} mark${s(n)}`;
+
+export const REASON_LABEL: Record<LostReason, string> = {
+  didnt_know: "Didn't know",
+  careless: 'Careless',
+  time: 'Ran out of time',
+  misread: 'Misread',
+};
+
+export const SOURCE_LABEL: Record<Exclude<EvidenceSource, 'past_paper'>, string> = {
+  specimen: 'Specimen',
+  mock: 'School mock',
+  other: 'Not a past paper',
+};
+
+export const LOG_COPY = {
+  title: 'Log marks',
+  editTitle: 'Edit log',
+  close: 'Close',
+  back: 'Back',
+  loading: 'Loading…',
+  loadError: "Couldn't load your papers. Close this and try again.",
+  noSubjects: 'Add a subject in Settings first, then log your marks here.',
+
+  wholePaper: 'Whole paper',
+  wholePaperA11y: 'Log a whole paper',
+  pickPaper: 'Pick a paper',
+  changePaperA11y: (paper: string) => `${paper}. Double tap to change the paper.`,
+  noSeries: 'series?',
+
+  questionsLabel: 'Which questions? (optional)',
+  questionsPlaceholder: 'Which questions? e.g. Q4–7',
+
+  got: 'got',
+  outOfField: 'out of',
+  gotA11y: (v: string) => `Marks you got: ${v || 'empty'}`,
+  outOfA11y: (v: string) => `Out of: ${v || 'empty'}`,
+  deleteKey: 'Delete',
+  nextKey: 'Next field',
+
+  next: 'Next',
+  addTopic: 'Add a topic',
+  save: (got: number, outOf: number) => `Save · ${got}/${outOf}`,
+  saveBlank: 'Save',
+  saveFull: 'Save · full marks',
+
+  errors: {
+    got_over: "That's more than the question was worth.",
+    got_over_paper: "That's more than the paper was worth.",
+    out_of_zero: 'Out of needs to be at least 1.',
+    out_of_max: 'Out of can be 200 at most.',
+    missing: 'Put in what you got and what it was out of.',
+    paper: 'Pick a paper first.',
+    save: "That didn't save. Try again.",
+  },
+
+  topicsTitle: (n: number) => `${marks(n)} dropped. Where?`,
+  topicsTitleFull: 'Full marks. Which topic?',
+  topicsSub: 'Tap the topics. Skip if unsure.',
+  topicsSubFull: 'One tap and it counts for that topic too. Skip if unsure.',
+  lost: 'lost',
+  lostLess: (topic: string) => `One mark less on ${topic}`,
+  lostMore: (topic: string) => `One mark more on ${topic}`,
+  lostA11y: (topic: string, n: number) => `${topic}: ${marks(n)} dropped`,
+  untagged: (n: number) => `${marks(n)} not tagged. That's fine.`,
+  removeTopicA11y: (topic: string) => `Remove topic ${topic}`,
+  searchTopics: 'Search topics',
+  noTopicMatch: 'No topic like that. You can skip this.',
+
+  pickerTitle: 'Which paper?',
+  subjectRow: 'Subject',
+  paperRow: 'Paper',
+  seriesRow: 'Series',
+  openPapers: 'Open past papers ↗',
+  done: 'Done',
+
+  total: 'Total',
+  timed: 'Timed?',
+  timedYes: 'Yes, full time',
+  timedNo: 'No',
+  droppedOn: 'Which questions did you drop marks on?',
+  otherQuestion: '+',
+  otherQuestionA11y: 'Add another question, like 6b',
+  questionA11y: (q: string, has: boolean) => `Question ${q}${has ? ', added' : ''}`,
+  question: (q: string) => `Q${q}`,
+  newQuestion: 'Which question?',
+  questionPlaceholder: 'e.g. 6b',
+  questionTaken: (q: string) => `Q${q} is already on the list.`,
+  lostField: 'lost',
+  ofField: 'of (optional)',
+  lostFieldA11y: (v: string) => `Marks dropped: ${v || 'empty'}`,
+  ofFieldA11y: (v: string) => `Question worth: ${v || 'empty'}`,
+  lostMissing: 'Put in how many marks you dropped.',
+  whereTitle: (q: string, n: number) => `Q${q}: ${marks(n)} dropped. Where?`,
+  whereSub: 'Both optional. Tapping a reason saves it.',
+  removeQuestion: 'Remove',
+  row: (q: string, lost: number, outOf: number | undefined, topic?: string, reason?: string) =>
+    [`Q${q} lost ${lost}${outOf ? ` of ${outOf}` : ''}`, topic, reason].filter(Boolean).join(' · '),
+  placed: (a: number, b: number) => `${a} of ${b} dropped marks placed`,
+  placedOver: (a: number, b: number) =>
+    `Your questions add up to ${a}, but the total says ${b} dropped. Worth a quick look.`,
+
+  discardTitle: 'Discard this log?',
+  discard: 'Discard',
+  keepEditing: 'Keep editing',
+};
+
+export const TOAST_COPY = {
+  undo: 'Undo',
+  /** After a log. `redo` = redo items made; a quick log makes one for the whole chunk. */
+  logged: (got: number, outOf: number, kind: 'quick' | 'paper', redo: number) => {
+    if (got === outOf && redo === 0) return `Full marks. Banked ${got}.`;
+    const head = got > 0 ? `Banked ${marks(got)}.` : 'Logged.';
+    if (redo === 0) return head;
+    return kind === 'quick'
+      ? `${head} The ones you dropped are on your redo list.`
+      : `${head} ${redo} question${s(redo)} on your redo list.`;
+  },
+  updated: 'Log updated.',
+  undone: 'Log removed.',
+  failed: "That didn't work. Try again.",
+
+  wonBack: (n: number) => `Won back ${marks(n)}.`,
+  nice: (days: number) => `Nice. Back ${days === 1 ? 'tomorrow' : `in ${days} days`}.`,
+  dropped: (days: number) =>
+    `Logged. It'll come back ${days === 1 ? 'tomorrow' : `in ${days} days`}.`,
+  snoozed: (when: string) => `OK. Back ${when}.`,
+  removed: 'Removed',
+};
+
+const REDO_REASON: Record<RedoReason, string | null> = {
+  didnt_know: REASON_LABEL.didnt_know,
+  careless: REASON_LABEL.careless,
+  misread: REASON_LABEL.misread,
+  unknown: null,
+};
+
+export const REDO_COPY = {
+  title: 'Redo list',
+  titleFor: (paper: string) => `Redo list · ${paper}`,
+  sub: "Questions you dropped marks on. Get them right a few times and they're banked.",
+  due: (n: number) => `Ready to redo: ${n}`,
+  comingUp: (n: number) => `Coming up: ${n}`,
+  wonBack: (n: number) => `Won back: ${marks(n)}`,
+  lost: (lost: number, outOf: number, reason: RedoReason) =>
+    [`Lost ${lost} of ${outOf}`, REDO_REASON[reason]].filter(Boolean).join(' · '),
+  step: (i: number, n: number) => `Redo ${i} of ${n}`,
+  retry: (n: number) => `Try ${n}`,
+  openPaper: 'Open paper ↗',
+  full: 'Got full marks',
+  some: 'Dropped some',
+  notNow: 'Not now',
+  remove: 'Remove',
+  cancel: 'Cancel',
+  a11y: (action: string, title: string) => `${action}: ${title}`,
+  tryTitle: (label: string) => `${label}: how many this time?`,
+  when: (days: number) => (days <= 0 ? 'later today' : days === 1 ? 'tomorrow' : `in ${days} days`),
+  won: (n: number) => `+${n}`,
+  empty: 'Nothing to redo. Log some marks and the questions you drop show up here.',
+  noneDue: 'Nothing to redo right now.',
+};
