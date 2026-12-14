@@ -115,6 +115,8 @@ export type TopicSlice = {
   available: number;
   /** False = clean credit (the topic wasn't tagged). */
   tagged: boolean;
+  /** Dropped marks on a question of unknown size: counts as marks dropped, never in a %. */
+  lossOnly?: true;
 };
 
 /** One entry → what it says about each topic (§2.3). `paperTopicIds` = the entry's paper. */
@@ -136,7 +138,17 @@ export function topicSlices(entry: MarkEntry, paperTopicIds: readonly string[]):
   for (const q of entry.lostQuestions) {
     if (!q.topicId) continue;
     tagged.add(q.topicId);
-    const available = Math.max(q.outOf ?? q.lost, q.lost);
+    if (!q.outOf) {
+      out.push({
+        topicId: q.topicId,
+        earned: 0,
+        available: q.lost,
+        tagged: true,
+        lossOnly: true,
+      });
+      continue;
+    }
+    const available = Math.max(q.outOf, q.lost);
     out.push({ topicId: q.topicId, earned: available - q.lost, available, tagged: true });
   }
   // Clean credit needs to know the paper, and where at least some of the marks went:
@@ -243,14 +255,20 @@ function scoreTopics(
   entries: MarkEntry[],
 ): Map<string, TopicScore> {
   const paperTopicIds = new Map(papers.map((p) => [p.key, p.topics.map((t) => t.id)]));
-  const sums = new Map<string, { earned: number; mass: number; raw: number }>();
+  // `loss` and `rawLoss` = the part of mass / raw on questions of unknown size.
+  const zero = { earned: 0, mass: 0, raw: 0, loss: 0, rawLoss: 0 };
+  const sums = new Map<string, typeof zero>();
   for (const e of entries) {
     const r = recencyWeight(ageDays(e.ts, input.todayISO));
     for (const s of topicSlices(e, paperTopicIds.get(paperKey(e.subjectId, e.paperId)) ?? [])) {
-      const cur = sums.get(s.topicId) ?? { earned: 0, mass: 0, raw: 0 };
+      const cur = sums.get(s.topicId) ?? { ...zero };
       cur.earned += r * s.earned;
       cur.mass += r * s.available;
       cur.raw += s.available;
+      if (s.lossOnly) {
+        cur.loss += r * s.available;
+        cur.rawLoss += s.available;
+      }
       sums.set(s.topicId, cur);
     }
   }
@@ -261,10 +279,10 @@ function scoreTopics(
   }
   return new Map(
     input.topics.map((t) => {
-      const { earned, mass, raw } = sums.get(t.id) ?? { earned: 0, mass: 0, raw: 0 };
+      const { earned, mass, raw, loss, rawLoss } = sums.get(t.id) ?? zero;
       const score = mass > 0 ? earned / mass : 0;
       const state: EvidenceState =
-        mass <= 0 ? 'none' : raw >= TOPIC_EVIDENCE - EPS ? 'shown' : 'early';
+        mass <= 0 ? 'none' : raw - rawLoss >= TOPIC_EVIDENCE - EPS ? 'shown' : 'early';
       const base = leakPrior(t.confidence, latestBlurt.get(t.id), input.todayISO);
       const w = Math.min(1, raw / TOPIC_EVIDENCE);
       const prior = w * (1 - score) + (1 - w) * base;
@@ -274,7 +292,7 @@ function scoreTopics(
         {
           topicId: t.id,
           state,
-          percent: state === 'shown' ? toPercent(score) : null,
+          percent: state === 'shown' ? toPercent(earned / (mass - loss)) : null,
           mass,
           leak,
           prior,

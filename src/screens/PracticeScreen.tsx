@@ -422,7 +422,7 @@ function createStyles(theme: Theme) {
       flex: 1,
       fontSize: 12,
       fontWeight: '700',
-      color: theme.colors.textMuted,
+      color: theme.colors.textSecondary,
       textTransform: 'uppercase',
       letterSpacing: 0.5,
     },
@@ -443,9 +443,9 @@ function createStyles(theme: Theme) {
     },
     topicRowLast: { borderBottomWidth: 0 },
     topicName: { fontSize: 14, lineHeight: 19, color: theme.colors.textPrimary },
-    topicMeta: { fontSize: 12, color: theme.colors.textMuted, marginTop: 2 },
+    topicMeta: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 },
     topicScore: { fontSize: 14, fontWeight: '700', color: theme.colors.textPrimary },
-    topicState: { fontSize: 12, color: theme.colors.textMuted },
+    topicState: { fontSize: 12, color: theme.colors.textSecondary },
 
     overlay: { backgroundColor: 'rgba(0,0,0,0.45)' },
     sheet: {
@@ -469,7 +469,7 @@ function createStyles(theme: Theme) {
       fontFamily: theme.fonts.heading,
     },
     sheetBody: { fontSize: 14, lineHeight: 20, color: theme.colors.textSecondary, marginTop: 6 },
-    sheetMeta: { fontSize: 12, lineHeight: 17, color: theme.colors.textMuted, marginTop: 6 },
+    sheetMeta: { fontSize: 12, lineHeight: 17, color: theme.colors.textSecondary, marginTop: 6 },
     mainBtn: {
       backgroundColor: theme.colors.buttonPrimaryBg,
       borderRadius: theme.radii.button,

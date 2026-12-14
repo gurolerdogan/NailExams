@@ -152,11 +152,8 @@ describe('quick log', () => {
       available: 26,
       topicTags: [{ topicId: CHAIN, lost: 8, reason: 'careless' }],
     });
-    expect(await loadRedoItems()).toMatchObject([{ entryId: saved.id, outOf: 26, lostAtLog: 8 }]);
-    expect(texts()).toEqual([
-      'Banked 18 marks. The ones you dropped are on your redo list.',
-      'Undo',
-    ]);
+    expect(await loadRedoItems()).toMatchObject([{ entryId: saved.id, outOf: 8, lostAtLog: 8 }]);
+    expect(texts()).toEqual(['Banked 18 marks. The 8 you dropped are on your redo list.', 'Undo']);
     expect(events('marks_logged')).toEqual([
       expect.objectContaining({ kind: 'quick', topics_tagged: 1, entry_point: 'ready' }),
     ]);
@@ -385,14 +382,14 @@ describe('redo list', () => {
         'Ready to redo: 1',
         title,
         "Lost 7 of 9 · Didn't know",
-        CHAIN_CHIP,
+        expect.stringMatching(new RegExp(`^${CHAIN_CHIP} · logged \\w{3} \\d`)),
         'Redo 1 of 3',
       ]),
     );
     tap(`Got full marks: ${title}`);
     await settle();
     expect(texts()).toEqual(expect.arrayContaining(['Nice. Back in 7 days.', 'Coming up: 1']));
-    expect(events('redo_result')).toEqual([{ result: 'full', step: 1, reason: 'didnt_know' }]);
+    expect(events('redo_result')).toEqual([{ result: 'full', step: 1 }]);
     tap('Undo');
     await settle();
     expect(await loadRedoItems()).toMatchObject([{ step: 0, tries: [], dueDate: '2026-12-12' }]);
@@ -421,7 +418,36 @@ describe('redo list', () => {
     expect(texts()).toEqual(
       expect.arrayContaining(["Logged. It'll come back in 2 days.", 'in 2 days']),
     );
-    expect(events('redo_result')).toEqual([{ result: 'partial', step: 2, reason: 'didnt_know' }]);
+    expect(events('redo_result')).toEqual([{ result: 'partial', step: 2 }]);
+  });
+
+  it('from a quick log: says what to redo, and asks only about the marks dropped', async () => {
+    const { lostQuestionId: _q, ...rest } = Q6;
+    const e = { ...A, id: 'quick', kind: 'quick' as const, earned: 35, available: 38 };
+    const item = {
+      ...rest,
+      entryId: 'quick',
+      label: '3 marks you dropped',
+      outOf: 3,
+      lostAtLog: 3,
+    };
+    await seed([e], [{ ...item, dueDate: '2026-12-12' }]);
+    act(() => openRedoList());
+    await settle();
+    expect(texts()).toEqual(
+      expect.arrayContaining([
+        'Maths · P3 · Jan 2024 · 3 marks you dropped',
+        "Lost 3 marks · Didn't know",
+        'Redo only the questions you dropped these on.',
+      ]),
+    );
+    tap('Dropped some: Maths · P3 · Jan 2024 · 3 marks you dropped');
+    expect(texts()).toContain('How many of the 3 marks did you get back?');
+    tap('4', 'Save');
+    expect(texts()).toContain("You dropped 3 marks, so that's the most you can get back.");
+    tap('Delete', '2', 'Save · 2/3');
+    await settle();
+    expect(await loadRedoItems()).toMatchObject([{ status: 'open', tries: [{ got: 2 }] }]);
   });
 
   it('not now', async () => {

@@ -290,32 +290,26 @@ it('a hidden paper keeps its logs and gives them back when it is shown again', a
 });
 
 // Report L: logs and redo items are two separate writes.
-it.failing(
-  'a save that stops half-way leaves neither a log without its redo nor a half save',
-  async () => {
-    const setItem = AsyncStorage.setItem as jest.Mock;
-    const real = setItem.getMockImplementation()!;
-    setItem.mockImplementation((key: string, value: string) =>
-      key.startsWith(STORAGE_KEYS.redoV1) ? Promise.reject(new Error('killed')) : real(key, value),
-    );
-    try {
-      await addMarkEntry(quick(5, 10)).catch(() => {});
-    } finally {
-      setItem.mockImplementation(real);
-    }
-    const [entries, redo] = [await loadMarks(), await loadRedoItems()];
-    expect(redo.length).toBe(entries.length);
-  },
-);
+it('a save that stops half-way leaves neither a log without its redo nor a half save', async () => {
+  const setItem = AsyncStorage.setItem as jest.Mock;
+  const real = setItem.getMockImplementation()!;
+  setItem.mockImplementation((key: string, value: string) =>
+    key.startsWith(STORAGE_KEYS.redoV1) ? Promise.reject(new Error('killed')) : real(key, value),
+  );
+  try {
+    await addMarkEntry(quick(5, 10)).catch(() => {});
+  } finally {
+    setItem.mockImplementation(real);
+  }
+  const [entries, redo] = [await loadMarks(), await loadRedoItems()];
+  expect(redo.length).toBe(entries.length);
+});
 
 // Report L: the account is read at write time, not when the save started.
-it.failing(
-  'signing out during a save still stores the marks under the account that made them',
-  async () => {
-    const saving = addMarkEntry(quick(5, 10));
-    setActiveUserId(null);
-    await saving;
-    setActiveUserId('deniz');
-    expect(await loadMarks()).toHaveLength(1);
-  },
-);
+it('signing out during a save still stores the marks under the account that made them', async () => {
+  const saving = addMarkEntry(quick(5, 10));
+  setActiveUserId(null);
+  await saving;
+  setActiveUserId('deniz');
+  expect(await loadMarks()).toHaveLength(1);
+});

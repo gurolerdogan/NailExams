@@ -17,7 +17,7 @@ import { putOffTimed } from '../services/today/todayService';
 import { openLogMarks, openRedoList } from '../navigation/marksLauncher';
 import { TODAY_COPY as COPY, paperLabel, shortDay, todayItemText } from '../constants/todayCopy';
 import { getPastPaperLink } from '../data/pastPaperLinks';
-import { buildExamRows } from '../utils/buildToday';
+import { buildExamRows, examsToday } from '../utils/buildToday';
 import { paperRowFor } from '../utils/marksReadiness';
 import { DEFAULT_STUDY_DAYS } from '../utils/studyDays';
 import type { TodayItem } from '../types/today';
@@ -44,7 +44,7 @@ export default function PlanScreen() {
   );
 
   const examRows = useMemo(
-    () => (today ? buildExamRows(today.model, { studyDays, skipTimed: today.timedOff }) : []),
+    () => (today ? buildExamRows(today.model, { studyDays, timedFrom: today.timedFrom }) : []),
     [today, studyDays],
   );
 
@@ -130,6 +130,11 @@ export default function PlanScreen() {
   const lightRow = plan.lightFor.length
     ? model.papers.find((p) => p.key === plan.lightFor[0])
     : undefined;
+
+  const satToday = examsToday(model).map(paperLabel);
+  const visible = model.papers.filter((p) => !p.hidden);
+  const examsDone =
+    visible.length > 0 && visible.every((p) => p.daysUntil != null && p.daysUntil < 0);
 
   const renderItem = ({ item, done }: { item: TodayItem; done: boolean }) => {
     const text = todayItemText(item, model);
@@ -243,12 +248,21 @@ export default function PlanScreen() {
         </Pressable>
       </View>
 
-      {plan.kind === 'rest' && message(COPY.restDay)}
+      {satToday.length > 0 && items.length > 0 && (
+        <Text style={styles.lead}>{COPY.examDay(satToday)}</Text>
+      )}
+      {items.length === 0 &&
+        (satToday.length > 0
+          ? message(COPY.examDay(satToday), COPY.examDayBody)
+          : examsDone
+            ? message(COPY.examsDone, COPY.examsDoneBody)
+            : plan.kind === 'rest'
+              ? message(COPY.restDay)
+              : message(COPY.nothing, COPY.nothingBody))}
       {plan.kind === 'light' && lightRow && (
-        <Text style={styles.lead}>{COPY.light(paperLabel(lightRow))}</Text>
+        <Text style={styles.lead}>{COPY.light(paperLabel(lightRow), lightRow.available > 0)}</Text>
       )}
       {allDone && message(COPY.allDone, COPY.allDoneMore)}
-      {plan.kind !== 'rest' && items.length === 0 && message(COPY.nothing, COPY.nothingBody)}
 
       {items.map(renderItem)}
 
@@ -341,7 +355,12 @@ function createStyles(theme: Theme) {
     cardBody: { fontSize: 13, lineHeight: 19, color: theme.colors.textSecondary, marginTop: 4 },
     doneTitle: { flex: 1, fontWeight: '500' },
     doneText: { fontSize: 13, fontWeight: '600', color: theme.colors.textSecondary },
-    mins: { fontSize: 12, color: theme.colors.textMuted, alignSelf: 'flex-start', marginTop: 3 },
+    mins: {
+      fontSize: 12,
+      color: theme.colors.textSecondary,
+      alignSelf: 'flex-start',
+      marginTop: 3,
+    },
 
     actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 },
     btn: {
@@ -355,13 +374,13 @@ function createStyles(theme: Theme) {
     btnText: { fontSize: 14, fontWeight: '600', color: theme.colors.buttonPrimaryText },
     btnQuiet: { backgroundColor: 'transparent', borderColor: theme.colors.textMuted },
     btnQuietText: { color: theme.colors.textPrimary },
-    hint: { fontSize: 12, lineHeight: 17, color: theme.colors.textMuted, marginTop: 10 },
+    hint: { fontSize: 12, lineHeight: 17, color: theme.colors.textSecondary, marginTop: 10 },
     linkRow: { alignSelf: 'flex-start', marginTop: 12 },
 
     sectionHeader: {
       fontSize: 12,
       fontWeight: '700',
-      color: theme.colors.textMuted,
+      color: theme.colors.textSecondary,
       textTransform: 'uppercase',
       letterSpacing: 0.5,
       marginTop: 12,
@@ -379,6 +398,6 @@ function createStyles(theme: Theme) {
       borderBottomColor: theme.colors.divider,
     },
     examText: { fontSize: 14, lineHeight: 19, color: theme.colors.textPrimary },
-    examSub: { fontSize: 12, color: theme.colors.textMuted, marginTop: 3 },
+    examSub: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 3 },
   });
 }

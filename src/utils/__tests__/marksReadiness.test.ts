@@ -200,13 +200,13 @@ describe('topic slices', () => {
     expect(topicSlices(entry({}), ['x'])).toEqual([]);
   });
 
-  it('whole paper: skipped "of" counts as 0 of lost; a bare total says nothing about topics', () => {
+  it('whole paper: skipped "of" is marks dropped, not a score; a bare total says nothing about topics', () => {
     const e = entry({
       kind: 'paper',
       lostQuestions: [{ id: '1', q: '1', lost: 3, topicId: CHAIN }],
     });
     expect(topicSlices(e, [CHAIN, TRIG])).toEqual([
-      { topicId: CHAIN, earned: 0, available: 3, tagged: true },
+      { topicId: CHAIN, earned: 0, available: 3, tagged: true, lossOnly: true },
       { topicId: TRIG, earned: 2, available: 2, tagged: false },
     ]);
     expect(topicSlices(entry({ kind: 'paper', earned: 52, available: 75 }), [CHAIN])).toEqual([]);
@@ -214,6 +214,21 @@ describe('topic slices', () => {
       1,
     );
   });
+});
+
+it('a question with no "of" never makes a topic %, but still counts as marks dropped', () => {
+  const paper = (outOf?: number) =>
+    entry({
+      kind: 'paper',
+      earned: 65,
+      available: 75,
+      lostQuestions: [{ id: '1', q: '1', lost: 10, topicId: CHAIN, ...(outOf ? { outOf } : {}) }],
+    });
+  const score = (...entries: ReturnType<typeof paper>[]) =>
+    model({ entries }).topicScores.get(CHAIN)!;
+  expect(score(paper())).toMatchObject({ state: 'early', percent: null, leak: 10 });
+  expect(score(paper(20))).toMatchObject({ state: 'shown', percent: 50, leak: 10 });
+  expect(score(paper(20), paper())).toMatchObject({ state: 'shown', percent: 50, leak: 20 });
 });
 
 it('prior from old ratings and blurts (§2.6)', () => {

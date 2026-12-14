@@ -25,12 +25,16 @@ describe('what goes in (§3.1)', () => {
     ]);
   });
 
-  it('a quick log is one chunk with its worst reason and the topics that lost marks', () => {
+  it('a quick log is one item for the marks dropped, with its worst reason and the topics that lost them', () => {
     expect(redoFor(B)).toMatchObject([
-      { label: 'Q4–7', outOf: 26, lostAtLog: 8, reason: 'didnt_know', topicIds: [CHAIN, TRIG] },
+      { label: 'Q4–7', outOf: 8, lostAtLog: 8, reason: 'didnt_know', topicIds: [CHAIN, TRIG] },
     ]);
     const bare = redoSeeds(entry({ earned: 18, available: 26 }));
-    expect(bare).toMatchObject([{ label: 'Those 26 marks', reason: 'unknown', topicIds: [] }]);
+    expect(bare).toMatchObject([
+      { label: '8 marks you dropped', outOf: 8, reason: 'unknown', topicIds: [] },
+    ]);
+    expect(redoSeeds(entry({ earned: 25, available: 26 }))[0].label).toBe('1 mark you dropped');
+    expect(redoSeeds(entry({ questions: '4-7' }))[0].label).toBe('Q4-7');
     expect(redoSeeds(entry({ earned: 26, available: 26 }))).toEqual([]);
     const allTime = entry({ topicTags: [{ topicId: CHAIN, lost: 5, reason: 'time' }] });
     expect(redoSeeds(allTime)).toEqual([]);
@@ -112,8 +116,27 @@ describe('spacing (§3.2)', () => {
     }
   });
 
-  it('minutes: max(5, 1.5 × out of)', () => {
-    expect([2, 9, 26].map((outOf) => redoMinutes({ outOf }))).toEqual([5, 14, 39]);
+  it('minutes: a known question by its marks, a quick log by the marks dropped (10 at least)', () => {
+    const q = (outOf: number) => redoMinutes({ outOf, lostAtLog: 1, lostQuestionId: 'q' });
+    expect([2, 9, 26].map(q)).toEqual([5, 14, 39]);
+    const quick = redoSeeds(entry({ earned: 35, available: 38 }))[0];
+    expect(redoMinutes(quick)).toBe(10); // not 57
+    expect(redoMinutes({ outOf: 20, lostAtLog: 20 })).toBe(30);
+  });
+
+  it('a quick log: all the dropped marks back three times wins back exactly those', () => {
+    let item = redoFor(entry({ earned: 35, available: 38 }))[0];
+    const partial = applyRedoTry(item, 2, { examDate: null, now: at(20) });
+    expect(partial.outcome.result).toBe('partial');
+    item = partial.item;
+    for (const day of [15, 8]) {
+      item = applyRedoTry(item, 3, { examDate: null, now: at(day) }).item;
+    }
+    expect(applyRedoTry(item, 3, { examDate: null, now: at(0) }).outcome).toEqual({
+      result: 'full',
+      cleared: true,
+      wonBack: 3,
+    });
   });
 });
 

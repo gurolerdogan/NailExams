@@ -119,6 +119,12 @@ jest.mock('../../services/notifications/paperAlarm', () => ({
   armPaperAlarm: (...a: unknown[]) => mockArm(...a),
   cancelPaperAlarm: () => mockCancelAlarm(),
 }));
+const mockSaveRunning = jest.fn(async (..._a: unknown[]) => {});
+const mockClearRunning = jest.fn(async () => {});
+jest.mock('../../services/storage/runningPaperStorage', () => ({
+  saveRunningPaper: (...a: unknown[]) => mockSaveRunning(...a),
+  clearRunningPaper: () => mockClearRunning(),
+}));
 // Real featureFlags module; fake PostHog client so we can deliver flags mid-session.
 let mockFlag: boolean | undefined;
 let mockFlagCb: (() => void) | null = null;
@@ -722,6 +728,48 @@ describe('timed paper', () => {
     await press(root, "Stop, don't log it");
     expect(mockOpenLogMarks).not.toHaveBeenCalled();
     expect(mockNav.goBack).toHaveBeenCalled();
+  });
+
+  describe('the app was closed while it was running', () => {
+    it('remembers when it ends while it runs, and forgets on pause and on leaving', async () => {
+      mockParams = p1;
+      mockSaveRunning.mockClear();
+      mockClearRunning.mockClear();
+      const root = await render();
+      await press(root, 'Start');
+      expect(mockSaveRunning).toHaveBeenLastCalledWith({
+        subjectId: 'm1',
+        paperId: '7357-1',
+        series: '2024-06',
+        endsAt: Date.now() + (120 * 60 - 1) * 1000,
+      });
+      await press(root, '⏸');
+      expect(mockClearRunning).toHaveBeenCalledTimes(1);
+      await press(root, '▶');
+      await press(root, "Stop, don't log it");
+      act(() => mounted!.unmount());
+      expect(mockClearRunning).toHaveBeenCalledTimes(2);
+    });
+
+    it('carries on with what is left, without Start, and can still be paused', async () => {
+      mockParams = { ...p1, endsAt: Date.now() + 42 * 60_000 };
+      const root = await render();
+      expect(timerStarts).toEqual([42 * 60]);
+      await runFor(60);
+      await press(root, '⏸');
+      await runFor(60);
+      await press(root, '▶');
+      expect(lastStart()).toBe(41 * 60);
+      await runFor(41 * 60);
+      expect(hasText(root, 'Mark it with the mark scheme')).toBe(true);
+    });
+
+    it('already over by then: straight to marking and logging', async () => {
+      mockParams = { ...p1, endsAt: Date.now() - 1000 };
+      const root = await render();
+      expect(timerStarts).toEqual([]);
+      expect(hasText(root, 'Mark it with the mark scheme')).toBe(true);
+    });
   });
 
   describe("the time's up alert", () => {

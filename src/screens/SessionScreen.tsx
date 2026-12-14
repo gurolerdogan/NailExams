@@ -66,6 +66,7 @@ import { recordBlurt, checkinMethodFor } from '../services/blurt/blurtService';
 import { pickBlurtPhoto, discardTempPhoto, type PickSource } from '../services/blurt/blurtPhoto';
 import { photoUri } from '../services/blurt/blurtFiles';
 import { loadBlurts, latestBlurtByTopic } from '../services/storage/blurtStorage';
+import { clearRunningPaper, saveRunningPaper } from '../services/storage/runningPaperStorage';
 import {
   computeReveal,
   revealCopy,
@@ -241,7 +242,12 @@ function createStyles(theme: Theme) {
     },
     tipText: { fontSize: 12, color: '#633806', lineHeight: 18, flex: 1 },
 
-    bgHint: { fontSize: 10, color: theme.colors.textMuted, textAlign: 'center', marginBottom: 8 },
+    bgHint: {
+      fontSize: 10,
+      color: theme.colors.textSecondary,
+      textAlign: 'center',
+      marginBottom: 8,
+    },
 
     noAlert: { alignItems: 'center', gap: 6, marginBottom: 12 },
     noAlertText: {
@@ -254,7 +260,7 @@ function createStyles(theme: Theme) {
     finishLink: { alignItems: 'center', paddingVertical: 8 },
     finishLinkText: {
       fontSize: 12,
-      color: theme.colors.textMuted,
+      color: theme.colors.textSecondary,
       textDecorationLine: 'underline',
     },
 
@@ -801,7 +807,9 @@ export default function SessionScreen() {
       ...(series ? { series } : {}),
       ...(minutes ? { minutes } : {}),
     };
-    void armPaperAlarm(info, Date.now() + secs * 1000).then((ok) => {
+    const endsAt = Date.now() + secs * 1000;
+    void saveRunningPaper({ ...info, endsAt });
+    void armPaperAlarm(info, endsAt).then((ok) => {
       // Cancelled meanwhile (paused, left): says nothing about permission.
       if (alarmArmed.current) setWillAlert(ok);
     });
@@ -811,6 +819,7 @@ export default function SessionScreen() {
   const cancelAlarm = () => {
     if (!alarmArmed.current) return; // never cancel one this screen didn't set
     alarmArmed.current = false;
+    void clearRunningPaper();
     void cancelPaperAlarm();
   };
 
@@ -842,6 +851,18 @@ export default function SessionScreen() {
     stopTick();
     cancelAlarm();
     updateTimerDisplay(25 * 60);
+    // The app was closed while this paper was running: carry on with what's left, the same way
+    // the resume button does.
+    if (timed?.endsAt) {
+      const left = Math.floor((timed.endsAt - Date.now()) / 1000);
+      if (left > 0) {
+        setPhase('running');
+        startTickFrom(left);
+        armAlarm(left);
+      } else {
+        setPhase('finished');
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionKey]);
 

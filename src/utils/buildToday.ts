@@ -6,7 +6,7 @@ import { getTopicWeight } from './catalog';
 import { paperRowFor, redoList, type MarksModel, type PaperMarks } from './marksReadiness';
 import { redoMinutes } from './redo';
 import { suggestSeries } from './series';
-import { addDays, countStudyDays, isStudyDay } from './studyDays';
+import { addDays, countStudyDays, isStudyDay, nextStudyDay } from './studyDays';
 
 /**
  * Today (ux.md §4.3) and the per-exam rows (§4.5). Pure and deterministic: the same model and
@@ -25,6 +25,12 @@ const TIMED_SPRINT_DAYS = 10;
 const TIMED_SPRINT_STUDY_DAYS = 3;
 const TIMING_NOTE_DAYS = 21;
 const MAX_DRILLS_PER_PAPER = 2;
+/** Due redos shown next to a timed paper, over the budget if need be. */
+const REDOS_WITH_TIMED = 2;
+/** Study days without a timed paper after one was put off or left undone. */
+const TIMED_PAUSE_STUDY_DAYS = 2;
+/** Quick logs on one series adding up to this many marks: the student has seen much of it. */
+const SEEN_SERIES_MARKS = 25;
 
 export type TodayOptions = {
   /** minutesPerDayOf(config) */
@@ -35,9 +41,16 @@ export type TodayOptions = {
   yesterdayTopicIds?: readonly string[];
   /** Items already done today: kept first, and counted in the budget and the caps. */
   done?: readonly TodayItem[];
-  /** The timed paper was put off for today: leave timed papers out and fill the day as usual. */
-  skipTimed?: boolean;
+  /** 'YYYY-MM-DD': one was put off or left undone, so no timed paper before this day. */
+  timedFrom?: string;
 };
+
+/** First day to offer a timed paper again after it was put off or left undone on `iso`. */
+export function timedOfferAgain(iso: string, studyDays: readonly number[]): string {
+  let day = iso;
+  for (let i = 0; i <= TIMED_PAUSE_STUDY_DAYS; i++) day = nextStudyDay(day, studyDays);
+  return day;
+}
 
 const daysLeft = (p: PaperMarks) => p.daysUntil ?? Infinity;
 
@@ -49,6 +62,10 @@ function upcomingPapers(model: MarksModel): PaperMarks[] {
     .sort((a, b) => (daysLeft(a.p) === daysLeft(b.p) ? a.i - b.i : daysLeft(a.p) - daysLeft(b.p)))
     .map((x) => x.p);
 }
+
+/** Visible papers sat today. */
+export const examsToday = (model: Pick<MarksModel, 'papers'>): PaperMarks[] =>
+  model.papers.filter((p) => !p.hidden && p.daysUntil === 0);
 
 const entryDay = (e: MarkEntry) => toISODate(new Date(e.ts));
 
@@ -107,11 +124,20 @@ function needsTimingDrill(model: MarksModel, paper: PaperMarks): boolean {
   return !entriesOn(model, paper).some((e) => e.ts > latest);
 }
 
-function seriesFor(model: MarksModel, paper: PaperMarks): { series?: string } {
-  const logged = entriesOn(model, paper)
-    .filter((e) => e.kind === 'paper' && e.series)
-    .map((e) => e.series!);
-  const series = suggestSeries(paper.paper, logged, model.todayISO);
+/**
+ * The series to suggest: never one logged as a whole paper. `fresh` (timed and find-level papers)
+ * also skips one whose quick logs add up to a good part of the paper.
+ */
+function seriesFor(model: MarksModel, paper: PaperMarks, fresh: boolean): { series?: string } {
+  const done = new Set<string>();
+  const quick = new Map<string, number>();
+  for (const e of entriesOn(model, paper)) {
+    if (!e.series) continue;
+    if (e.kind === 'paper') done.add(e.series);
+    else quick.set(e.series, (quick.get(e.series) ?? 0) + e.available);
+  }
+  if (fresh) for (const [s, marks] of quick) if (marks >= SEEN_SERIES_MARKS) done.add(s);
+  const series = suggestSeries(paper.paper, done, model.todayISO);
   return series ? { series } : {};
 }
 
@@ -120,7 +146,9 @@ const ref = (p: PaperMarks) => ({ subjectId: p.subjectId, paperId: p.paper.id })
 export function buildToday(model: MarksModel, options: TodayOptions): TodayPlan {
   const { minutes: budget, studyDays } = options;
   const { todayISO } = model;
-  const papers = upcomingPapers(model);
+  const examToday = examsToday(model).length > 0;
+  // The morning of an exam is no time for a paper that has no date yet.
+  const papers = upcomingPapers(model).filter((p) => !examToday || p.date != null);
   const items: TodayItem[] = [...(options.done ?? [])];
   const used = () => items.reduce((n, i) => n + i.minutes, 0);
   const plan = (kind: TodayPlan['kind'], lightFor: string[] = []): TodayPlan => ({
@@ -132,7 +160,7 @@ export function buildToday(model: MarksModel, options: TodayOptions): TodayPlan 
     lightFor,
     noDates:
       !model.papers.some((p) => !p.hidden && p.daysUntil != null && p.daysUntil >= 0) &&
-      papers.length > 0,
+      model.papers.some((p) => !p.hidden && p.date == null),
   });
 
   // 1. Rest day.
@@ -164,12 +192,11 @@ export function buildToday(model: MarksModel, options: TodayOptions): TodayPlan 
     );
   }
 
-  // 5. A timed paper that is due goes first and may take the whole day, whatever the budget.
-  const examToday = model.papers.some((p) => !p.hidden && p.daysUntil === 0);
+  // 5. A timed paper that is due may take the whole day, whatever the budget.
   const noLongItems = examToday || items.some((i) => i.type === 'find_level' || i.type === 'timed');
   const dated = papers.filter((p) => p.date != null);
   const timedPaper =
-    noLongItems || options.skipTimed
+    noLongItems || (options.timedFrom != null && todayISO < options.timedFrom)
       ? undefined
       : dated.find(
           (p) =>
@@ -182,12 +209,26 @@ export function buildToday(model: MarksModel, options: TodayOptions): TodayPlan 
               studyDays,
             }),
         );
+  const dueRedos = redoList(model).due.filter((i) => {
+    const row = paperRowFor(model, i);
+    return !!row && row.daysUntil !== 0 && papers.includes(row);
+  });
+  let redos = redosDone;
+
+  // Redos come with it, so a paper that isn't done never hides them.
+  if (timedPaper || items.some((i) => i.type === 'timed')) {
+    for (const i of dueRedos) {
+      if (redos >= REDOS_WITH_TIMED) break;
+      items.push(redoItem(i));
+      redos++;
+    }
+  }
   if (timedPaper) {
     items.push({
       id: `timed:${timedPaper.key}`,
       type: 'timed',
       ...ref(timedPaper),
-      ...seriesFor(model, timedPaper),
+      ...seriesFor(model, timedPaper, true),
       minutes: timedPaper.paper.durationMins ?? DEFAULT_PAPER_MINUTES,
     });
   }
@@ -199,14 +240,11 @@ export function buildToday(model: MarksModel, options: TodayOptions): TodayPlan 
 
   // 3. Redos: capped; after the first, only while a drill still fits next to them.
   const cap = budget <= 30 ? 2 : 3;
-  const roomForDrill = timedPaper ? 0 : DRILL_MINUTES;
-  let redos = redosDone;
   const waiting: RedoItem[] = [];
-  for (const i of redoList(model).due) {
-    // An exam happening today is out of the list (nothing to redo for it this morning).
-    if (paperRowFor(model, i)?.daysUntil === 0) continue;
+  for (const i of dueRedos) {
+    if (items.some((x) => x.type === 'redo' && x.redoItemId === i.id)) continue;
     const min = redoMinutes(i);
-    if (redos < cap && fits(items.length === 0 ? min : min + roomForDrill)) {
+    if (redos < cap && fits(items.length === 0 ? min : min + DRILL_MINUTES)) {
       items.push(redoItem(i));
       redos++;
     } else {
@@ -230,7 +268,7 @@ export function buildToday(model: MarksModel, options: TodayOptions): TodayPlan 
         id: `timing:${p.key}`,
         type: 'timing',
         ...ref(p),
-        ...seriesFor(model, p),
+        ...seriesFor(model, p, false),
         minutes: TIMING_MINUTES,
       });
     }
@@ -279,7 +317,7 @@ function findLevelItem(model: MarksModel, p: PaperMarks, minutesLeft: number): T
     id: `find_level:${p.key}`,
     type: 'find_level',
     ...ref(p),
-    ...seriesFor(model, p),
+    ...seriesFor(model, p, true),
     half,
     ...(half && mid ? { upToQuestion: mid } : {}),
     minutes: half ? Math.ceil(full / 2) : full,
@@ -333,7 +371,7 @@ export type ExamRow = {
 /** "One row per dated, visible paper, nearest first" (§4.5). Exams today are included. */
 export function buildExamRows(
   model: MarksModel,
-  options: Pick<TodayOptions, 'studyDays' | 'skipTimed'>,
+  options: Pick<TodayOptions, 'studyDays' | 'timedFrom'>,
 ): ExamRow[] {
   const dated = model.papers
     .map((p, i) => ({ p, i }))
@@ -346,7 +384,8 @@ export function buildExamRows(
     let nextTimed: string | null = null;
     if (!findLevelFirst) {
       const lastWhole = lastWholePaperDay(model, paper);
-      const from = options.skipTimed ? addDays(model.todayISO, 1) : model.todayISO;
+      const { timedFrom } = options;
+      const from = timedFrom && timedFrom > model.todayISO ? timedFrom : model.todayISO;
       for (let day = from; day < paper.date!; day = addDays(day, 1)) {
         // Nearest on that day = no other exam between that day and this one.
         const nearest = dated.find((p) => p.date! > day) === paper;

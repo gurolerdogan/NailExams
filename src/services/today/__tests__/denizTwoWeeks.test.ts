@@ -153,7 +153,7 @@ it('quiet days change nothing but the list: no backlog of drills, no extra items
 });
 
 // Finding 1
-it.failing('a due redo is on the list even while a timed paper waits to be done', async () => {
+it('a due redo is on the list even while a timed paper waits to be done', async () => {
   const days = await run(
     async (view) => {
       for (const { item, done } of view.items) {
@@ -169,7 +169,7 @@ it.failing('a due redo is on the list even while a timed paper waits to be done'
 });
 
 // Finding 1
-it.failing('"Not now" on the timed paper is not asked again the very next study day', async () => {
+it('"Not now" on the timed paper is not asked again the very next study day', async () => {
   const days = await run(
     async (view) => {
       const open = view.items.some((i) => i.item.type === 'timed' && !i.done);
@@ -182,18 +182,15 @@ it.failing('"Not now" on the timed paper is not asked again the very next study 
 });
 
 // Finding 2
-it.failing(
-  'the paper he did half of on day 1 is not offered as a timed paper on day 2',
-  async () => {
-    const days = await run(everything, { to: '2026-12-16' });
-    const first = find(days[0], 'find_level')!.series;
-    expect(first).toBeDefined();
-    expect(find(days[1], 'timed')?.series).not.toBe(first);
-  },
-);
+it('the paper he did half of on day 1 is not offered as a timed paper on day 2', async () => {
+  const days = await run(everything, { to: '2026-12-16' });
+  const first = find(days[0], 'find_level')!.series;
+  expect(first).toBeDefined();
+  expect(find(days[1], 'timed')?.series).not.toBe(first);
+});
 
 // Finding 3
-it.failing('two redos on one day can be told apart by their text', async () => {
+it('two redos on one day can be told apart by their text', async () => {
   const p1 = (await loadTopics()).filter((t) => t.name.startsWith('P1:'));
   at('2026-12-15', 17);
   for (const t of p1.slice(0, 2)) {

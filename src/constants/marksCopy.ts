@@ -120,8 +120,9 @@ export const TOAST_COPY = {
     if (got === outOf && redo === 0) return `Full marks. Banked ${got}.`;
     const head = got > 0 ? `Banked ${marks(got)}.` : 'Logged.';
     if (redo === 0) return head;
+    const dropped = outOf - got;
     return kind === 'quick'
-      ? `${head} The ones you dropped are on your redo list.`
+      ? `${head} The ${dropped === 1 ? 'one' : dropped} you dropped ${dropped === 1 ? 'is' : 'are'} on your redo list.`
       : `${head} ${redo} question${s(redo)} on your redo list.`;
   },
   updated: 'Log updated.',
@@ -150,8 +151,11 @@ export const REDO_COPY = {
   due: (n: number) => `Ready to redo: ${n}`,
   comingUp: (n: number) => `Coming up: ${n}`,
   wonBack: (n: number) => `Won back: ${marks(n)}`,
+  /** "Lost 7 of 9", or "Lost 7 marks" when we don't know what it was worth. */
   lost: (lost: number, outOf: number, reason: RedoReason) =>
-    [`Lost ${lost} of ${outOf}`, REDO_REASON[reason]].filter(Boolean).join(' · '),
+    [outOf > lost ? `Lost ${lost} of ${outOf}` : `Lost ${marks(lost)}`, REDO_REASON[reason]]
+      .filter(Boolean)
+      .join(' · '),
   step: (i: number, n: number) => `Redo ${i} of ${n}`,
   retry: (n: number) => `Try ${n}`,
   openPaper: 'Open paper ↗',
@@ -161,7 +165,15 @@ export const REDO_COPY = {
   remove: 'Remove',
   cancel: 'Cancel',
   a11y: (action: string, title: string) => `${action}: ${title}`,
-  tryTitle: (label: string) => `${label}: how many this time?`,
+  /** A quick log: the student redoes only what went wrong. */
+  quickJob: 'Redo only the questions you dropped these on.',
+  tooManyBack: (lost: number) => `You dropped ${marks(lost)}, so that's the most you can get back.`,
+  tryTitle: (label: string, lost: number, outOf: number) =>
+    outOf > lost
+      ? `${label}: how many this time?`
+      : lost === 1
+        ? 'Did you get the mark back?'
+        : `How many of the ${marks(lost)} did you get back?`,
   when: (days: number) => (days <= 0 ? 'later today' : days === 1 ? 'tomorrow' : `in ${days} days`),
   won: (n: number) => `+${n}`,
   empty: 'Nothing to redo. Log some marks and the questions you drop show up here.',

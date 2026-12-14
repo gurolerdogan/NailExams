@@ -70,10 +70,13 @@ export type RedoItem = {
   subjectId: string;
   paperId: string;
   topicIds: string[];
-  /** "Q6" | "Q4–7" | "Those 26 marks" */
+  /** "Q6" | "Q4–7" | "8 marks you dropped" (a quick log without question numbers) */
   label: string;
   series?: string;
-  /** Marks to get for "full marks". */
+  /**
+   * Marks to get for "full marks": what the question is worth. The marks dropped (= lostAtLog) for
+   * a quick log, or when the student didn't say what the question was worth.
+   */
   outOf: number;
   lostAtLog: number;
   reason: RedoReason;

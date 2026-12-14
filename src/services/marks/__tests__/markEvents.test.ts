@@ -98,7 +98,7 @@ describe('mark bank analytics carry enums, counts and buckets only', () => {
     expect(Object.keys(out[0])).toHaveLength(11);
     expect(out.slice(1).map((o) => Object.keys(o))).toEqual([
       ['step', 'kind'],
-      ['result', 'step', 'reason'],
+      ['result', 'step'], // no reason: the privacy page says those are never uploaded
       ['action'],
       ['type'],
       ['source'],
@@ -122,10 +122,9 @@ describe('mark bank analytics carry enums, counts and buckets only', () => {
       '40-90s',
       '90s+',
     ]);
-    expect(buildRedoResult({ item: { step: 0, reason: 'careless' }, result: 'full' })).toEqual({
+    expect(buildRedoResult({ item: { step: 0 }, result: 'full' })).toEqual({
       result: 'full',
       step: 1,
-      reason: 'careless',
     });
   });
 });

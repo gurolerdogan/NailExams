@@ -3,6 +3,7 @@ import { Linking, SectionList, StyleSheet, View } from 'react-native';
 
 import { useTheme } from '../../context/ThemeContext';
 import { REDO_COPY as COPY, LOG_COPY, TOAST_COPY } from '../../constants/marksCopy';
+import { redoDetail } from '../../constants/todayCopy';
 import { paperKey } from '../../data/paperMap';
 import { getPastPaperLink } from '../../data/pastPaperLinks';
 import type { RedoListParams } from '../../navigation/marksLauncher';
@@ -24,14 +25,13 @@ import { onMarksChanged } from '../../services/storage/marksStorage';
 import type { RedoItem } from '../../types/marks';
 import { daysBetween } from '../../utils/examDates';
 import { paperRowFor, redoList } from '../../utils/marksReadiness';
-import { effectiveDueDate, redoProgress, wonBackFor } from '../../utils/redo';
+import { effectiveDueDate, isQuickRedo, redoProgress, wonBackFor } from '../../utils/redo';
 import { seriesLabel } from '../../utils/series';
 import Keypad, { applyKey, NumberField } from './Keypad';
 import { loadLogContext } from './loadLogContext';
 import { paperTitle, toNumber, type LogContext } from './logDraft';
 import Surface from './Surface';
 import type { ToastMessage } from './Toast';
-import { labelsFor } from './TopicChips';
 import { Button, Header, MText } from './ui';
 
 type Props = {
@@ -135,7 +135,7 @@ export default function RedoList({ params, onClose, onToast }: Props) {
       <Surface size="full" onClose={() => setTrying(null)}>
         <TryForm
           item={trying}
-          title={ctx ? itemTitle(ctx, trying) : trying.label}
+          title={ctx ? `${itemTitle(ctx, trying)}\n${redoDetail(trying, ctx.model)}` : trying.label}
           onSave={(got) => void tried(trying, got)}
           onCancel={() => setTrying(null)}
         />
@@ -201,7 +201,12 @@ export default function RedoList({ params, onClose, onToast }: Props) {
             />
           ) : (
             <View style={[styles.line, { borderTopColor: theme.colors.cardBorder }]}>
-              <MText style={styles.lineText}>{itemTitle(ctx, item)}</MText>
+              <View style={styles.lineText}>
+                <MText style={styles.lineTitle}>{itemTitle(ctx, item)}</MText>
+                <MText tone="secondary" style={styles.lineEnd}>
+                  {redoDetail(item, ctx.model)}
+                </MText>
+              </View>
               <MText tone="secondary" style={styles.lineEnd}>
                 {section.key === 'won'
                   ? COPY.won(wonBackFor(item))
@@ -246,8 +251,6 @@ function RedoCard({
 }) {
   const { theme } = useTheme();
   const title = itemTitle(ctx, item);
-  const label = labelsFor(ctx, paperRowFor(ctx.model, item));
-  const topics = item.topicIds.map(label).filter(Boolean).join(', ');
   const progress = redoProgress(item);
   const subject = ctx.subjects.find((s) => s.id === item.subjectId);
   const link = subject && getPastPaperLink(subject.examLevel, subject.name);
@@ -274,7 +277,8 @@ function RedoCard({
       <MText tone="secondary" style={styles.cardLine}>
         {COPY.lost(item.lostAtLog, item.outOf, item.reason)}
       </MText>
-      {!!topics && <MText style={styles.cardLine}>{topics}</MText>}
+      <MText style={styles.cardLine}>{redoDetail(item, ctx.model)}</MText>
+      {isQuickRedo(item) && <MText style={styles.cardLine}>{COPY.quickJob}</MText>}
       <MText tone="secondary" style={styles.cardLine}>
         {progress.retry ? COPY.retry(progress.tryNo) : COPY.step(progress.step, progress.total)}
       </MText>
@@ -339,12 +343,18 @@ function TryForm({
   const problem = validateMarks(toNumber(got), item.outOf);
 
   const save = () => {
-    if (problem) setError(LOG_COPY.errors[problem]);
+    if (problem === 'got_over' && item.outOf === item.lostAtLog) {
+      setError(COPY.tooManyBack(item.lostAtLog));
+    } else if (problem) setError(LOG_COPY.errors[problem]);
     else onSave(Number(got));
   };
   return (
     <>
-      <Header title={COPY.tryTitle(item.label)} onBack={onCancel} backLabel={LOG_COPY.back} />
+      <Header
+        title={COPY.tryTitle(item.label, item.lostAtLog, item.outOf)}
+        onBack={onCancel}
+        backLabel={LOG_COPY.back}
+      />
       <MText tone="secondary">{title}</MText>
       <View style={styles.spacer} />
       <View style={styles.tryFields}>
@@ -400,7 +410,8 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     gap: 10,
   },
-  lineText: { flex: 1, fontSize: 14 },
+  lineText: { flex: 1 },
+  lineTitle: { fontSize: 14 },
   lineEnd: { fontSize: 13 },
   spacer: { flexGrow: 1 },
   tryFields: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 8 },

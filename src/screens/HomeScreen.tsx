@@ -18,9 +18,10 @@ import WeeklyCardSheet, { weeklyMarks } from '../components/share/WeeklyCardShee
 import EmptyState from '../components/EmptyState';
 import { openLogMarks, openRedoList } from '../navigation/marksLauncher';
 import { READY_COPY as COPY } from '../constants/readinessCopy';
-import { TODAY_COPY, todayItemText } from '../constants/todayCopy';
+import { TODAY_COPY, paperLabel, todayItemText } from '../constants/todayCopy';
 import { paperShortLabel } from '../data/paperMap';
 import { marksStats, type PaperMarks } from '../utils/marksReadiness';
+import { examsToday } from '../utils/buildToday';
 import { subjectDisplayName } from '../utils/subjectDisplay';
 import { isWeeklyCardDay, weekStartOf } from '../utils/weeklyCard';
 import type { AppTabParamList } from '../navigation/TabNavigator';
@@ -108,15 +109,18 @@ export default function HomeScreen() {
     tabNav.navigate('Plan');
   };
 
+  const satToday = model ? examsToday(model).map(paperLabel) : [];
   const todayLine = !today
     ? null
-    : today.plan.kind === 'rest'
-      ? TODAY_COPY.restDay
-      : today.allDone
-        ? TODAY_COPY.allDone
-        : openItems.length > 0
-          ? TODAY_COPY.ready(openItems.length, minutesLeft)
-          : null;
+    : satToday.length > 0 && openItems.length === 0
+      ? TODAY_COPY.examDay(satToday)
+      : today.plan.kind === 'rest'
+        ? TODAY_COPY.restDay
+        : today.allDone
+          ? TODAY_COPY.allDone
+          : openItems.length > 0
+            ? TODAY_COPY.ready(openItems.length, minutesLeft)
+            : null;
 
   const answerMigrationCard = (action: 'log' | 'dismiss') => {
     setMigrationCard(false);
@@ -368,7 +372,7 @@ function createStyles(theme: Theme) {
     },
     rowText: { flex: 1 },
     rowTitle: { fontSize: 13, fontWeight: '700', color: theme.colors.textPrimary },
-    rowBody: { fontSize: 12, color: theme.colors.textMuted, marginTop: 2 },
+    rowBody: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 },
     chevron: { fontSize: 16, color: theme.colors.textMuted },
     todayText: { fontSize: 14, fontWeight: '600', color: theme.colors.textPrimary },
 

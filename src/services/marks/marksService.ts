@@ -1,6 +1,7 @@
 import { loadProfile } from '../storage/nailexamsStorage';
 import { loadPlanConfig } from '../storage/planStorage';
 import { mutateMarks } from '../storage/marksStorage';
+import { getActiveUserId } from '../storage/userScope';
 import { getPaperDate } from '../../utils/examDates';
 import {
   applyRedoTry,
@@ -91,6 +92,7 @@ export async function addMarkEntry(
   draft: MarkEntryDraft,
 ): Promise<{ entry: MarkEntry; redo: RedoItem[] }> {
   const now = Date.now();
+  const uid = getActiveUserId();
   const entry: MarkEntry = {
     ...normalise(draft),
     id: uuid(),
@@ -106,6 +108,7 @@ export async function addMarkEntry(
       result: undefined,
     }),
     now,
+    uid,
   );
   return { entry, redo };
 }
@@ -119,28 +122,33 @@ export async function updateMarkEntry(
   draft: MarkEntryDraft,
 ): Promise<{ entry: MarkEntry; redo: RedoItem[] } | null> {
   const now = Date.now();
+  const uid = getActiveUserId();
   const clean = normalise(draft);
   const examDate = await examDateFor(clean);
-  return mutateMarks((s) => {
-    const before = s.entries.find((e) => e.id === id);
-    if (!before) return null;
-    const entry: MarkEntry = {
-      ...clean,
-      id,
-      ts: draft.ts ?? before.ts,
-      createdAt: before.createdAt,
-      updatedAt: now,
-    };
-    const mine = s.redoItems.filter((i) => i.entryId === id);
-    const redo = reconcileRedoItems(before, entry, mine, { examDate, now, newId: uuid });
-    return {
-      state: {
-        entries: s.entries.map((e) => (e.id === id ? entry : e)),
-        redoItems: [...s.redoItems.filter((i) => i.entryId !== id), ...redo],
-      },
-      result: { entry, redo },
-    };
-  }, now);
+  return mutateMarks(
+    (s) => {
+      const before = s.entries.find((e) => e.id === id);
+      if (!before) return null;
+      const entry: MarkEntry = {
+        ...clean,
+        id,
+        ts: draft.ts ?? before.ts,
+        createdAt: before.createdAt,
+        updatedAt: now,
+      };
+      const mine = s.redoItems.filter((i) => i.entryId === id);
+      const redo = reconcileRedoItems(before, entry, mine, { examDate, now, newId: uuid });
+      return {
+        state: {
+          entries: s.entries.map((e) => (e.id === id ? entry : e)),
+          redoItems: [...s.redoItems.filter((i) => i.entryId !== id), ...redo],
+        },
+        result: { entry, redo },
+      };
+    },
+    now,
+    uid,
+  );
 }
 
 export type DeletedMarkEntry = { entry: MarkEntry; redo: RedoItem[] };
@@ -178,16 +186,21 @@ export async function restoreMarkEntry(deleted: DeletedMarkEntry): Promise<void>
 function changeRedo<T>(
   id: string,
   change: (item: RedoItem) => { item: RedoItem; result: T } | null,
+  uid: string | null = getActiveUserId(),
 ): Promise<T | null> {
-  return mutateMarks((s) => {
-    const cur = s.redoItems.find((i) => i.id === id);
-    const out = cur ? change(cur) : null;
-    if (!out) return null;
-    return {
-      state: { ...s, redoItems: s.redoItems.map((i) => (i.id === id ? out.item : i)) },
-      result: out.result,
-    };
-  });
+  return mutateMarks(
+    (s) => {
+      const cur = s.redoItems.find((i) => i.id === id);
+      const out = cur ? change(cur) : null;
+      if (!out) return null;
+      return {
+        state: { ...s, redoItems: s.redoItems.map((i) => (i.id === id ? out.item : i)) },
+        result: out.result,
+      };
+    },
+    Date.now(),
+    uid,
+  );
 }
 
 /**
@@ -198,12 +211,17 @@ export async function recordRedoTry(
   item: Pick<RedoItem, 'id' | 'subjectId' | 'paperId'>,
   got: number,
 ): Promise<{ item: RedoItem; outcome: RedoOutcome } | null> {
+  const uid = getActiveUserId();
   const examDate = await examDateFor(item);
-  return changeRedo(item.id, (cur) => {
-    if (cur.status !== 'open') return null;
-    const out = applyRedoTry(cur, got, { examDate, now: Date.now() });
-    return { item: out.item, result: out };
-  });
+  return changeRedo(
+    item.id,
+    (cur) => {
+      if (cur.status !== 'open') return null;
+      const out = applyRedoTry(cur, got, { examDate, now: Date.now() });
+      return { item: out.item, result: out };
+    },
+    uid,
+  );
 }
 
 /**
@@ -220,16 +238,21 @@ export async function undoRedoTry(before: RedoItem, after: RedoItem): Promise<vo
 export async function snoozeRedo(
   item: Pick<RedoItem, 'id' | 'subjectId' | 'paperId'>,
 ): Promise<string | null> {
+  const uid = getActiveUserId();
   const [examDate, config] = await Promise.all([examDateFor(item), loadPlanConfig()]);
-  return changeRedo(item.id, (cur) => {
-    if (cur.status !== 'open') return null;
-    const next = snoozeRedoItem(cur, {
-      examDate,
-      now: Date.now(),
-      studyDays: config.studyDays,
-    });
-    return { item: next, result: next.dueDate };
-  });
+  return changeRedo(
+    item.id,
+    (cur) => {
+      if (cur.status !== 'open') return null;
+      const next = snoozeRedoItem(cur, {
+        examDate,
+        now: Date.now(),
+        studyDays: config.studyDays,
+      });
+      return { item: next, result: next.dueDate };
+    },
+    uid,
+  );
 }
 
 /** "Remove". Undo with undoRemoveRedo(id). */

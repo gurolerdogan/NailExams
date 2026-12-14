@@ -19,6 +19,8 @@ export type SessionParams =
       series?: string;
       /** Only part of the paper ("Last 3 questions, 25 min"); logged as questions, not a whole paper. */
       minutes?: number;
+      /** Carry on a countdown that was running when the app was closed: it ends then (ms). */
+      endsAt?: number;
       returnTo?: 'Plan' | 'Home';
     };
 

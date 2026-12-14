@@ -4,7 +4,6 @@ import {
   type EvidenceSource,
   type MarkEntry,
   type RedoItem,
-  type RedoReason,
 } from '../../types/marks';
 import type { TodayItemType } from '../../types/today';
 import { readinessBucket } from '../../utils/readiness';
@@ -27,7 +26,6 @@ export type EntryPoint = (typeof ENTRY_POINTS)[number];
 export const LOG_STEPS = ['paper', 'marks', 'topics', 'autopsy'] as const;
 export type LogStep = (typeof LOG_STEPS)[number];
 const KINDS = ['quick', 'paper'] as const;
-const REDO_REASONS: readonly RedoReason[] = ['didnt_know', 'careless', 'misread', 'unknown'];
 const ACTION_TYPES = ['redo', 'drill', 'timed', 'find_level', 'timing'] as const;
 export type TodayActionType = Exclude<TodayItemType, 'review'>;
 const LINK_SOURCES = ['picker', 'redo', 'today'] as const;
@@ -104,15 +102,17 @@ export function buildMarksLogAbandoned(input: { step: LogStep; kind: 'quick' | '
   return { step: oneOf(input.step, LOG_STEPS, 'paper'), kind: oneOf(input.kind, KINDS, 'quick') };
 }
 
-/** `redo_result`. Pass the item as it was BEFORE the try; `step` is 1-based ("Redo 1 of 3"). */
+/**
+ * `redo_result`. Pass the item as it was BEFORE the try; `step` is 1-based ("Redo 1 of 3").
+ * No reason: the privacy page says reasons for lost marks are never uploaded.
+ */
 export function buildRedoResult(input: {
-  item: Pick<RedoItem, 'step' | 'reason'>;
+  item: Pick<RedoItem, 'step'>;
   result: 'full' | 'partial';
-}): { result: 'full' | 'partial'; step: number; reason: RedoReason } {
+}): { result: 'full' | 'partial'; step: number } {
   return {
     result: oneOf(input.result, ['full', 'partial'] as const, 'partial'),
     step: Math.min(3, Math.max(1, Math.round(Number(input.item.step) || 0) + 1)),
-    reason: oneOf(input.item.reason, REDO_REASONS, 'unknown'),
   };
 }
 

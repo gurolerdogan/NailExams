@@ -32,8 +32,12 @@ export async function clearProfile(): Promise<void> {
 // Mark logs and redo items of a subject that is gone (removed, or its board switched: new id) go
 // with it, here rather than in the screen so no caller can forget.
 export async function saveSubjects(subjects: Subject[]): Promise<void> {
+  const uid = getActiveUserId();
   await setJson<Subject[]>(STORAGE_KEYS.subjectsV1, subjects);
-  await keepMarksForSubjects(subjects.map((s) => s.id));
+  await keepMarksForSubjects(
+    subjects.map((s) => s.id),
+    uid,
+  );
 }
 
 export async function loadSubjects(): Promise<Subject[]> {

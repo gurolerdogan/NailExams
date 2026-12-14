@@ -70,12 +70,16 @@ export function redoSeeds(entry: MarkEntry): RedoSeed[] {
   const toTime = lossy.filter((t) => t.reason === 'time').reduce((n, t) => n + t.lost, 0);
   if (toTime >= dropped) return []; // all of it was time: a timing note, not a redo
   const kept = lossy.filter((t) => t.reason !== 'time');
+  // The job is the questions that lost marks, not the whole chunk, so it's scored on those marks.
+  const questions = entry.questions?.trim();
   return [
     {
       ...base,
       topicIds: kept.map((t) => t.topicId),
-      label: entry.questions || `Those ${entry.available} marks`,
-      outOf: entry.available,
+      label: questions
+        ? questions.replace(/^(?=\d)/, 'Q')
+        : `${dropped} mark${dropped === 1 ? '' : 's'} you dropped`,
+      outOf: dropped,
       lostAtLog: dropped,
       reason: worstReason(kept.map((t) => t.reason)),
     },
@@ -231,9 +235,19 @@ export function redoProgress(item: RedoItem): {
   };
 }
 
-/** Estimated minutes: max(5, 1.5 × out of), rounded. */
-export function redoMinutes(item: Pick<RedoItem, 'outOf'>): number {
-  return Math.max(5, Math.round(1.5 * item.outOf));
+/** From a quick log: we know the marks dropped, but not which questions or what they were worth. */
+export const isQuickRedo = (item: Pick<RedoItem, 'lostQuestionId'>) => !item.lostQuestionId;
+
+/**
+ * Estimated minutes: 1.5 × the question's marks, at least 5. From a quick log: 1.5 × the marks
+ * dropped, at least 10, because the questions they were in are worth more than that.
+ */
+export function redoMinutes(
+  item: Pick<RedoItem, 'outOf' | 'lostAtLog' | 'lostQuestionId'>,
+): number {
+  return isQuickRedo(item)
+    ? Math.max(10, Math.round(1.5 * item.lostAtLog))
+    : Math.max(5, Math.round(1.5 * item.outOf));
 }
 
 /** Marks won back on one item: what was dropped at the log, counted once, when the item clears. */

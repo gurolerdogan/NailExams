@@ -14,7 +14,12 @@ import {
   saveTopics,
 } from '../../services/storage/nailexamsStorage';
 import { loadMarks } from '../../services/storage/marksStorage';
-import { loadPlan, savePlan } from '../../services/storage/planStorage';
+import {
+  loadPlan,
+  loadPlanConfig,
+  savePlan,
+  savePlanConfig,
+} from '../../services/storage/planStorage';
 import { appendAttempt } from '../../services/storage/practiceStorage';
 import { addMarkEntry } from '../../services/marks/marksService';
 import { registerMarksUi } from '../../navigation/marksLauncher';
@@ -374,6 +379,46 @@ describe('Edit subjects', () => {
 });
 
 describe('Today', () => {
+  const dated = (days: number) => {
+    const d = new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+    return saveProfile({ examLevel: 'GCSE', examDates: [{ subjectId: 's1', date: d }], ...base });
+  };
+  /** Today with one subject whose exam is in `days` days. */
+  const today = async (days: number) => {
+    await saveSubjects([maths]);
+    await savePlanConfig({ ...(await loadPlanConfig()), studyDays: [0, 1, 2, 3, 4, 5, 6] });
+    await dated(days);
+    await mockAuth.refreshUserData();
+    const r = await render(PlanScreen);
+    const t = allText(r);
+    act(() => r.unmount());
+    return t;
+  };
+
+  it('exam day and after: says so, never "Nothing lined up"', async () => {
+    const day = await today(0);
+    expect(day).toContain('Maths today. Good luck.');
+    const after = await today(-1);
+    expect(after).toContain("That's your exams done.");
+    for (const t of [day, after]) expect(t).not.toContain('Nothing lined up for today.');
+  });
+
+  it('the night before: "You\'ve done the work" only to someone who logged some', async () => {
+    expect(await today(1)).toEqual(
+      expect.arrayContaining([
+        'Light day before Maths. Keep it easy tonight.',
+        'Look over your notes for Maths',
+      ]),
+    );
+    await log(12, 25);
+    expect(await today(1)).toEqual(
+      expect.arrayContaining([
+        "Light day before Maths. You've done the work.",
+        'Look over your redo list for Maths',
+      ]),
+    );
+  });
+
   it('"Not now" on a timed paper swaps it for shorter work', async () => {
     // Enough marks on a dated A-Level paper that Today offers a timed one.
     await saveSubjects([{ ...maths, examLevel: 'A_LEVEL' }]);

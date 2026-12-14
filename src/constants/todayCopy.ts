@@ -3,7 +3,10 @@ import { EXAM_DETAIL_COPY, durationLabel } from './readinessCopy';
 import { subjectDisplayName } from '../utils/subjectDisplay';
 import { paperRowFor, type MarksModel, type PaperMarks } from '../utils/marksReadiness';
 import { seriesLabel } from '../utils/series';
+import { isQuickRedo } from '../utils/redo';
 import { topicChipLabels } from '../utils/topicLabel';
+import { toISODate } from '../utils/examDates';
+import type { RedoItem } from '../types/marks';
 import type { TodayItem } from '../types/today';
 
 /**
@@ -24,6 +27,20 @@ export function shortDay(iso: string): string {
   return `${d.toLocaleDateString('en-GB', { weekday: 'short' })} ${d.getDate()} ${d.toLocaleDateString('en-GB', { month: 'short' })}`;
 }
 
+/** What tells one redo from another: "Differentiation, Moments · logged Tue 8 Dec". */
+export function redoDetail(redo: RedoItem, model: MarksModel): string {
+  const row = paperRowFor(model, redo);
+  const labels = topicChipLabels(row?.topics ?? []);
+  const topics = redo.topicIds.flatMap((id) => labels.get(id) ?? []);
+  const named = topics.slice(0, 2).join(', ');
+  const more = topics.length > 2 ? ` +${topics.length - 2}` : '';
+  const ts = model.entries.find((e) => e.id === redo.entryId)?.ts ?? redo.createdAt;
+  const logged = `logged ${shortDay(toISODate(new Date(ts)))}`;
+  return named
+    ? `${named}${more} · ${logged}`
+    : `${logged.charAt(0).toUpperCase()}${logged.slice(1)}`;
+}
+
 export const TODAY_COPY = {
   title: 'Today',
   header: (mins: number) => `Today · ${mins} min`,
@@ -35,12 +52,18 @@ export const TODAY_COPY = {
   openPapers: 'Open past papers ↗',
   notNow: 'Not now',
   notNowA11y: 'Not now. Swap this paper for shorter work today',
-  notNowHint: 'No time for a whole paper? Tap "Not now" and you\'ll get shorter work instead.',
+  notNowHint:
+    'No time for a whole paper? Tap "Not now" and you\'ll get shorter work today. It comes back in a few days.',
   done: 'Done',
   allDone: 'Today: all done. Nice.',
   allDoneMore: "Fancy more? Log anything you've done.",
   restDay: 'Rest day. Enjoy it.',
-  light: (paper: string) => `Light day before ${paper}. You've done the work.`,
+  light: (paper: string, logged: boolean) =>
+    `Light day before ${paper}. ${logged ? "You've done the work." : 'Keep it easy tonight.'}`,
+  examDay: (papers: string[]) => `${papers.join(' and ')} today. Good luck.`,
+  examDayBody: 'Nothing else on the list today.',
+  examsDone: "That's your exams done.",
+  examsDoneBody: "Got resits or next year's dates? Add them in Exam dates.",
   noDates: 'Add your exam dates and Today works back from them.',
   addDates: 'Add dates',
   nothing: 'Nothing lined up for today.',
@@ -78,11 +101,14 @@ export function todayItemText(item: TodayItem, model: MarksModel): TodayItemText
       const redo = model.redoItems.find((r) => r.id === item.redoItemId);
       if (!redo) return null;
       const from = redo.series ? ` ${seriesLabel(redo.series)}` : '';
-      // "Q6", "Q4–7" or "Those 26 marks" (logged without question numbers).
-      const which = redo.label.startsWith('Q')
-        ? ` ${redo.label} (${plural(redo.outOf, 'mark')})`
-        : `, ${redo.label.charAt(0).toLowerCase()}${redo.label.slice(1)}`;
-      return { title: `Redo · ${paper}${from}${which}`, body: 'Same questions, fresh page.' };
+      const quick = isQuickRedo(redo);
+      // "Q6 (9 marks)", "Q4–7", or "6 marks you dropped" (logged without question numbers).
+      const worth = !quick && redo.outOf > redo.lostAtLog ? ` (${plural(redo.outOf, 'mark')})` : '';
+      const which = redo.label.startsWith('Q') ? ` ${redo.label}${worth}` : `, ${redo.label}`;
+      return {
+        title: `Redo · ${paper}${from}${which}`,
+        body: `${redoDetail(redo, model)}. ${quick ? 'Only the questions you dropped marks on.' : 'Same question, fresh page.'}`,
+      };
     }
     case 'drill': {
       const labels = topicChipLabels(row.topics);
@@ -114,7 +140,9 @@ export function todayItemText(item: TodayItem, model: MarksModel): TodayItemText
       };
     case 'review':
       return {
-        title: `Look over your redo list for ${paper}`,
+        title: model.redoItems.some((r) => r.status === 'open' && paperRowFor(model, r) === row)
+          ? `Look over your redo list for ${paper}`
+          : `Look over your notes for ${paper}`,
         body: 'Nothing new tonight.',
       };
   }

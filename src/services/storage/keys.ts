@@ -19,6 +19,7 @@ export const STORAGE_KEYS = {
   redoV1: 'NE_REDO_V1',
   todayV1: 'NE_TODAY_V1',
   marksCardSeenV1: 'NE_MARKS_CARD_SEEN_V1',
+  runningPaperV1: 'NE_RUNNING_PAPER_V1',
 } as const;
 
 export const CURRENT_STORAGE_VERSION = 1;

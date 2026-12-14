@@ -2,7 +2,7 @@ import { getJson, setJson } from '../storage/storage';
 import { STORAGE_KEYS } from '../storage/keys';
 import { loadPlanConfig } from '../storage/planStorage';
 import { loadMarksModel } from '../marks/loadMarksModel';
-import { buildToday, isTodayItemDone } from '../../utils/buildToday';
+import { buildToday, isTodayItemDone, timedOfferAgain } from '../../utils/buildToday';
 import { addDays, minutesPerDayOf } from '../../utils/studyDays';
 import { paperRowFor, type MarksModel } from '../../utils/marksReadiness';
 import { isRedoDue } from '../../utils/redo';
@@ -20,8 +20,8 @@ export type TodayView = {
   items: { item: TodayItem; done: boolean }[];
   /** "Today: all done. Nice." */
   allDone: boolean;
-  /** The timed paper was put off today. Pass it to buildExamRows as `skipTimed`. */
-  timedOff: boolean;
+  /** No timed paper is offered before this day. Pass it to buildExamRows. */
+  timedFrom?: string;
   model: MarksModel;
 };
 
@@ -52,7 +52,7 @@ export function resolveToday(snapshot: TodaySnapshot, model: MarksModel): TodayV
     plan: snapshot.plan,
     items,
     allDone: loggable.length > 0 && loggable.every((i) => i.done),
-    timedOff: !!snapshot.timedOff,
+    ...(snapshot.timedFrom ? { timedFrom: snapshot.timedFrom } : {}),
     model,
   };
 }
@@ -68,10 +68,27 @@ export function ensureToday(now: Date = new Date()): Promise<TodayView> {
 
 /**
  * "Not now" on a timed paper: it goes, today fills up with the usual items (what's done stays), and
- * it is offered again on the next study day. Does nothing when there is no timed paper left to do.
+ * no timed paper is offered for the next 2 study days. Does nothing when there is no timed paper left to do.
  */
 export function putOffTimed(now: Date = new Date()): Promise<TodayView> {
   return todayView(now, true);
+}
+
+/** A timed paper left undone on the last list pauses the offer, like "Not now" did. Pure. */
+function timedFromAfter(
+  prev: TodaySnapshot | null,
+  model: MarksModel,
+  studyDays: readonly number[],
+): string | undefined {
+  if (!prev) return undefined;
+  const left = prev.plan.items.some(
+    (i) =>
+      i.type === 'timed' &&
+      !prev.doneIds.includes(i.id) &&
+      !isTodayItemDone(i, model, prev.builtAt),
+  );
+  const from = left ? timedOfferAgain(prev.plan.date, studyDays) : prev.timedFrom;
+  return from && from > model.todayISO ? from : undefined;
 }
 
 async function todayView(now: Date, putOff: boolean): Promise<TodayView> {
@@ -97,20 +114,24 @@ async function todayView(now: Date, putOff: boolean): Promise<TodayView> {
     : prev && prev.plan.date === addDays(model.todayISO, -1)
       ? drillTopics(prev.plan.items)
       : [];
-  const timedOff = puttingOff || !!sameDay?.timedOff;
+  const timedFrom = puttingOff
+    ? timedOfferAgain(model.todayISO, config.studyDays)
+    : sameDay
+      ? sameDay.timedFrom
+      : timedFromAfter(prev, model, config.studyDays);
   const snapshot: TodaySnapshot = {
     plan: buildToday(model, {
       minutes,
       studyDays: config.studyDays,
       yesterdayTopicIds,
       done,
-      skipTimed: timedOff,
+      timedFrom,
     }),
     builtAt: now.getTime(),
     inputsKey: key,
     doneIds: done.map((i) => i.id),
     yesterdayTopicIds,
-    ...(timedOff ? { timedOff } : {}),
+    ...(timedFrom ? { timedFrom } : {}),
   };
   await setJson(STORAGE_KEYS.todayV1, snapshot);
   return resolveToday(snapshot, model);
@@ -118,6 +139,14 @@ async function todayView(now: Date, putOff: boolean): Promise<TodayView> {
 
 /** What a coming day would look like if nothing more is logged (reminder copy). Never stored. */
 export async function previewDay(day: Date): Promise<TodayPlan> {
-  const [model, config] = await Promise.all([loadMarksModel(day), loadPlanConfig()]);
-  return buildToday(model, { minutes: minutesPerDayOf(config), studyDays: config.studyDays });
+  const [model, config, prev] = await Promise.all([
+    loadMarksModel(day),
+    loadPlanConfig(),
+    getJson<TodaySnapshot | null>(STORAGE_KEYS.todayV1, null),
+  ]);
+  return buildToday(model, {
+    minutes: minutesPerDayOf(config),
+    studyDays: config.studyDays,
+    timedFrom: timedFromAfter(prev, model, config.studyDays),
+  });
 }

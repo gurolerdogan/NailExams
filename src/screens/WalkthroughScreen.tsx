@@ -49,7 +49,7 @@ const SLIDES: Slide[] = [
     iconBg: '#EEEDFE',
     iconColor: '#3C3489',
     title: 'Know what to do\ntonight',
-    body: 'Today gives you a short list that fits the minutes you have. Redos first, then the topic that costs you the most marks.',
+    body: 'Today gives you a short list that fits the minutes you have. Redos first, then the topic that costs you the most marks. Close to an exam, a timed paper now and then.',
   },
 ];
 

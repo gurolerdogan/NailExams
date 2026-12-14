@@ -38,3 +38,16 @@ export const SESSION_COPY = {
   savedTitle: 'Saved.',
   savedSub: 'Log a few past questions on it and your bars move too.',
 };
+
+/** The app was closed while a timed paper was running (navigation/offerRunningPaper.ts). */
+export const RUNNING_PAPER_COPY = {
+  aPaper: 'Your timed paper',
+  title: (paper: string) => `${paper} is still running`,
+  body: (mins: number) => `About ${mins} min left. Carry on?`,
+  carryOn: 'Carry on',
+  overTitle: (paper: string) => `${paper}: time's up`,
+  overBody: 'Mark it with the mark scheme, then log what you got.',
+  logIt: 'Log it',
+  stop: "Stop, don't log it",
+  notNow: 'Not now',
+};

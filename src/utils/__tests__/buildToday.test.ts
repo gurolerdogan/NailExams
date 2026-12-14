@@ -1,4 +1,4 @@
-import { buildExamRows, buildToday, rankDrills } from '../buildToday';
+import { buildExamRows, buildToday, rankDrills, timedOfferAgain } from '../buildToday';
 import { PAPER_MAP } from '../../data/paperMap';
 import type { MarksInput } from '../marksReadiness';
 import type { RedoItem } from '../../types/marks';
@@ -70,17 +70,18 @@ describe('worked example, ux.md §4.4 (with the 13 Dec budget ruling)', () => {
   });
   const later = { todayISO: day7, entries: [A, B, C, M], redoItems: redoFor(M, M1_EXAM) };
 
-  it('day 7: a timed P3 is due (25 days out, last whole paper 17 days ago) and takes the day', () => {
+  it('day 7: a timed P3 is due (25 days out, last whole paper 17 days ago) and comes with the due redo', () => {
     for (const minutes of [30, 45, 90]) {
       const plan = build(later, { minutes });
       expect(plan.items).toMatchObject([
+        { type: 'redo', paperId: 'wme01', minutes: 14 },
         { type: 'timed', paperId: 'wma13', minutes: 90, series: '2025-10' },
       ]);
     }
   });
 
   it('day 7, put off, 45 min: redo M1 Q5 and the chain-rule drill; a second does not fit', () => {
-    const plan = build(later, { skipTimed: true });
+    const plan = build(later, { timedFrom: addDays(day7, 1) });
     expect(plan.items).toMatchObject([
       { type: 'redo', paperId: 'wme01', minutes: 14 },
       { type: 'drill', paperId: 'wma13', topicId: CHAIN },
@@ -89,11 +90,42 @@ describe('worked example, ux.md §4.4 (with the 13 Dec budget ruling)', () => {
   });
 
   it('day 7, put off, 60 min: a second drill fits (14 + 20 + 20)', () => {
-    expect(brief(build(later, { minutes: 60, skipTimed: true }))).toEqual([
+    expect(brief(build(later, { minutes: 60, timedFrom: addDays(day7, 1) }))).toEqual([
       ['redo', 14],
       ['drill', 20],
       ['drill', 20],
     ]);
+  });
+
+  it('put off: offered again from the given day, in Today and in the exam rows', () => {
+    const from = addDays(day7, 3);
+    const p3 = (todayISO: string) =>
+      buildExamRows(model({ ...later, todayISO }), { ...OPTS, timedFrom: from })[0].nextTimed;
+    expect(p3(day7)).toBe(from);
+    expect(build({ ...later, todayISO: from }, { timedFrom: from }).items).toContainEqual(
+      expect.objectContaining({ type: 'timed' }),
+    );
+    // Mon–Fri, put off on Thursday 17 Dec: not Fri 18 or Mon 21, but Tue 22.
+    expect(timedOfferAgain('2026-12-17', [0, 1, 2, 3, 4])).toBe('2026-12-22');
+  });
+
+  it('at most 2 redos come with a timed paper, however many are due', () => {
+    const redoItems = ['a', 'b', 'c'].map((id) => redo({ id }));
+    for (const minutes of [30, 90]) {
+      const types = build({ ...later, redoItems }, { minutes }).items.map((i) => i.type);
+      expect(types).toEqual(['redo', 'redo', 'timed']);
+    }
+  });
+
+  it('a series with about 25 quick marks logged is not offered whole; one drill on it is fine', () => {
+    const timedSeries = (available: number, kind: 'quick' | 'paper' = 'quick') => {
+      const e = entry({ id: 'x', series: '2025-10', earned: 5, available, kind, ts: at(8, day7) });
+      const plan = build({ ...later, entries: [...later.entries, e] });
+      return plan.items.flatMap((i) => (i.type === 'timed' ? [i.series] : []))[0];
+    };
+    expect(timedSeries(12)).toBe('2025-10');
+    expect(timedSeries(24)).toBe('2025-10');
+    expect(timedSeries(25)).toBe('2025-06');
   });
 
   it('per-exam rows (§4.5)', () => {
@@ -186,12 +218,20 @@ describe('rules (§4.3)', () => {
     expect(types(0)).toEqual(['drill', 'drill']);
   });
 
-  it('a shorter timed paper leaves room for redos that fit', () => {
+  it('exam morning: nothing from papers without a date', () => {
+    const plan = build({
+      examDates: [{ subjectId: 'maths', paperId: 'wma13', date: TODAY }],
+      redoItems: [Q6, redo({ id: 'm1', paperId: 'wme01' })],
+    });
+    expect(plan.items).toEqual([]);
+  });
+
+  it('a shorter timed paper: redos first, still inside the budget', () => {
     const papersFor = () => IAL_MATHS.map((p) => ({ ...p, durationMins: 75 }));
     const over = { todayISO: day7, papersFor, redoItems: [Q6] };
     expect(brief(build(over, { minutes: 90 }))).toEqual([
-      ['timed', 75],
       ['redo', 14],
+      ['timed', 75],
     ]);
   });
 

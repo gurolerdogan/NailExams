@@ -40,7 +40,7 @@ export type TodayPlan = {
   /** rest = not a study day · light = day before an exam · study = normal day (may be empty). */
   kind: 'rest' | 'light' | 'study';
   budgetMinutes: number;
-  /** Sum of the items' minutes; over the budget only for a timed paper or a lone first item. */
+  /** Sum of the items' minutes; over the budget only for a timed paper (with its redos) or a lone first item. */
   totalMinutes: number;
   items: TodayItem[];
   /** paperKeys with an exam tomorrow (kind 'light'). */
@@ -62,6 +62,6 @@ export type TodaySnapshot = {
   doneIds: string[];
   /** Topics on the previous day's list (no repeats two days running). */
   yesterdayTopicIds: string[];
-  /** The timed paper was put off today ("Not now"); it is offered again on the next study day. */
-  timedOff?: boolean;
+  /** A timed paper was put off or left undone: none is offered before this day ('YYYY-MM-DD'). */
+  timedFrom?: string;
 };

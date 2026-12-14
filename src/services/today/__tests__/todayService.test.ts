@@ -88,10 +88,10 @@ it('changing the minutes remakes the list and keeps what was done', async () => 
 });
 
 it("snoozed redos leave the list and it refills; yesterday's drills aren't repeated", async () => {
-  await log();
+  await log({ earned: 1, topicTags: [{ topicId: CHAIN, lost: 30, reason: 'didnt_know' }] });
   const mon = await todayAt(dec(14));
   const tue = await todayAt(dec(15));
-  expect(types(tue)).toEqual(['redo']); // 1.5 × 31 = 47 min, first item
+  expect(types(tue)).toEqual(['redo']); // 1.5 × 30 dropped = 45 min
   const redo = tue.model.redoItems[0];
   await snoozeRedo(redo);
   const refilled = await todayAt(dec(15, 1));
@@ -105,19 +105,43 @@ it("snoozed redos leave the list and it refills; yesterday's drills aren't repea
   expect(done.allDone).toBe(true);
 });
 
-it('"Not now" on a timed paper refills the day; it comes back the next day', async () => {
+it('"Not now" on a timed paper refills the day; it comes back after 2 study days', async () => {
   await log();
-  expect(types(await todayAt(dec(20)))).toEqual(['timed']);
+  expect(types(await todayAt(dec(20)))).toEqual(['redo', 'timed']);
   setNow(dec(20, 1));
   const off = await putOffTimed(dec(20, 1));
-  expect(off.timedOff).toBe(true);
-  expect(types(off)).toEqual(['redo']);
+  expect(off.timedFrom).toBe('2026-12-23');
+  expect(types(off)).toEqual(['redo', 'drill']);
   expect(await putOffTimed(dec(20, 2))).toEqual(off); // nothing left to put off
   await savePlanConfig({ ...(await loadPlanConfig()), minutesPerDay: 90 });
   expect(types(await todayAt(dec(20, 3)))).toEqual(['redo', 'drill', 'drill']); // stays off today
+  for (const d of [21, 22]) {
+    expect((await previewDay(dec(d))).items.map((i) => i.type)).not.toContain('timed');
+    expect(types(await todayAt(dec(d)))).not.toContain('timed');
+  }
+  const next = await todayAt(dec(23));
+  expect(types(next)).toContain('timed');
+  expect(next.timedFrom).toBeUndefined();
+});
+
+it('a timed paper left undone waits 2 study days too; days without the app count', async () => {
+  await log();
+  expect(types(await todayAt(dec(20)))).toContain('timed');
+  expect((await previewDay(dec(21))).items.map((i) => i.type)).not.toContain('timed');
   const next = await todayAt(dec(21));
-  expect(types(next)[0]).toBe('timed');
-  expect(next.timedOff).toBe(false);
+  expect(types(next)).not.toContain('timed');
+  expect(next.timedFrom).toBe('2026-12-23');
+  expect(types(await todayAt(dec(24)))).toContain('timed');
+  expect(types(await todayAt(dec(28)))).toContain('timed');
+});
+
+it('a timed paper that was done does not pause the next one', async () => {
+  await log();
+  await todayAt(dec(20));
+  setNow(dec(20, 2));
+  await log({ kind: 'paper', earned: 60, available: 75, topicTags: [] });
+  const next = await todayAt(dec(21));
+  expect(next.timedFrom).toBeUndefined();
 });
 
 it('previewDay looks ahead without storing anything', async () => {

@@ -133,7 +133,7 @@ const createStyles = (theme: Theme) =>
     hint: {
       fontSize: 13,
       lineHeight: 18,
-      color: theme.colors.textMuted,
+      color: theme.colors.textSecondary,
       marginTop: 10,
       marginBottom: 14,
     },

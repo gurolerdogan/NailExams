@@ -429,7 +429,7 @@ function createStyles(theme: Theme) {
       fontFamily: theme.fonts.heading,
       letterSpacing: theme.fonts.letterSpacingHeading,
     },
-    meta: { fontSize: 13, color: theme.colors.textMuted, marginTop: 4, marginBottom: 10 },
+    meta: { fontSize: 13, color: theme.colors.textSecondary, marginTop: 4, marginBottom: 10 },
     explainer: {
       fontSize: 13,
       color: theme.colors.textSecondary,
@@ -438,7 +438,7 @@ function createStyles(theme: Theme) {
     },
     hiddenNote: {
       fontSize: 12,
-      color: theme.colors.textMuted,
+      color: theme.colors.textSecondary,
       fontStyle: 'italic',
       marginBottom: 12,
     },
@@ -471,12 +471,12 @@ function createStyles(theme: Theme) {
     sectionHeader: {
       fontSize: 12,
       fontWeight: '700',
-      color: theme.colors.textMuted,
+      color: theme.colors.textSecondary,
       textTransform: 'uppercase',
       letterSpacing: 0.5,
       marginBottom: 8,
     },
-    empty: { fontSize: 13, color: theme.colors.textMuted },
+    empty: { fontSize: 13, color: theme.colors.textSecondary },
     list: {
       backgroundColor: theme.colors.cardBg,
       borderRadius: theme.radii.card,
@@ -514,12 +514,16 @@ function createStyles(theme: Theme) {
       color: theme.colors.textPrimary,
     },
     logMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
-    deleteText: { fontSize: 13, color: theme.colors.textMuted },
+    deleteText: { fontSize: 13, color: theme.colors.textSecondary },
     undoRow: { marginBottom: 8 },
     showAll: { alignSelf: 'center', paddingVertical: 12 },
     dateLink: { alignSelf: 'flex-start', marginTop: 22 },
     hideBtn: { alignItems: 'center', paddingVertical: 14, marginTop: 18 },
-    hideBtnText: { fontSize: 13, color: theme.colors.textMuted, textDecorationLine: 'underline' },
+    hideBtnText: {
+      fontSize: 13,
+      color: theme.colors.textSecondary,
+      textDecorationLine: 'underline',
+    },
     overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
     sheet: {
       backgroundColor: theme.colors.cardBg,

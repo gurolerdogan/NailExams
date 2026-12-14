@@ -1,4 +1,5 @@
-import { getJson, setJson } from './storage';
+import { getJson, setJsonTogether } from './storage';
+import { getActiveUserId } from './userScope';
 import { STORAGE_KEYS } from './keys';
 import type { MarkEntry, RedoItem } from '../../types/marks';
 
@@ -57,21 +58,29 @@ let queue: Promise<unknown> = Promise.resolve();
 
 /**
  * The only way to write marks. Read → change → write runs one at a time, so two quick taps can't
- * lose a log. Return null from `change` to leave everything as it is.
+ * lose a log. Return null from `change` to leave everything as it is. `uid` = the account the marks
+ * belong to: pass the one that was signed in when the save started if anything is awaited first.
  */
 export function mutateMarks<T>(
   change: (state: MarksState) => { state: MarksState; result: T } | null,
   now: number = Date.now(),
+  uid: string | null = getActiveUserId(),
 ): Promise<T | null> {
   const run = queue.then(async () => {
-    const [entries, redoItems] = await Promise.all([loadMarks(), loadRedoItems()]);
+    const [entries, redoItems] = await Promise.all([
+      getJson<MarkEntry[]>(STORAGE_KEYS.marksV1, [], uid),
+      getJson<RedoItem[]>(STORAGE_KEYS.redoV1, [], uid),
+    ]);
     const out = change({ entries, redoItems });
     if (!out) return null;
     const next = pruneMarks(out.state, now);
-    await Promise.all([
-      setJson(STORAGE_KEYS.marksV1, next.entries),
-      setJson(STORAGE_KEYS.redoV1, next.redoItems),
-    ]);
+    await setJsonTogether(
+      [
+        [STORAGE_KEYS.marksV1, next.entries],
+        [STORAGE_KEYS.redoV1, next.redoItems],
+      ],
+      uid,
+    );
     for (const l of listeners) {
       try {
         l();
@@ -86,12 +95,20 @@ export function mutateMarks<T>(
 }
 
 /** Drops logs and redo items of every subject not in the list. No write when nothing goes. */
-export async function keepMarksForSubjects(subjectIds: string[]): Promise<void> {
+export async function keepMarksForSubjects(
+  subjectIds: string[],
+  uid: string | null = getActiveUserId(),
+): Promise<void> {
   const keep = new Set(subjectIds);
-  await mutateMarks((s) => {
-    const entries = s.entries.filter((e) => keep.has(e.subjectId));
-    const redoItems = s.redoItems.filter((i) => keep.has(i.subjectId));
-    if (entries.length === s.entries.length && redoItems.length === s.redoItems.length) return null;
-    return { state: { entries, redoItems }, result: undefined };
-  });
+  await mutateMarks(
+    (s) => {
+      const entries = s.entries.filter((e) => keep.has(e.subjectId));
+      const redoItems = s.redoItems.filter((i) => keep.has(i.subjectId));
+      if (entries.length === s.entries.length && redoItems.length === s.redoItems.length)
+        return null;
+      return { state: { entries, redoItems }, result: undefined };
+    },
+    Date.now(),
+    uid,
+  );
 }
