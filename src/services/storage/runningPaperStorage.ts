@@ -2,8 +2,8 @@ import { getJson, removeKey, setJson } from './storage';
 import { STORAGE_KEYS } from './keys';
 
 /**
- * The timed paper whose countdown is running (NE_RUNNING_PAPER_V1), so a paper isn't lost when iOS
- * closes the app. Written when the countdown starts or resumes; gone when it is paused, finished,
+ * The timed paper on the countdown screen (NE_RUNNING_PAPER_V1), so it isn't lost when iOS closes
+ * the app. Written when the countdown starts, resumes or is paused; gone when it is finished early,
  * left or logged. Device-only.
  */
 export type RunningPaper = {
@@ -11,8 +11,10 @@ export type RunningPaper = {
   paperId: string;
   series?: string;
   minutes?: number;
-  /** When the countdown reaches zero (ms). */
+  /** When the countdown reaches zero (ms); for a paused one, when it would have. */
   endsAt: number;
+  /** Paused: seconds left. The clock isn't running. */
+  pausedLeft?: number;
 };
 
 /** Long after the end nobody wants to be asked about it any more. */

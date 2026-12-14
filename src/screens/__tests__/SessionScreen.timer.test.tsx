@@ -731,7 +731,7 @@ describe('timed paper', () => {
   });
 
   describe('the app was closed while it was running', () => {
-    it('remembers when it ends while it runs, and forgets on pause and on leaving', async () => {
+    it('remembers when it ends while it runs, the time left on pause, and forgets on leaving', async () => {
       mockParams = p1;
       mockSaveRunning.mockClear();
       mockClearRunning.mockClear();
@@ -744,11 +744,18 @@ describe('timed paper', () => {
         endsAt: Date.now() + (120 * 60 - 1) * 1000,
       });
       await press(root, '⏸');
-      expect(mockClearRunning).toHaveBeenCalledTimes(1);
+      expect(mockSaveRunning).toHaveBeenLastCalledWith(
+        expect.objectContaining({ paperId: '7357-1', pausedLeft: 120 * 60 - 1 }),
+      );
+      expect(hasText(root, "You'll get a notification when time's up")).toBe(false);
       await press(root, '▶');
-      await press(root, "Stop, don't log it");
+      expect(hasText(root, "You'll get a notification when time's up")).toBe(true);
+      expect(mockSaveRunning.mock.lastCall![0]).not.toHaveProperty('pausedLeft');
+      await press(root, '⏸');
+      mockClearRunning.mockClear();
+      await press(root, "Stop, don't log it"); // left while paused
       act(() => mounted!.unmount());
-      expect(mockClearRunning).toHaveBeenCalledTimes(2);
+      expect(mockClearRunning).toHaveBeenCalledTimes(1);
     });
 
     it('carries on with what is left, without Start, and can still be paused', async () => {
@@ -766,9 +773,11 @@ describe('timed paper', () => {
 
     it('already over by then: straight to marking and logging', async () => {
       mockParams = { ...p1, endsAt: Date.now() - 1000 };
+      mockClearRunning.mockClear();
       const root = await render();
       expect(timerStarts).toEqual([]);
       expect(hasText(root, 'Mark it with the mark scheme')).toBe(true);
+      expect(mockClearRunning).toHaveBeenCalled(); // not asked again at the next start
     });
   });
 

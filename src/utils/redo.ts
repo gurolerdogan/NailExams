@@ -142,7 +142,13 @@ export function reconcileRedoItems(
       (cur.reason !== next.reason ||
         cur.paperId !== next.paperId ||
         dayOf(before.ts) !== dayOf(after.ts));
-    if (rescheduled) next.dueDate = itemFromSeed(seed, after, opts).dueDate;
+    // Cleared, but the log now says more marks were dropped than were redone: back on the list.
+    const reopened = cur.status === 'cleared' && next.lostAtLog > cur.lostAtLog;
+    if (reopened) {
+      next.status = 'open';
+      next.step = 0;
+    }
+    if (rescheduled || reopened) next.dueDate = itemFromSeed(seed, after, opts).dueDate;
     out.push(next);
   }
   return out;

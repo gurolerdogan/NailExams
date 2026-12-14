@@ -797,17 +797,20 @@ export default function SessionScreen() {
   /** null = not known yet. False = no notification will come, and the screen says so. */
   const [willAlert, setWillAlert] = useState<boolean | null>(null);
   const alarmArmed = useRef(false);
+  /** This screen's paper is stored, in case iOS closes the app. */
+  const paperSaved = useRef(false);
+  const paperInfo = () => ({
+    subjectId,
+    paperId: timed!.paperId,
+    ...(timed!.series ? { series: timed!.series } : {}),
+    ...(timed!.minutes ? { minutes: timed!.minutes } : {}),
+  });
   const armAlarm = (secs: number) => {
     if (!timed) return;
     alarmArmed.current = true;
-    const { subjectId: sid, paperId, series, minutes } = timed;
-    const info = {
-      subjectId: sid,
-      paperId,
-      ...(series ? { series } : {}),
-      ...(minutes ? { minutes } : {}),
-    };
+    const info = paperInfo();
     const endsAt = Date.now() + secs * 1000;
+    paperSaved.current = true;
     void saveRunningPaper({ ...info, endsAt });
     void armPaperAlarm(info, endsAt).then((ok) => {
       // Cancelled meanwhile (paused, left): says nothing about permission.
@@ -817,10 +820,23 @@ export default function SessionScreen() {
   const armAlarmRef = useRef(armAlarm);
   armAlarmRef.current = armAlarm;
   const cancelAlarm = () => {
-    if (!alarmArmed.current) return; // never cancel one this screen didn't set
+    // Never clear or cancel one this screen didn't set.
+    if (paperSaved.current) {
+      paperSaved.current = false;
+      void clearRunningPaper();
+    }
+    if (!alarmArmed.current) return;
     alarmArmed.current = false;
-    void clearRunningPaper();
     void cancelPaperAlarm();
+  };
+  const savePaused = (secs: number) => {
+    if (!timed) return;
+    paperSaved.current = true;
+    void saveRunningPaper({
+      ...paperInfo(),
+      endsAt: Date.now() + secs * 1000,
+      pausedLeft: secs,
+    });
   };
 
   // Told before they press Start.
@@ -860,6 +876,9 @@ export default function SessionScreen() {
         startTickFrom(left);
         armAlarm(left);
       } else {
+        // Time ran out before they chose "Carry on": on to the log, and don't ask again.
+        void clearRunningPaper();
+        void cancelPaperAlarm();
         setPhase('finished');
       }
     }
@@ -1453,6 +1472,7 @@ export default function SessionScreen() {
                           const remaining = Math.max(0, pausedRemaining.current - elapsed);
                           stopTick();
                           cancelAlarm();
+                          savePaused(remaining);
                           currentRemaining.current = remaining;
                           // Settle the odometer on the whole second resume will start from, so a pause
                           // mid-roll doesn't freeze a half-scrolled digit (same snap resume does).
@@ -1487,7 +1507,7 @@ export default function SessionScreen() {
 
                   {timed && willAlert === false ? (
                     noAlertNote
-                  ) : (
+                  ) : timed && phase === 'paused' ? null : (
                     <Text style={styles.bgHint}>
                       {timed && willAlert ? COPY.backgroundAlert : COPY.background}
                     </Text>

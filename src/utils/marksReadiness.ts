@@ -78,8 +78,10 @@ export type PaperMarks = {
 export type TopicScore = {
   topicId: string;
   state: EvidenceState;
-  /** Whole-number %; null unless state = 'shown'. */
+  /** Whole-number %; null unless state = 'shown', and always null when `sizeUnknown`. */
   percent: number | null;
+  /** Some marks were dropped on a question logged without "of": show the marks, never a %. */
+  sizeUnknown: boolean;
   mass: number;
   /** Recency-weighted marks dropped. Show Math.round(leak). */
   leak: number;
@@ -255,8 +257,8 @@ function scoreTopics(
   entries: MarkEntry[],
 ): Map<string, TopicScore> {
   const paperTopicIds = new Map(papers.map((p) => [p.key, p.topics.map((t) => t.id)]));
-  // `loss` and `rawLoss` = the part of mass / raw on questions of unknown size.
-  const zero = { earned: 0, mass: 0, raw: 0, loss: 0, rawLoss: 0 };
+  // `rawLoss` = the part of raw on questions of unknown size.
+  const zero = { earned: 0, mass: 0, raw: 0, rawLoss: 0 };
   const sums = new Map<string, typeof zero>();
   for (const e of entries) {
     const r = recencyWeight(ageDays(e.ts, input.todayISO));
@@ -265,10 +267,7 @@ function scoreTopics(
       cur.earned += r * s.earned;
       cur.mass += r * s.available;
       cur.raw += s.available;
-      if (s.lossOnly) {
-        cur.loss += r * s.available;
-        cur.rawLoss += s.available;
-      }
+      if (s.lossOnly) cur.rawLoss += s.available;
       sums.set(s.topicId, cur);
     }
   }
@@ -279,7 +278,7 @@ function scoreTopics(
   }
   return new Map(
     input.topics.map((t) => {
-      const { earned, mass, raw, loss, rawLoss } = sums.get(t.id) ?? zero;
+      const { earned, mass, raw, rawLoss } = sums.get(t.id) ?? zero;
       const score = mass > 0 ? earned / mass : 0;
       const state: EvidenceState =
         mass <= 0 ? 'none' : raw - rawLoss >= TOPIC_EVIDENCE - EPS ? 'shown' : 'early';
@@ -292,7 +291,8 @@ function scoreTopics(
         {
           topicId: t.id,
           state,
-          percent: state === 'shown' ? toPercent(earned / (mass - loss)) : null,
+          percent: state === 'shown' && rawLoss === 0 ? toPercent(score) : null,
+          sizeUnknown: rawLoss > 0,
           mass,
           leak,
           prior,

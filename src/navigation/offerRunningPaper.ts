@@ -10,13 +10,13 @@ import { openLogMarks } from './marksLauncher';
 import { navigationRef } from './navigationRef';
 
 /**
- * Once per app start: a timed paper was running when the app was closed. Its clock kept going, so
- * offer to carry on with what's left, or to log it.
+ * Once per app start: a timed paper was open when the app was closed. Offer to carry on with what's
+ * left (its clock kept going, unless it was paused), or to log it.
  */
 export async function offerRunningPaper(): Promise<void> {
   const running = await loadRunningPaper().catch(() => null);
   if (!running) return;
-  const { endsAt, ...paper } = running;
+  const { endsAt, pausedLeft, ...paper } = running;
   const subject = (await loadSubjects()).find((s) => s.id === paper.subjectId);
   if (!subject) return clearRunningPaper();
 
@@ -34,7 +34,8 @@ export async function offerRunningPaper(): Promise<void> {
       openLogMarks({ ...rest, entryPoint: 'today', kind: minutes ? 'quick' : 'paper' });
     },
   };
-  const left = endsAt - Date.now();
+  const paused = pausedLeft != null;
+  const left = paused ? pausedLeft * 1000 : endsAt - Date.now();
   if (left <= 0) {
     Alert.alert(COPY.overTitle(name), COPY.overBody, [
       { text: COPY.notNow, style: 'cancel', onPress: forget },
@@ -42,17 +43,26 @@ export async function offerRunningPaper(): Promise<void> {
     ]);
     return;
   }
-  Alert.alert(COPY.title(name), COPY.body(Math.ceil(left / 60000)), [
-    {
-      text: COPY.carryOn,
-      onPress: () =>
-        navigationRef.navigate('Practice', {
-          screen: 'Session',
-          initial: false,
-          params: { mode: 'timed', ...paper, endsAt, returnTo: 'Plan' },
-        }),
-    },
-    logIt,
-    { text: COPY.stop, style: 'cancel', onPress: forget },
-  ]);
+  Alert.alert(
+    paused ? COPY.pausedTitle(name) : COPY.title(name),
+    COPY.body(Math.ceil(left / 60000)),
+    [
+      {
+        text: COPY.carryOn,
+        onPress: () =>
+          navigationRef.navigate('Practice', {
+            screen: 'Session',
+            initial: false,
+            params: {
+              mode: 'timed',
+              ...paper,
+              endsAt: paused ? Date.now() + left : endsAt,
+              returnTo: 'Plan',
+            },
+          }),
+      },
+      logIt,
+      { text: COPY.stop, style: 'cancel', onPress: forget },
+    ],
+  );
 }

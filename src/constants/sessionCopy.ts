@@ -43,6 +43,7 @@ export const SESSION_COPY = {
 export const RUNNING_PAPER_COPY = {
   aPaper: 'Your timed paper',
   title: (paper: string) => `${paper} is still running`,
+  pausedTitle: (paper: string) => `${paper} is paused`,
   body: (mins: number) => `About ${mins} min left. Carry on?`,
   carryOn: 'Carry on',
   overTitle: (paper: string) => `${paper}: time's up`,

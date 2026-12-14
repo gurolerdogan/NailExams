@@ -39,8 +39,8 @@ topic sessions. Sections below marked "(pre-beta)" describe code and data that a
   "Not now", or a study day where it was left undone, none is offered for 2 study days
   (`TodaySnapshot.timedFrom`). Timed and find-level papers skip a series with ≥ 25 marks of quick logs.
 - **Redos**: a quick log makes one redo scored on the marks dropped (`outOf` = `lostAtLog`, at least 10 min);
-  a whole-paper row is scored on the question's marks. A row without "of" counts as marks dropped, never in a
-  topic %. Logs + redo items are saved in one `multiSet` under the account that started the save.
+  a whole-paper row is scored on the question's marks. A row without "of" counts as marks dropped, and
+  its topic then shows no % (`sizeUnknown`). Logs + redo items are saved in one `multiSet` under the account that started the save.
 - **Session modes** (`PracticeNavigator` `SessionParams`): topic `blurt` / `rate` open on the rating step, the
   timer is opt-in; `timed` = exam-length paper timer with a hundreds-of-minutes digit, then "Log it".
 - **`constants/beta.ts` `BETA_ALL_FREE`**: the one switch. True → `isPlus` for everyone and Plus promos, paywall
@@ -52,8 +52,8 @@ topic sessions. Sections below marked "(pre-beta)" describe code and data that a
 - **"Time's up"** (`notifications/paperAlarm.ts`, id `ne-paper-end`): one notification for the end of a timed
   paper. Set on start / resume, cancelled on pause, finish early, leaving and sign-out (not at zero, so it can
   ring). Not a reminder: rebuilds and the back-off ignore it. Tap → the open timer, else that paper's log.
-- **App closed mid-paper**: `NE_RUNNING_PAPER_V1` holds the running paper and its end time (cleared on pause and
-  leaving). `navigation/offerRunningPaper.ts` asks once per app start: carry on (`endsAt` param; the countdown
+- **App closed mid-paper**: `NE_RUNNING_PAPER_V1` holds the running paper and its end time (or the seconds left
+  while paused; cleared on leaving). `navigation/offerRunningPaper.ts` asks once per app start: carry on (`endsAt` param; the countdown
   itself is unchanged), log it, or stop.
 - **Edit subjects**: `saveSubjects()` deletes the marks of subjects that are gone, so a removal or board switch with
   marks, ratings or blurts always asks first. Being in the old plan no longer blocks removal.

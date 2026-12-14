@@ -95,27 +95,21 @@ it('a topic % only uses questions whose size we know', async () => {
 });
 
 // Report N1
-it.failing(
-  'a topic that dropped 7 marks on a question of unknown size never reads 100%',
-  async () => {
-    await addMarkEntry(paper(68, [{ id: 'a', q: '3', lost: 7, topicId: T1 }]));
-    // Three papers where that topic simply wasn't tagged: 2/2 "clean credit" each.
-    for (const id of ['b', 'c', 'd']) {
-      await addMarkEntry(paper(70, [{ id, q: '9', lost: 5, outOf: 8, topicId: T2 }]));
-    }
-    const score = (await loadMarksModel()).topicScores.get(T1)!;
-    expect(Math.round(score.leak)).toBe(7);
-    expect(score.percent).not.toBe(100);
-  },
-);
+it('a topic that dropped 7 marks on a question of unknown size never reads 100%', async () => {
+  await addMarkEntry(paper(68, [{ id: 'a', q: '3', lost: 7, topicId: T1 }]));
+  // Three papers where that topic simply wasn't tagged: 2/2 "clean credit" each.
+  for (const id of ['b', 'c', 'd']) {
+    await addMarkEntry(paper(70, [{ id, q: '9', lost: 5, outOf: 8, topicId: T2 }]));
+  }
+  const score = (await loadMarksModel()).topicScores.get(T1)!;
+  expect(Math.round(score.leak)).toBe(7);
+  expect(score.percent).not.toBe(100);
+});
 
 // Report N2
-it.failing(
-  'correcting a log after its redo was cleared does not win back marks never redone',
-  async () => {
-    const { entry, redo } = await addMarkEntry(quick(35, 38));
-    for (let i = 0; i < 3; i++) await recordRedoTry(redo[0], 3);
-    await updateMarkEntry(entry.id, quick(20, 38));
-    expect(totalWonBack(await loadMarksModel())).toBeLessThanOrEqual(3);
-  },
-);
+it('correcting a log after its redo was cleared does not win back marks never redone', async () => {
+  const { entry, redo } = await addMarkEntry(quick(35, 38));
+  for (let i = 0; i < 3; i++) await recordRedoTry(redo[0], 3);
+  await updateMarkEntry(entry.id, quick(20, 38));
+  expect(totalWonBack(await loadMarksModel())).toBeLessThanOrEqual(3);
+});

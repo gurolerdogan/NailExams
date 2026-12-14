@@ -226,9 +226,11 @@ export default function PracticeScreen() {
             {splitName(topic.name).short}
           </Text>
           <Text style={styles.sheetBody}>
-            {score?.state === 'shown'
-              ? COPY.sheetState.shown(score.percent ?? 0)
-              : COPY.sheetState[score?.state === 'early' ? 'early' : 'none']}
+            {score?.sizeUnknown
+              ? COPY.sheetState.sizeUnknown(Math.max(1, Math.round(score.leak)))
+              : score?.state === 'shown'
+                ? COPY.sheetState.shown(score.percent ?? 0)
+                : COPY.sheetState[score?.state === 'early' ? 'early' : 'none']}
           </Text>
           {meta !== '' && <Text style={styles.sheetMeta}>{meta}</Text>}
           {notes.has(topic.id) && <Text style={styles.sheetMeta}>“{notes.get(topic.id)}”</Text>}

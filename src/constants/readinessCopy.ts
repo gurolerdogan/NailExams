@@ -124,8 +124,8 @@ export const EXAM_DETAIL_COPY = {
   reasonA11y: (reason: string, marks: number) =>
     `${reason}: ${marks} mark${marks === 1 ? '' : 's'}`,
   leaksHeader: 'Biggest leaks',
-  leakA11y: (topic: string, percent: number | null, marks: number) =>
-    `${topic}, ${percent == null ? 'early' : `${percent} percent`}, dropped about ${marks} mark${marks === 1 ? '' : 's'} recently`,
+  leakA11y: (topic: string, percent: number | null, marks: number, sizeUnknown = false) =>
+    `${topic}, ${sizeUnknown ? '' : percent == null ? 'early, ' : `${percent} percent, `}dropped about ${marks} mark${marks === 1 ? '' : 's'} recently`,
   recentHeader: 'Recent logs',
   noLogs: 'Nothing logged on this paper yet.',
   wholePaper: 'whole',

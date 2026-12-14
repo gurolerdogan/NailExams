@@ -74,6 +74,20 @@ it('still running → carry on with the same end, or stop for good', async () =>
   expect(mockCancel).toHaveBeenCalled();
 });
 
+it('paused → keeps the time it had, however long the app was closed', async () => {
+  const now = Date.now();
+  await saveRunningPaper({ ...paper, endsAt: now - 60 * MIN, pausedLeft: 42 * 60 });
+  await offerRunningPaper();
+  expect(alert.mock.calls[0].slice(0, 2)).toEqual([
+    'Maths P1 is paused',
+    'About 42 min left. Carry on?',
+  ]);
+  await choose('Carry on');
+  const { params } = mockNavigate.mock.calls[0][1] as { params: { endsAt: number } };
+  expect(params).not.toHaveProperty('pausedLeft');
+  expect(Math.round((params.endsAt - now) / MIN)).toBe(42);
+});
+
 it('time ran out meanwhile → log it', async () => {
   await saveRunningPaper({ ...paper, endsAt: Date.now() - 5 * MIN });
   await offerRunningPaper();

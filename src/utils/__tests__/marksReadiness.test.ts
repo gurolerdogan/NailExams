@@ -9,6 +9,8 @@ import {
   totalWonBack,
 } from '../marksReadiness';
 import { weekStartOf } from '../weeklyCard';
+import { EXAM_DETAIL_COPY } from '../../constants/readinessCopy';
+import { SUBJECTS_COPY } from '../../constants/subjectsCopy';
 import type { Subject, Topic } from '../../types/models';
 import type { RedoItem } from '../../types/marks';
 import {
@@ -227,8 +229,13 @@ it('a question with no "of" never makes a topic %, but still counts as marks dro
   const score = (...entries: ReturnType<typeof paper>[]) =>
     model({ entries }).topicScores.get(CHAIN)!;
   expect(score(paper())).toMatchObject({ state: 'early', percent: null, leak: 10 });
-  expect(score(paper(20))).toMatchObject({ state: 'shown', percent: 50, leak: 10 });
-  expect(score(paper(20), paper())).toMatchObject({ state: 'shown', percent: 50, leak: 20 });
+  expect(score(paper(20))).toMatchObject({ percent: 50, sizeUnknown: false, leak: 10 });
+  const mixed = score(paper(20), paper());
+  expect(mixed).toMatchObject({ percent: null, sizeUnknown: true, leak: 20, need: 20 });
+  expect(SUBJECTS_COPY.score(mixed)).toBe('−20');
+  expect(EXAM_DETAIL_COPY.leakA11y('Chain', null, 20, true)).toBe(
+    'Chain, dropped about 20 marks recently',
+  );
 });
 
 it('prior from old ratings and blurts (§2.6)', () => {

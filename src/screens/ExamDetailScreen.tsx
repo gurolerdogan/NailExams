@@ -262,13 +262,22 @@ export default function ExamDetailScreen() {
                   key={topic.id}
                   style={[styles.row, i === leaks.length - 1 && styles.rowLast]}
                   accessible
-                  accessibilityLabel={COPY.leakA11y(label, score.percent, dropped)}
+                  accessibilityLabel={COPY.leakA11y(
+                    label,
+                    score.percent,
+                    dropped,
+                    score.sizeUnknown,
+                  )}
                 >
                   <Text style={styles.rowName} numberOfLines={2}>
                     {label}
                   </Text>
                   <Text style={styles.rowMeta}>
-                    {score.state === 'shown' ? `${score.percent}%` : COPY.early}
+                    {score.sizeUnknown
+                      ? ''
+                      : score.state === 'shown'
+                        ? `${score.percent}%`
+                        : COPY.early}
                   </Text>
                   <Text style={styles.leakMarks}>{dropped > 0 ? `−${dropped}` : ''}</Text>
                 </View>

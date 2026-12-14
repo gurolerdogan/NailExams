@@ -170,6 +170,14 @@ describe('editing a log keeps its redo items consistent', () => {
     expect(reconcileRedoItems(B, fullMarks, [chunk], opts)).toEqual([]);
   });
 
+  it('cleared: more marks dropped → open again from the start; fewer or the same → stays', () => {
+    const cleared: RedoItem = { ...redoFor(B)[0], status: 'cleared', step: 2 };
+    const edit = (earned: number) => reconcileRedoItems(B, { ...B, earned }, [cleared], opts)[0];
+    expect(edit(10)).toMatchObject({ id: cleared.id, status: 'open', step: 0, lostAtLog: 16 });
+    expect(edit(18).status).toBe('cleared');
+    expect(edit(20)).toMatchObject({ status: 'cleared', lostAtLog: 6 });
+  });
+
   it('does not bring back an item that was pruned', () => {
     expect(reconcileRedoItems(B, { ...B, questions: 'Q5' }, [], opts)).toEqual([]);
   });
