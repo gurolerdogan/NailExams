@@ -1,0 +1,221 @@
+import React, { useState } from 'react';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+
+import { useTheme } from '../../context/ThemeContext';
+import { LOG_COPY as COPY } from '../../constants/marksCopy';
+import { MAX_AVAILABLE, MAX_Q_LEN } from '../../services/marks/marksService';
+import type { LostQuestion, LostReason } from '../../types/marks';
+import type { PaperMarks } from '../../utils/marksReadiness';
+import { uuid } from '../../utils/id';
+import Keypad, { applyKey, NumberField, type KeypadKey } from './Keypad';
+import { cleanQuestion, sameQuestion, toNumber, type LogContext } from './logDraft';
+import ReasonChips from './ReasonChips';
+import TopicChips from './TopicChips';
+import { Button, Header, MText } from './ui';
+
+type Props = {
+  ctx: LogContext;
+  row: PaperMarks | null;
+  /** Question to edit, or a label to start with; '' = ask for one ("6b"). */
+  initial: LostQuestion | { q: string };
+  /** Labels already on the list. */
+  taken: string[];
+  onSave: (question: LostQuestion) => void;
+  onRemove?: () => void;
+  onCancel: () => void;
+};
+
+/** One dropped question: marks on the keypad, then topic and reason (both optional). */
+export default function QuestionEditor({
+  ctx,
+  row,
+  initial,
+  taken,
+  onSave,
+  onRemove,
+  onCancel,
+}: Props) {
+  const { theme } = useTheme();
+  const start = 'id' in initial ? initial : null;
+  const [id] = useState(() => start?.id ?? uuid());
+  const [q, setQ] = useState(initial.q);
+  const [stage, setStage] = useState<'label' | 'marks' | 'where'>(initial.q ? 'marks' : 'label');
+  const [lost, setLost] = useState(start ? String(start.lost) : '');
+  const [outOf, setOutOf] = useState(start?.outOf ? String(start.outOf) : '');
+  const [field, setField] = useState<'lost' | 'outOf'>('lost');
+  const [fresh, setFresh] = useState(true);
+  const [topicId, setTopicId] = useState(start?.topicId);
+  const [reason, setReason] = useState<LostReason | undefined>(start?.reason);
+  const [error, setError] = useState<string | null>(null);
+
+  const onKey = (key: KeypadKey) => {
+    setError(null);
+    setFresh(false);
+    if (field === 'lost') setLost((v) => applyKey(v, key, fresh));
+    else setOutOf((v) => applyKey(v, key, fresh));
+  };
+  const focus = (f: 'lost' | 'outOf') => {
+    setField(f);
+    setFresh(true);
+  };
+
+  const marksError = (): string | null => {
+    const n = toNumber(lost);
+    const of = toNumber(outOf);
+    if (!n) return COPY.lostMissing;
+    if (n > MAX_AVAILABLE || (of ?? 0) > MAX_AVAILABLE) return COPY.errors.out_of_max;
+    return of != null && of < n ? COPY.errors.got_over : null;
+  };
+  const checked = (then: () => void) => {
+    const problem = marksError();
+    setError(problem);
+    if (!problem) then();
+  };
+  const save = (why: LostReason | undefined) =>
+    checked(() =>
+      onSave({
+        id,
+        q,
+        lost: Number(lost),
+        ...(toNumber(outOf) ? { outOf: Number(outOf) } : {}),
+        ...(topicId ? { topicId } : {}),
+        ...(why ? { reason: why } : {}),
+      }),
+    );
+
+  const confirmLabel = () => {
+    const clean = cleanQuestion(q);
+    if (!clean) return;
+    if (taken.some((t) => sameQuestion(t, clean))) {
+      setError(COPY.questionTaken(clean));
+      return;
+    }
+    setError(null);
+    setQ(clean);
+    setStage('marks');
+  };
+
+  const errorLine = error && (
+    <MText tone="error" accessibilityRole="alert" style={styles.note}>
+      {error}
+    </MText>
+  );
+
+  if (stage === 'label') {
+    return (
+      <>
+        <Header title={COPY.newQuestion} onBack={onCancel} backLabel={COPY.back} />
+        <TextInput
+          value={q}
+          onChangeText={(t) => {
+            setQ(t);
+            setError(null);
+          }}
+          autoFocus
+          autoCapitalize="none"
+          autoCorrect={false}
+          maxLength={MAX_Q_LEN + 1}
+          placeholder={COPY.questionPlaceholder}
+          placeholderTextColor={theme.colors.textSecondary}
+          accessibilityLabel={COPY.newQuestion}
+          returnKeyType="next"
+          onSubmitEditing={confirmLabel}
+          style={[
+            styles.input,
+            {
+              color: theme.colors.inputText,
+              backgroundColor: theme.colors.inputBg,
+              borderColor: theme.colors.inputBorder,
+              borderRadius: theme.radii.input,
+              fontFamily: theme.fonts.body,
+            },
+          ]}
+        />
+        {errorLine}
+        <Button label={COPY.next} onPress={confirmLabel} dimmed={!q.trim()} style={styles.save} />
+      </>
+    );
+  }
+
+  if (stage === 'marks') {
+    const toWhere = () => checked(() => setStage('where'));
+    return (
+      <>
+        <Header title={COPY.question(q)} onBack={onCancel} backLabel={COPY.back}>
+          {onRemove && (
+            <Button
+              kind="text"
+              label={COPY.removeQuestion}
+              onPress={onRemove}
+              style={styles.slim}
+            />
+          )}
+        </Header>
+        <View style={styles.spacer} />
+        <View style={styles.fields}>
+          <NumberField
+            value={lost}
+            caption={COPY.lostField}
+            a11yLabel={COPY.lostFieldA11y(lost)}
+            active={field === 'lost'}
+            onPress={() => focus('lost')}
+          />
+          <NumberField
+            value={outOf}
+            caption={COPY.ofField}
+            a11yLabel={COPY.ofFieldA11y(outOf)}
+            active={field === 'outOf'}
+            onPress={() => focus('outOf')}
+          />
+        </View>
+        {errorLine}
+        <Keypad onKey={onKey} onNext={field === 'lost' ? () => focus('outOf') : toWhere} />
+        <View style={styles.buttons}>
+          <Button
+            kind="outline"
+            label={COPY.done}
+            onPress={() => save(reason)}
+            dimmed={!!marksError()}
+            style={styles.half}
+          />
+          <Button label={COPY.next} onPress={toWhere} dimmed={!!marksError()} style={styles.half} />
+        </View>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Header
+        title={COPY.whereTitle(q, Number(lost))}
+        onBack={() => setStage('marks')}
+        backLabel={COPY.back}
+      />
+      <ScrollView style={styles.topics} keyboardShouldPersistTaps="handled">
+        <MText tone="secondary" style={styles.note}>
+          {COPY.whereSub}
+        </MText>
+        <TopicChips
+          ctx={ctx}
+          row={row}
+          selected={topicId ? [topicId] : []}
+          onToggle={(t) => setTopicId(t === topicId ? undefined : t)}
+        />
+      </ScrollView>
+      <ReasonChips value={reason} onPick={(r) => (r === reason ? setReason(undefined) : save(r))} />
+      <Button label={COPY.done} onPress={() => save(reason)} style={styles.save} />
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  input: { minHeight: 50, borderWidth: 1, paddingHorizontal: 14, fontSize: 18, marginTop: 6 },
+  spacer: { flexGrow: 1 },
+  fields: { flexDirection: 'row', gap: 8, marginVertical: 8 },
+  buttons: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  half: { flex: 1 },
+  note: { fontSize: 13, marginVertical: 4 },
+  save: { marginTop: 8 },
+  slim: { minHeight: 44, paddingVertical: 6 },
+  topics: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
+});

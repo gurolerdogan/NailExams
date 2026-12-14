@@ -16,8 +16,49 @@ architecture calls. North star: Weekly Active Revisers (`org/NORTH_STAR.md`).
 
 ## What this app is
 
-A React Native (Expo) mobile app that helps GCSE/A-Level students track topic confidence and plan
-weekly revision. Fully local storage — no backend, no sync, no server.
+A React Native (Expo) mobile app where GCSE/A-Level students log past-paper marks, see how ready they
+are for each exam and win back the marks they dropped. Fully local storage — no backend, no sync, no server.
+
+---
+
+## Mark bank beta (2.0 beta) — read this first, it overrides the older sections below
+
+Spec: `org/specs/2.0-beta/ux.md`. The main path is marks from past papers, not 1–5 ratings or 25-minute
+topic sessions. Sections below marked "(pre-beta)" describe code and data that are kept but not shown.
+
+- **One model.** `utils/marksReadiness.ts` `buildMarksModel()`, loaded by `services/marks/loadMarksModel.ts`.
+  Screens read it through `components/readiness/useMarks.ts` (reloads on focus, foreground and
+  `onMarksChanged()`). Old ratings never move a bar: a topic only shows them as a muted "felt 3/5".
+- **Logging and redo UI** (`components/marks/`) is opened only through `navigation/marksLauncher.ts`
+  (`openLogMarks`, `openRedoList`). It is drawn as plain views, not a Modal: close your own Modal first.
+  Closing it fires no focus event, so refresh from `onMarksChanged()`.
+- **Today** (Plan tab): `services/today/todayService.ts` (`ensureToday`, `putOffTimed`, `previewDay`),
+  snapshot in `NE_TODAY_V1`. Settings = minutes per day + study days. The topic plan (`NE_PLAN_V1`) is never
+  shown, rolled or used for reminders; only Edit subjects writes to it (drops a removed subject's future).
+- **Timed papers in Today**: up to 2 due redos always come with one, over the minutes if need be. After
+  "Not now", or a study day where it was left undone, none is offered for 2 study days
+  (`TodaySnapshot.timedFrom`). Timed and find-level papers skip a series with ≥ 25 marks of quick logs.
+- **Redos**: a quick log makes one redo scored on the marks dropped (`outOf` = `lostAtLog`, at least 10 min);
+  a whole-paper row is scored on the question's marks. A row without "of" counts as marks dropped, and
+  its topic then shows no % (`sizeUnknown`). Logs + redo items are saved in one `multiSet` under the account that started the save.
+- **Session modes** (`PracticeNavigator` `SessionParams`): topic `blurt` / `rate` open on the rating step, the
+  timer is opt-in; `timed` = exam-length paper timer with a hundreds-of-minutes digit, then "Log it".
+- **`constants/beta.ts` `BETA_ALL_FREE`**: the one switch. True → `isPlus` for everyone and Plus promos, paywall
+  entry, analytics, badges, level-up and share cards are hidden.
+- **Reminders**: main reminders name Today's items for the next 3 reminder days
+  (`notifications/todayReminder.ts`), then generic copy. Rest days come from `studyDays`. Activity
+  (`notifications/activity.ts`) = logs, redo tries, blurts and ratings. Payload is `{ type }` only and a tap
+  opens Ready. Rebuilt on `onMarksChanged()` too. The weekly summary counts marks banked / won back, never a score.
+- **"Time's up"** (`notifications/paperAlarm.ts`, id `ne-paper-end`): one notification for the end of a timed
+  paper. Set on start / resume, cancelled on pause, finish early, leaving and sign-out (not at zero, so it can
+  ring). Not a reminder: rebuilds and the back-off ignore it. Tap → the open timer, else that paper's log.
+- **App closed mid-paper**: `NE_RUNNING_PAPER_V1` holds the running paper and its end time (or the seconds left
+  while paused; cleared on leaving). `navigation/offerRunningPaper.ts` asks once per app start: carry on (`endsAt` param; the countdown
+  itself is unchanged), log it, or stop.
+- **Edit subjects**: `saveSubjects()` deletes the marks of subjects that are gone, so a removal or board switch with
+  marks, ratings or blurts always asks first. Being in the old plan no longer blocks removal.
+- **Analytics**: marks events only through `services/marks/markEvents.ts` builders (counts and buckets).
+- Copy: `readinessCopy.ts`, `todayCopy.ts`, `subjectsCopy.ts`, `sessionCopy.ts`, `marksCopy.ts`.
 
 ---
 
@@ -247,7 +288,7 @@ RootNavigator
 
 ## Core behaviours & rules
 
-### Exam readiness (2.0) — spec `org/specs/2.0-readiness.md`, copy `org/specs/2.0-readiness-copy.md`
+### Exam readiness (2.0, pre-beta) — spec `org/specs/2.0-readiness.md`, copy `org/specs/2.0-readiness-copy.md`
 
 - Ready (Home): title, rhythm + next exam lines, two-line **Revise weakest** button ABOVE the panes
   ("Top up your weakest" when every paper ≥ 80%), add-dates nudge / all-exams-done card, one pane per
@@ -261,7 +302,7 @@ RootNavigator
   `exam_detail_opened {paper_id, readiness_bucket}`, `revise_weakest_tapped {source}`, `paper_date_set {paper_id}`.
 - Plan generation (rolling + PlanSettings) gets `planExamDatesFromProfile` + `topicsForPlan` input.
 
-### Confidence levels
+### Confidence levels (pre-beta: a rating is only "felt n/5")
 
 - Topics seeded with `confidence: 0` (never checked in)
 - `0` = not touched — no bars, "Not checked in" label
@@ -318,7 +359,7 @@ Index 5:  bg #E1F5EE  text #085041    Index 11: bg #FFF7ED  text #9A3412
 
 `['#E24B4A', '#EF9F27', '#FAC775', '#97C459', '#1D9E75']`
 
-### Plan → Practice deep-link
+### Plan → Practice deep-link (pre-beta)
 
 - `tabNav.navigate('Practice', { screen: 'Session', params: { subjectId, topicId, returnTo: 'Plan'|'Home' } })`
 - Notification taps use the same route via `navigationRef` (`src/navigation/navigationRef.ts`), handled in
@@ -346,7 +387,7 @@ NE_BLURTS_V1 (2.0)
   `app.config.ts` throws if staging has placeholder/non-staging Firebase values or a non-staging build
   points at a staging project. Founder setup: `org/qa/staging-setup.md`.
 
-### Notifications ("kind rhythm", 1.8)
+### Notifications ("kind rhythm", 1.8; naming, rest days and activity changed, see the beta section)
 
 - **Main reminder**: rolling one-shot `DATE` triggers `ne-main-0…9` for the next 10 days. Rules are pure
   functions in `reminderSchedule.ts` (unit-tested): names that day's planned topic ("Tonight: Quadratics
@@ -449,7 +490,7 @@ The single long-running native animation is the only mechanism that bypasses thi
 - `wipeAll()` and `wipeAllForUser(uid)` delete the user's blurts folder.
 - Viewer: `screens/BlurtsScreen.tsx` (Practice stack route `Blurts`: all / `subjectId` pack / `topicId` history).
 
-### Auto-rolling plan (2.0) — `services/plan/rollingPlan.ts`
+### Auto-rolling plan (2.0, pre-beta: no longer called) — `services/plan/rollingPlan.ts`
 
 - `ensureRolledPlan()` regenerates **tomorrow → plan end** once a day (app foreground, PlanScreen focus)
   and after every check-in (`force`). Past days and today are kept; today's topics aren't repeated tomorrow.
@@ -461,7 +502,7 @@ The single long-running native animation is the only mechanism that bypasses thi
 - **Never touches manual plans**: `WeeklyPlan.mode === 'manual'` (or legacy `topicsPerDay === 0`).
   The save re-checks the stored plan's id and mode first.
 
-## Plus features gated (`PlusContext.usePlus()`)
+## Plus features gated (`PlusContext.usePlus()`; all free while `BETA_ALL_FREE`)
 
 | Feature                                            | Free         | Plus              |
 | -------------------------------------------------- | ------------ | ----------------- |

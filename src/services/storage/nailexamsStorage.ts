@@ -3,6 +3,7 @@ import { getJson, setJson, removeKey } from './storage';
 import { CURRENT_STORAGE_VERSION, STORAGE_KEYS } from './keys';
 import { getActiveUserId } from './userScope';
 import { deleteBlurtFolder } from '../blurt/blurtFiles';
+import { keepMarksForSubjects } from './marksStorage';
 import type { Subject, Topic, UserProfile } from '../../types/models';
 
 export async function ensureStorageVersion(): Promise<number> {
@@ -28,8 +29,15 @@ export async function clearProfile(): Promise<void> {
 }
 
 // Subjects
+// Mark logs and redo items of a subject that is gone (removed, or its board switched: new id) go
+// with it, here rather than in the screen so no caller can forget.
 export async function saveSubjects(subjects: Subject[]): Promise<void> {
+  const uid = getActiveUserId();
   await setJson<Subject[]>(STORAGE_KEYS.subjectsV1, subjects);
+  await keepMarksForSubjects(
+    subjects.map((s) => s.id),
+    uid,
+  );
 }
 
 export async function loadSubjects(): Promise<Subject[]> {

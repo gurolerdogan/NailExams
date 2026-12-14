@@ -8,7 +8,6 @@ import {
 import { buildExtraSchedule, remindersAreOver, type ReminderInput } from '../reminderSchedule';
 import { EXTRA_REMINDERS } from '../../../notifications/messages';
 import { reminderRowState } from '../../../utils/reminderRow';
-import type { PlanSession, WeeklyPlan } from '../../../types/plan';
 import type { PracticeAttempt } from '../../../types/practice';
 
 type Req = {
@@ -45,11 +44,18 @@ jest.mock('../../storage/notificationStorage', () => ({
     mockState = s;
   }),
 }));
-let mockPlan: WeeklyPlan | null = null;
+let mockStudyDays = [0, 1, 2, 3, 4, 5, 6];
 let mockAttempts: PracticeAttempt[] = [];
 let mockProfile: unknown = null;
 let mockOnboarded = true;
-jest.mock('../../storage/planStorage', () => ({ loadPlan: jest.fn(async () => mockPlan) }));
+jest.mock('@react-native-async-storage/async-storage', () =>
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+jest.mock('../../storage/planStorage', () => ({
+  loadPlan: jest.fn(async () => null),
+  loadPlanConfig: jest.fn(async () => ({ studyDays: mockStudyDays })),
+}));
 jest.mock('../../storage/practiceStorage', () => ({
   loadAttempts: jest.fn(async () => mockAttempts),
 }));
@@ -62,7 +68,10 @@ jest.mock('../../storage/nailexamsStorage', () => ({
   ]),
   loadProfile: jest.fn(async () => mockProfile),
 }));
-jest.mock('../../storage/userScope', () => ({ getActiveUserId: () => 'u1' }));
+jest.mock('../../storage/userScope', () => ({
+  getActiveUserId: () => 'u1',
+  scopedKey: (k: string) => k,
+}));
 
 const NOW = new Date(2026, 11, 1, 10, 0);
 const reqs = () => mockSchedule.mock.calls.map((c) => c[0]);
@@ -74,19 +83,6 @@ const extraDays = () =>
     .filter((r) => r.identifier.startsWith('ne-extra-'))
     .map((r) => isoOf(r.trigger.date as Date));
 
-function session(date: string): PlanSession {
-  return {
-    id: `p-${date}`,
-    date,
-    subjectId: 's1',
-    topicId: 't1',
-    title: 'Maths — Quadratics',
-    status: 'PLANNED',
-    createdAt: 0,
-    updatedAt: 0,
-  };
-}
-
 beforeEach(() => {
   jest.useFakeTimers({ now: NOW });
   jest.spyOn(console, 'log').mockImplementation(() => {});
@@ -94,7 +90,7 @@ beforeEach(() => {
   mockCancel.mockClear();
   mockExisting = [];
   mockSettings = { mainEnabled: true, extraEnabled: false, extraHour: 20, extraMinute: 0 };
-  mockPlan = null;
+  mockStudyDays = [0, 1, 2, 3, 4, 5, 6];
   mockAttempts = [];
   mockProfile = null;
   mockOnboarded = true;
@@ -141,10 +137,7 @@ describe('bug 2: last reminder is the evening before the last exam', () => {
 describe('bug 3: extra reminder follows the same rules (rolling one-shots)', () => {
   const base = (): Omit<ReminderInput, 'atMinutes'> => ({
     now: NOW,
-    attempts: [],
-    plan: null,
-    topicNames: new Map(),
-    subjectNames: new Map(),
+    activity: [],
     examDates: [],
     sentTimes: [],
   });
@@ -188,25 +181,13 @@ describe('bug 3: extra reminder follows the same rules (rolling one-shots)', () 
     expect(extraDays().length).toBeGreaterThan(0);
   });
 
-  it('skips plan rest days', async () => {
-    // Plan covers 1–7 Dec with nothing on Sat 5 / Sun 6.
-    mockPlan = {
-      id: 'p',
-      weekStart: '2026-11-30',
-      sessionsPerDay: 1,
-      createdAt: 0,
-      updatedAt: 0,
-      sessions: ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07'].map(session),
-    } as WeeklyPlan;
-    const slots = buildExtraSchedule(
-      { ...base(), plan: mockPlan },
-      20 * 60,
-      EXTRA_REMINDERS[0],
-      false,
-    );
-    const days = slots.map((s) => isoOf(s.date));
-    expect(days).not.toContain('2026-12-05');
-    expect(days).not.toContain('2026-12-06');
+  it('skips days that are not study days', async () => {
+    mockStudyDays = [0, 1, 2, 3, 4]; // Mon–Fri; 5 and 6 Dec are the weekend
+    mockSettings = { ...mockSettings, extraEnabled: true };
+    await scheduleStudyReminder();
+    expect(extraDays().length).toBeGreaterThan(0);
+    expect(extraDays()).not.toContain('2026-12-05');
+    expect(extraDays()).not.toContain('2026-12-06');
   });
 
   it('stops after exams and is skipped when it lands on the same minute as the main reminder', () => {
@@ -297,6 +278,9 @@ describe('bug 4: Settings row tells the truth', () => {
       on: true,
       action: 'toggle',
     });
+    expect(r.hint).toBe(
+      "Names what's on Today, plus a Sunday summary. Moves to when you usually log.",
+    );
   });
 
   it('iOS permission denied → Off, says why, and taps through to iOS Settings', () => {

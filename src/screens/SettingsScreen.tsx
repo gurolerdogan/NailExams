@@ -19,8 +19,8 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { wipeAll, loadTopics, loadSubjects } from '../services/storage/nailexamsStorage';
-import { loadAttempts } from '../services/storage/practiceStorage';
-import { loadPlan, loadPlanConfig } from '../services/storage/planStorage';
+import { loadMarks, loadRedoItems, onMarksChanged } from '../services/storage/marksStorage';
+import { loadActivity } from '../services/notifications/activity';
 import { deleteAccount, deleteAccountErrorMessage } from '../services/auth/authService';
 import { logEvent } from '../services/logging/logEvent';
 import {
@@ -38,7 +38,8 @@ import {
 import { learnUsualMinutes, remindersAreOver } from '../services/notifications/reminderSchedule';
 import { reminderRowState, type NotifPermission } from '../utils/reminderRow';
 import { usePlus } from '../context/PlusContext';
-import { computeWeeklyRhythm } from '../utils/rhythm';
+import { totalWonBack } from '../utils/marksReadiness';
+import { BETA_ALL_FREE } from '../constants/beta';
 import { loadEarnedBadgeIds } from '../services/badges/badgeService';
 import { BADGE_CATALOG, BADGE_BY_ID } from '../types/badges';
 import type { Theme } from '../themes';
@@ -263,9 +264,8 @@ export default function SettingsScreen({ navigation }: Props) {
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   const [topicCount, setTopicCount] = useState(0);
-  const [checkedInTopics, setCheckedInTopics] = useState(0);
-  const [weekDays, setWeekDays] = useState(0);
-  const [weekTarget, setWeekTarget] = useState(5);
+  const [banked, setBanked] = useState(0);
+  const [wonBack, setWonBack] = useState(0);
   const [earnedCount, setEarnedCount] = useState(0);
   const [notifSettings, setNotifSettings] = useState<NotifSettings>(DEFAULT_NOTIF_SETTINGS);
   const [usualMinutes, setUsualMinutes] = useState(18 * 60);
@@ -279,38 +279,33 @@ export default function SettingsScreen({ navigation }: Props) {
   const deletingRef = useRef(false); // blocks a second "Yes, delete" before the re-render lands
 
   const loadStats = useCallback(async () => {
-    const [allTopics, attempts, plan, badgeIds, ns, storedSubjects] = await Promise.all([
-      loadTopics(),
-      loadAttempts(),
-      loadPlan(),
-      loadEarnedBadgeIds(),
-      loadNotifSettings(),
-      loadSubjects(),
-    ]);
+    const [allTopics, badgeIds, ns, storedSubjects, entries, redoItems, activity] =
+      await Promise.all([
+        loadTopics(),
+        loadEarnedBadgeIds(),
+        loadNotifSettings(),
+        loadSubjects(),
+        loadMarks(),
+        loadRedoItems(),
+        loadActivity(),
+      ]);
     // Removed subjects keep their topics in storage (no data loss); don't count them.
     const subjectIds = new Set(storedSubjects.map((s) => s.id));
     const topics = allTopics.filter((t) => subjectIds.has(t.subjectId));
     setTopicCount(topics.length);
-    setCheckedInTopics(topics.filter((t) => (t.confidence ?? 0) > 0).length);
-    const rhythm = computeWeeklyRhythm(
-      attempts,
-      new Date(),
-      (await loadPlanConfig()).studyDays?.length ?? 5,
-    );
-    setWeekDays(rhythm.daysThisWeek);
-    setWeekTarget(rhythm.target);
+    setBanked(entries.reduce((n, e) => n + e.earned, 0));
+    setWonBack(totalWonBack({ redoItems }));
     setEarnedCount(badgeIds.filter((id) => BADGE_BY_ID.get(id)?.tier !== 'Hidden').length);
     setNotifSettings(ns);
-    setUsualMinutes(learnUsualMinutes(attempts, new Date()));
+    setUsualMinutes(learnUsualMinutes(activity, new Date()));
     setPermission(await getNotificationPermission());
   }, []);
 
-  useEffect(() => {
-    void loadStats();
-  }, [loadStats]);
   useFocusEffect(
     useCallback(() => {
       void loadStats();
+      // An Undo in the log toast can land while this screen is open.
+      return onMarksChanged(() => void loadStats());
     }, [loadStats]),
   );
 
@@ -487,27 +482,28 @@ export default function SettingsScreen({ navigation }: Props) {
             </View>
           </View>
           <View style={styles.statsGrid}>
-            <View style={styles.statCell}>
-              <Text style={[styles.statVal, { color: '#1D9E75' }]}>{checkedInTopics}</Text>
-              <Text style={styles.statLabel}>Checked in</Text>
-            </View>
-            <View style={styles.statCell}>
-              <Text style={[styles.statVal, { color: weekDays > 0 ? '#1D9E75' : undefined }]}>
-                {`${weekDays}/${weekTarget}`}
-              </Text>
-              <Text style={styles.statLabel}>Days this week</Text>
-            </View>
-            <Pressable style={styles.statCell} onPress={() => navigation.navigate('Badges')}>
-              <Text style={styles.statVal}>
-                {earnedCount}/{TOTAL_VISIBLE_BADGES}
-              </Text>
-              <Text style={styles.statLabel}>Badges</Text>
-            </Pressable>
+            {[
+              { label: 'Marks banked', value: banked },
+              { label: 'Marks won back', value: wonBack },
+            ].map((x) => (
+              <View key={x.label} style={styles.statCell}>
+                <Text style={styles.statVal}>{x.value}</Text>
+                <Text style={styles.statLabel}>{x.label}</Text>
+              </View>
+            ))}
+            {!BETA_ALL_FREE && (
+              <Pressable style={styles.statCell} onPress={() => navigation.navigate('Badges')}>
+                <Text style={styles.statVal}>
+                  {earnedCount}/{TOTAL_VISIBLE_BADGES}
+                </Text>
+                <Text style={styles.statLabel}>Badges</Text>
+              </Pressable>
+            )}
           </View>
         </View>
 
         {/* ── Plus upsell / badge ── */}
-        {isPlus ? (
+        {BETA_ALL_FREE ? null : isPlus ? (
           <View
             style={{
               backgroundColor: '#EAF3DE',
@@ -579,12 +575,12 @@ export default function SettingsScreen({ navigation }: Props) {
           <MenuRow
             icon="📅"
             iconBg="#E6F1FB"
-            label="Plan settings"
+            label="Minutes and study days"
             onPress={() => navigation.navigate('PlanSettings')}
             styles={styles}
           />
           <View style={styles.menuDivider} />
-          {/* Main reminder — names tonight's topic, at the student's usual check-in time */}
+          {/* Main reminder — names what's on Today, at the student's usual time */}
           <Pressable
             style={({ pressed }) => [styles.menuRow, pressed && styles.menuRowPressed]}
             onPress={toggleMain}
@@ -643,14 +639,18 @@ export default function SettingsScreen({ navigation }: Props) {
             onPress={() => navigation.navigate('ExamDates')}
             styles={styles}
           />
-          <View style={styles.menuDivider} />
-          <MenuRow
-            icon="📊"
-            iconBg="#E6F1FB"
-            label={isPlus ? 'Analytics' : 'Analytics ✦'}
-            onPress={() => navigation.navigate('Analytics')}
-            styles={styles}
-          />
+          {!BETA_ALL_FREE && (
+            <>
+              <View style={styles.menuDivider} />
+              <MenuRow
+                icon="📊"
+                iconBg="#E6F1FB"
+                label={isPlus ? 'Analytics' : 'Analytics ✦'}
+                onPress={() => navigation.navigate('Analytics')}
+                styles={styles}
+              />
+            </>
+          )}
           <View style={styles.menuDivider} />
           <MenuRow
             icon="🎨"
@@ -661,29 +661,34 @@ export default function SettingsScreen({ navigation }: Props) {
           />
         </View>
 
-        {/* ── Achievements section ── */}
-        <Text style={styles.sectionLabel}>Achievements</Text>
-        <View style={styles.menuGroup}>
-          <MenuRow
-            icon="🏅"
-            iconBg="#EEEDFE"
-            label="Your badges"
-            onPress={() => navigation.navigate('Badges')}
-            styles={styles}
-          />
-        </View>
+        {/* ── Badges and Plus: hidden in the beta (constants/beta.ts) ── */}
+        {!BETA_ALL_FREE && (
+          <>
+            {/* ── Achievements section ── */}
+            <Text style={styles.sectionLabel}>Achievements</Text>
+            <View style={styles.menuGroup}>
+              <MenuRow
+                icon="🏅"
+                iconBg="#EEEDFE"
+                label="Your badges"
+                onPress={() => navigation.navigate('Badges')}
+                styles={styles}
+              />
+            </View>
 
-        {/* ── Subscription section ── */}
-        <Text style={styles.sectionLabel}>Subscription</Text>
-        <View style={styles.menuGroup}>
-          <MenuRow
-            icon="⭐"
-            iconBg="#FEF9C3"
-            label={isPlus ? 'Manage plan' : 'Choose a Plan'}
-            onPress={() => navigation.navigate('ChoosePlan')}
-            styles={styles}
-          />
-        </View>
+            {/* ── Subscription section ── */}
+            <Text style={styles.sectionLabel}>Subscription</Text>
+            <View style={styles.menuGroup}>
+              <MenuRow
+                icon="⭐"
+                iconBg="#FEF9C3"
+                label={isPlus ? 'Manage plan' : 'Choose a Plan'}
+                onPress={() => navigation.navigate('ChoosePlan')}
+                styles={styles}
+              />
+            </View>
+          </>
+        )}
 
         {/* ── Legal section ── */}
         <Text style={styles.sectionLabel}>Legal</Text>

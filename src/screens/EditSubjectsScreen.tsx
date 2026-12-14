@@ -13,6 +13,9 @@ import {
   savePlanConfig,
 } from '../services/storage/planStorage';
 import { loadAttempts } from '../services/storage/practiceStorage';
+import { loadBlurts } from '../services/storage/blurtStorage';
+import { loadMarks, loadRedoItems } from '../services/storage/marksStorage';
+import { subjectDisplayName } from '../utils/subjectDisplay';
 import { uuid } from '../utils/id';
 import { now } from '../utils/time';
 import { logEvent } from '../services/logging/logEvent';
@@ -27,8 +30,9 @@ import {
   dropSubjectsFromConfig,
   dropSubjectsFromPlan,
   picksFromSubjects,
-  planHasSubject,
+  removeConfirmCopy,
   switchConfirmCopy,
+  type SubjectData,
   type SubjectPick,
 } from '../components/subjects/subjectPicks';
 
@@ -105,46 +109,59 @@ export default function EditSubjectsScreen({ navigation }: Props) {
 
     setBusy(true);
     try {
-      const plan = await loadPlan();
-
-      // Removing a subject outright keeps the 1.x rule: blocked while it is in the active plan.
-      const blocked = diff.removed.filter((s) => planHasSubject(plan, s.id));
-      if (blocked.length > 0) {
-        const names = blocked.map((s) => s.name).join(', ');
-        const plural = blocked.length > 1;
-        Alert.alert(
-          'Clear your plan first',
-          `${names} ${plural ? 'are' : 'is'} included in your active study plan.\n\nGo to the Plan tab and clear it before removing ${plural ? 'these subjects' : 'this subject'}.`,
-        );
-        return;
-      }
-
-      // A board switch is remove + add. Confirm only when there is something to lose.
-      const dropFromPlan: string[] = [];
       // Exam dates / hidden papers of subjects that go (R6-7); a switch carries a subject-wide date.
       const cleaned = cleanProfileForDiff(profile, diff);
-      if (diff.switches.length > 0) {
-        const [attempts, topics] = await Promise.all([loadAttempts(), loadTopics()]);
-        for (const sw of diff.switches) {
-          const id = sw.from.id;
-          const hasData =
-            attempts.some((a) => a.subjectId === id) ||
-            topics.some((t) => t.subjectId === id && (t.confidence ?? 0) > 0);
-          const inPlan = planHasSubject(plan, id);
-          const datesLost = cleaned.datesLost.includes(sw.subject);
-          if (hasData || inPlan || datesLost) {
-            const copy = switchConfirmCopy(sw, { hasData, inPlan, datesLost });
-            const ok = await confirmAsync(copy.title, copy.body, copy.confirm, copy.cancel);
-            if (!ok) return;
-          }
-          if (inPlan) dropFromPlan.push(id);
-        }
-      }
+      const gone = [...diff.removed, ...diff.switches.map((sw) => sw.from)].map((s) => s.id);
 
-      if (plan && dropFromPlan.length > 0) {
-        await savePlan(dropSubjectsFromPlan(plan, dropFromPlan, ts, toISODate(new Date())));
+      if (gone.length > 0) {
+        // Saving deletes the logs of subjects that go, so always ask when there is something to lose.
+        const [attempts, topics, blurts, entries, redoItems] = await Promise.all([
+          loadAttempts(),
+          loadTopics(),
+          loadBlurts(),
+          loadMarks(),
+          loadRedoItems(),
+        ]);
+        const dataOf = (id: string): SubjectData => {
+          const own = (x: { subjectId: string }) => x.subjectId === id;
+          return {
+            hasMarks: entries.some(own) || redoItems.some(own),
+            hasRatings:
+              attempts.some(own) ||
+              blurts.some(own) ||
+              topics.some((t) => own(t) && (t.confidence ?? 0) > 0),
+          };
+        };
+        const removing = diff.removed
+          .map((s) => ({ name: subjectDisplayName(s.name), ...dataOf(s.id) }))
+          .filter((s) => s.hasMarks || s.hasRatings);
+        if (removing.length > 0) {
+          // Name only the subjects whose marks go when any do.
+          const withMarks = removing.filter((s) => s.hasMarks);
+          const copy = removeConfirmCopy(
+            (withMarks.length > 0 ? withMarks : removing).map((s) => s.name),
+            { hasMarks: withMarks.length > 0, hasRatings: true },
+          );
+          if (!(await confirmAsync(copy.title, copy.body, copy.confirm, copy.cancel))) return;
+        }
+        for (const sw of diff.switches) {
+          const data = dataOf(sw.from.id);
+          const datesLost = cleaned.datesLost.includes(sw.subject);
+          if (!data.hasMarks && !data.hasRatings && !datesLost) continue;
+          const copy = switchConfirmCopy(sw, { ...data, datesLost });
+          if (!(await confirmAsync(copy.title, copy.body, copy.confirm, copy.cancel))) return;
+        }
+
+        // The pre-beta topic plan is kept on the device but never shown: take the subject out of
+        // its future quietly, past days stay as history.
+        const plan = await loadPlan();
+        if (plan) {
+          await savePlan(dropSubjectsFromPlan(plan, gone, ts, toISODate(new Date())));
+        }
         const config = await loadPlanConfig();
-        await savePlanConfig(dropSubjectsFromConfig(config, dropFromPlan));
+        if (config.subjectIds.some((id) => gone.includes(id))) {
+          await savePlanConfig(dropSubjectsFromConfig(config, gone));
+        }
       }
 
       await saveSubjects(diff.next);

@@ -8,6 +8,7 @@ import {
   papersForTopics,
   type Paper,
 } from '../paperMap';
+import { seriesOptions } from '../../utils/series';
 import { ALEVEL_TOPIC_CATALOG, type CatalogTopic } from '../gcseTopicCatalog';
 
 /** Non-exam assessment topics: allowed to sit in no paper (decision 2 Dec, R5). */
@@ -35,6 +36,13 @@ function paperMapProblems(
       ids.add(p.id);
       if (p.durationMins != null && !(p.durationMins > 0))
         problems.push(`${subject} ${p.id}: bad duration`);
+      const whole = (n: number | undefined, max: number) =>
+        n == null || (Number.isInteger(n) && n > 0 && n <= max);
+      if (!whole(p.totalMarks, 200)) problems.push(`${subject} ${p.id}: bad totalMarks`);
+      if (!whole(p.questionCount, 60)) problems.push(`${subject} ${p.id}: bad questionCount`);
+      const months = p.seriesPattern === 'ial' ? /^20\d\d-(01|06|10)$/ : /^20\d\d-06$/;
+      if (p.firstSeries != null && (!p.seriesPattern || !months.test(p.firstSeries)))
+        problems.push(`${subject} ${p.id}: bad firstSeries`);
       if (p.topics === 'ALL') {
         names.forEach((n) => covered.add(n));
         continue;
@@ -121,6 +129,19 @@ describe('PAPER_MAP data (R5)', () => {
         expect((p.topics as string[]).every((t) => t.startsWith(`${p.short}: `))).toBe(true);
       }
     }
+  });
+
+  it('every paper has its marks and series pattern (mark bank facts, 13 Dec)', () => {
+    for (const [subject, papers] of Object.entries(PAPER_MAP)) {
+      const pattern = subject.startsWith('Edexcel International ') ? 'ial' : 'uk';
+      for (const p of papers) {
+        expect([p.id, p.totalMarks != null, p.durationMins != null]).toEqual([p.id, true, true]);
+        expect([p.id, p.seriesPattern]).toEqual([p.id, pattern]);
+        expect([p.id, seriesOptions(p, '2026-12-13').length > 0]).toEqual([p.id, true]);
+      }
+    }
+    for (const s of ['Edexcel International Maths', 'Edexcel International Further Maths'])
+      for (const p of PAPER_MAP[s]) expect(p).toMatchObject({ totalMarks: 75, durationMins: 90 });
   });
 
   it('subjects decided to stay "Whole subject" for 2.0 have no map', () => {

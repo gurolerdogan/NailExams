@@ -8,6 +8,7 @@ import {
   saveSubjects,
   setOnboardingDone,
 } from '../../services/storage/nailexamsStorage';
+import { markMigrationCardSeen } from '../../services/storage/marksCardStorage';
 import type { OnboardingStackParamList } from '../../navigation/OnboardingNavigator';
 import type { Subject, UserProfile } from '../../types/models';
 import { now } from '../../utils/time';
@@ -45,6 +46,7 @@ export default function OnboardingConfirmScreen({ route, navigation }: Props) {
       await preloadTopicsForSubjects({ examLevel: profile.examLevel, subjects });
       await refreshUserData();
       await logEvent('onboarding_completed', { level: examLevel, subjectsCount: subjects.length });
+      await markMigrationCardSeen(); // started on marks: nothing to explain
       await setOnboardingDone(true);
       await refreshOnboarding();
     } catch {
@@ -91,8 +93,8 @@ export default function OnboardingConfirmScreen({ route, navigation }: Props) {
 
         <View style={styles.infoBox}>
           <Text style={styles.infoText}>
-            Topics will be preloaded for your subjects. You can always add or remove subjects later
-            in Settings.
+            Next: do a few past-paper questions, mark them, and log what you got. That's what fills
+            your bars. You can change subjects later in Settings.
           </Text>
         </View>
 

@@ -2,15 +2,20 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
+import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context';
 
 import AuthNavigator from './AuthNavigator';
 import OnboardingNavigator from './OnboardingNavigator';
 import TabNavigator from './TabNavigator';
+import { openLogMarks } from './marksLauncher';
 import { navigationRef } from './navigationRef';
+import { offerRunningPaper } from './offerRunningPaper';
 import { useAuth } from '../context/AuthContext';
 import LoadingScreen from '../components/LoadingScreen';
+import MarksHost, { type MarksHostHandle } from '../components/marks/MarksHost';
 import WalkthroughScreen from '../screens/WalkthroughScreen';
-import { loadTopics } from '../services/storage/nailexamsStorage';
+import { loadSubjects, loadTopics } from '../services/storage/nailexamsStorage';
+import { clearRunningPaper } from '../services/storage/runningPaperStorage';
 import { logEvent } from '../services/logging/logEvent';
 import { cancelAllReminders, rescheduleAll } from '../services/notifications/notificationService';
 import { resolveTapTarget, tapType } from '../services/notifications/notificationTap';
@@ -28,6 +33,10 @@ export default function RootNavigator() {
   const [tapNonce, setTapNonce] = useState(0);
   const pendingTap = useRef<unknown>(null);
   const handledTaps = useRef(new Set<string>());
+  const marksHost = useRef<MarksHostHandle>(null);
+  /** The tap that started the app, if any, is known. */
+  const [launchTapRead, setLaunchTapRead] = useState(false);
+  const paperOffered = useRef(false);
 
   const tabsMounted = !!user && onboardingComplete;
 
@@ -56,6 +65,8 @@ export default function RootNavigator() {
     const data = r.notification.request.content.data;
     // Approved event (DECISIONS batch 2): type only, never topic or content.
     void logEvent('notification_opened', { type: tapType(data) });
+    // "Time's up" opens that paper's log itself: don't ask about it as well.
+    if (data?.type === 'paper_end') paperOffered.current = true;
     pendingTap.current = data ?? {};
     setTapNonce((n) => n + 1);
   }, []);
@@ -66,7 +77,8 @@ export default function RootNavigator() {
         if (r) onResponse(r);
         return Notifications.clearLastNotificationResponseAsync();
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLaunchTapRead(true));
     const sub = Notifications.addNotificationResponseReceivedListener(onResponse);
     return () => sub.remove();
   }, [onResponse]);
@@ -76,12 +88,21 @@ export default function RootNavigator() {
     const data = pendingTap.current;
     pendingTap.current = null;
     void (async () => {
-      const topics = await loadTopics();
+      const [topics, subjects] = await Promise.all([loadTopics(), loadSubjects()]);
       const target = resolveTapTarget(data, new Set(topics.map((t) => t.id)));
       if (!navigationRef.isReady()) return;
-      // Never yank a student out of a running session.
+      // Never yank a student out of a running session. ("Time's up" lands here too while its timer
+      // is still open: that screen has caught up with the clock and says the paper is done.)
       if (navigationRef.getCurrentRoute()?.name === 'Session') return;
-      if (target.kind === 'session') {
+      // …or out of a half-typed log.
+      if (marksHost.current?.makeWay() === false) return;
+      if (target.kind === 'paperEnd') {
+        const { minutes, ...paper } = target.paper;
+        void clearRunningPaper();
+        if (subjects.some((s) => s.id === paper.subjectId)) {
+          openLogMarks({ ...paper, entryPoint: 'today', kind: minutes ? 'quick' : 'paper' });
+        } else navigationRef.navigate('Home', { screen: 'HomeMain' });
+      } else if (target.kind === 'session') {
         navigationRef.navigate('Practice', {
           screen: 'Session',
           initial: false,
@@ -95,6 +116,14 @@ export default function RootNavigator() {
       }
     })();
   }, [navReady, tabsMounted, tapNonce]);
+
+  // Once per app start: a timed paper was running when the app was closed.
+  useEffect(() => {
+    if (!navReady || !tabsMounted || !launchTapRead) return;
+    if (paperOffered.current) return;
+    paperOffered.current = true;
+    void offerRunningPaper();
+  }, [navReady, tabsMounted, launchTapRead]);
 
   const handleWalkthroughDone = async () => {
     await AsyncStorage.setItem(WALKTHROUGH_KEY, 'true');
@@ -110,8 +139,18 @@ export default function RootNavigator() {
   }
 
   return (
-    <NavigationContainer ref={navigationRef} onReady={() => setNavReady(true)}>
-      {!user ? <AuthNavigator /> : !onboardingComplete ? <OnboardingNavigator /> : <TabNavigator />}
-    </NavigationContainer>
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+      <NavigationContainer ref={navigationRef} onReady={() => setNavReady(true)}>
+        {!user ? (
+          <AuthNavigator />
+        ) : !onboardingComplete ? (
+          <OnboardingNavigator />
+        ) : (
+          <TabNavigator />
+        )}
+      </NavigationContainer>
+      {/* Log marks + redo list, drawn over the tabs. Opened through marksLauncher. */}
+      {tabsMounted && <MarksHost key={user?.uid} ref={marksHost} />}
+    </SafeAreaProvider>
   );
 }

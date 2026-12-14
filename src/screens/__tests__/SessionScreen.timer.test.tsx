@@ -18,18 +18,31 @@ import SessionScreen from '../SessionScreen';
 import { getEstimatedMinutes } from '../../utils/catalog';
 
 // ── Mocks ────────────────────────────────────────────────────────────────────
+const mockTopicParams = { topicId: 't1', subjectId: 's1' };
+let mockParams: Record<string, unknown> = mockTopicParams;
+const mockParentNavigate = jest.fn();
 const mockNav = {
   navigate: jest.fn(),
   goBack: jest.fn(),
-  getParent: jest.fn(() => ({ navigate: jest.fn() })),
+  getParent: jest.fn(() => ({ navigate: mockParentNavigate })),
 };
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => mockNav,
-  useRoute: () => ({ params: { topicId: 't1', subjectId: 's1' } }),
+  useRoute: () => ({ params: mockParams }),
 }));
 jest.mock('../../context/AuthContext', () => ({
   useAuth: () => ({
-    subjects: [{ id: 's1', name: 'Biology', examLevel: 'GCSE', createdAt: 0, updatedAt: 0 }],
+    subjects: [
+      { id: 's1', name: 'Biology', examLevel: 'GCSE', createdAt: 0, updatedAt: 0 },
+      { id: 'm1', name: 'AQA Maths', examLevel: 'A_LEVEL', createdAt: 0, updatedAt: 0 },
+      {
+        id: 'i1',
+        name: 'Edexcel International Maths',
+        examLevel: 'A_LEVEL',
+        createdAt: 0,
+        updatedAt: 0,
+      },
+    ],
   }),
 }));
 jest.mock('../../context/ThemeContext', () => {
@@ -94,6 +107,24 @@ jest.mock('../../services/logging/logEvent', () => ({
 }));
 jest.mock('../../components/share/shareCard', () => ({ shareCardImage: jest.fn() }));
 jest.mock('react-native-view-shot', () => 'ViewShot');
+const mockOpenLogMarks = jest.fn();
+jest.mock('../../navigation/marksLauncher', () => ({
+  openLogMarks: (p: unknown) => mockOpenLogMarks(p),
+}));
+let mockCanAlert = true;
+const mockArm = jest.fn(async (..._a: unknown[]) => mockCanAlert);
+const mockCancelAlarm = jest.fn(async () => {});
+jest.mock('../../services/notifications/paperAlarm', () => ({
+  canAlertAtPaperEnd: async () => mockCanAlert,
+  armPaperAlarm: (...a: unknown[]) => mockArm(...a),
+  cancelPaperAlarm: () => mockCancelAlarm(),
+}));
+const mockSaveRunning = jest.fn(async (..._a: unknown[]) => {});
+const mockClearRunning = jest.fn(async () => {});
+jest.mock('../../services/storage/runningPaperStorage', () => ({
+  saveRunningPaper: (...a: unknown[]) => mockSaveRunning(...a),
+  clearRunningPaper: () => mockClearRunning(),
+}));
 // Real featureFlags module; fake PostHog client so we can deliver flags mid-session.
 let mockFlag: boolean | undefined;
 let mockFlagCb: (() => void) | null = null;
@@ -111,7 +142,7 @@ jest.mock('../../services/analytics/posthog', () => ({
 
 // ── Observation helpers ─────────────────────────────────────────────────────
 const DURATION = getEstimatedMinutes(TOPIC.name) * 60;
-const START = DURATION - 1; // the Start button calls startTickFrom(timerDuration - 1)
+const START = DURATION - 1; // starting calls startTickFrom(timerDuration - 1)
 
 let appStateHandler: ((s: string) => void) | null = null;
 let timerStarts: number[] = []; // seconds each native countdown started from
@@ -127,6 +158,13 @@ jest.setTimeout(30_000);
 beforeEach(() => {
   jest.useFakeTimers();
   jest.setSystemTime(new Date(2026, 11, 7, 18, 0, 0));
+  mockParams = mockTopicParams;
+  mockOpenLogMarks.mockClear();
+  mockCanAlert = true;
+  mockArm.mockClear();
+  mockCancelAlarm.mockClear();
+  mockNav.goBack.mockClear();
+  mockParentNavigate.mockClear();
   mockFlag = undefined;
   mockFlagCb = null;
   mockResolvePick = null;
@@ -181,13 +219,19 @@ function hasText(root: ReactTestInstance, s: string): boolean {
   return root.findAllByType(Text).some((t) => textOf(t).includes(s));
 }
 async function press(root: ReactTestInstance, label: string): Promise<void> {
-  const t = root.findAllByType(Text).find((n) => textOf(n).includes(label));
-  if (!t) throw new Error(`No text "${label}"`);
-  let n: ReactTestInstance | null = t;
-  while (n && typeof n.props.onPress !== 'function') n = n.parent;
-  if (!n) throw new Error(`"${label}" is not pressable`);
+  const pressableOf = (t: ReactTestInstance): ReactTestInstance | null => {
+    let p: ReactTestInstance | null = t;
+    while (p && typeof p.props.onPress !== 'function') p = p.parent;
+    return p;
+  };
+  const n = root
+    .findAllByType(Text)
+    .filter((t) => textOf(t).includes(label))
+    .map(pressableOf)
+    .find(Boolean);
+  if (!n) throw new Error(`Nothing pressable says "${label}"`);
   await act(async () => {
-    n!.props.onPress();
+    n.props.onPress();
   });
 }
 /** JS keeps running (foreground, or 'inactive' with a sheet/Control Center on top). */
@@ -205,12 +249,14 @@ async function appState(s: 'active' | 'inactive' | 'background'): Promise<void> 
     appStateHandler?.(s);
   });
 }
+let mounted: ReactTestRenderer | null = null;
 async function render(): Promise<ReactTestInstance> {
   let r!: ReactTestRenderer;
   await act(async () => {
     r = TestRenderer.create(<SessionScreen />);
   });
   await act(async () => {});
+  mounted = r;
   return r.root;
 }
 const lastStart = () => timerStarts[timerStarts.length - 1];
@@ -219,7 +265,7 @@ const lastStart = () => timerStarts[timerStarts.length - 1];
 describe('SessionScreen timer (architecture unchanged by 2.0)', () => {
   it('start, pause and resume continue from the paused second', async () => {
     const root = await render();
-    await press(root, 'min session');
+    await press(root, 'Time it');
     expect(timerStarts).toEqual([START]);
     await runFor(100);
     await press(root, '⏸');
@@ -230,7 +276,7 @@ describe('SessionScreen timer (architecture unchanged by 2.0)', () => {
 
   it('pause snaps the odometer to the whole second resume starts from (no half-rolled digit)', async () => {
     const root = await render();
-    await press(root, 'min session');
+    await press(root, 'Time it');
     await runFor(100);
     const before = snaps.length;
     await press(root, '⏸');
@@ -242,7 +288,7 @@ describe('SessionScreen timer (architecture unchanged by 2.0)', () => {
 
   it('a real background trip resumes from wall-clock time, once', async () => {
     const root = await render();
-    await press(root, 'min session');
+    await press(root, 'Time it');
     await runFor(10);
     await appState('background');
     suspendFor(60);
@@ -253,7 +299,7 @@ describe('SessionScreen timer (architecture unchanged by 2.0)', () => {
 
   it('backgrounding while paused does not move the timer', async () => {
     const root = await render();
-    await press(root, 'min session');
+    await press(root, 'Time it');
     await runFor(20);
     await press(root, '⏸');
     const before = timerStarts.length;
@@ -267,10 +313,10 @@ describe('SessionScreen timer (architecture unchanged by 2.0)', () => {
 
   it('timer ending while inactive leaves no stale background stamp (no restart afterwards)', async () => {
     const root = await render();
-    await press(root, 'min session');
+    await press(root, 'Time it');
     await appState('inactive');
     await runFor(START + 1); // JS still runs while inactive → interval ends the session
-    expect(hasText(root, 'How confident are you?')).toBe(true);
+    expect(hasText(root, 'How does this topic feel?')).toBe(true);
     const n = timerStarts.length;
     await appState('active');
     expect(timerStarts.length).toBe(n);
@@ -278,7 +324,7 @@ describe('SessionScreen timer (architecture unchanged by 2.0)', () => {
 
   it('the camera/photo buttons are not reachable while the timer runs', async () => {
     const root = await render();
-    await press(root, 'min session');
+    await press(root, 'Time it');
     expect(hasText(root, 'Photo of my page')).toBe(false);
     expect(hasText(root, 'Choose a photo')).toBe(false);
   });
@@ -289,7 +335,7 @@ describe('SessionScreen timer (architecture unchanged by 2.0)', () => {
   // must not subtract it again (remaining is now recomputed from startTimeRef).
   it('inactive → active (JS kept running) does not double-count the inactive time', async () => {
     const root = await render();
-    await press(root, 'min session');
+    await press(root, 'Time it');
     await runFor(10);
     await appState('inactive');
     await runFor(30);
@@ -301,18 +347,16 @@ describe('SessionScreen timer (architecture unchanged by 2.0)', () => {
 // ── Camera sheet vs timer ───────────────────────────────────────────────────
 async function toBlurtPhase(root: ReactTestInstance, viaTimer: boolean): Promise<void> {
   if (viaTimer) {
-    await press(root, 'min session');
+    await press(root, 'Time it');
     await runFor(START + 1);
-  } else {
-    await press(root, 'Prove it now (about 3 min)');
   }
-  expect(hasText(root, 'How confident are you?')).toBe(true);
+  expect(hasText(root, 'How does this topic feel?')).toBe(true);
   await press(root, '4');
-  await press(root, 'Prove it');
+  await press(root, 'Blurt it');
   expect(hasText(root, 'Notes away. What do you remember?')).toBe(true);
 }
 
-describe('camera sheet during the Prove it flow', () => {
+describe('camera sheet during the blurt flow', () => {
   it('opening the camera after the timer ended never restarts or resets the timer', async () => {
     const root = await render();
     await toBlurtPhase(root, true);
@@ -435,7 +479,7 @@ describe('camera sheet during the Prove it flow', () => {
     });
     await press(root, 'Check it against my notes');
     await press(root, 'Some of it');
-    await press(root, 'Save check-in');
+    await press(root, 'Save');
     await act(async () => {});
     expect(mockRecordBlurt).toHaveBeenCalledWith(
       expect.objectContaining({ text: 'SECRET blurt text', selfMark: 'some', felt: 4, saved: 3 }),
@@ -456,16 +500,24 @@ describe('camera sheet during the Prove it flow', () => {
 
 // ── 2.0 copy review (org/specs/2.0-copy-review.md) ──────────────────────────
 describe('Prove it copy and flow (product MUSTs)', () => {
-  it('F2: the quick route from a reminder reads "Prove it now (about 3 min)" while blurting is on', async () => {
+  it('opens on the feeling + Blurt it, with no countdown running (beta: the timer is opt-in)', async () => {
     const root = await render();
-    expect(hasText(root, 'Prove it now (about 3 min)')).toBe(true);
-    expect(hasText(root, 'Skip timer and check in now')).toBe(false);
+    expect(hasText(root, 'How does this topic feel?')).toBe(true);
+    expect(hasText(root, 'Blurt it')).toBe(true);
+    expect(hasText(root, 'Revise it first? Time it')).toBe(true);
+    await runFor(60);
+    expect(timerStarts).toEqual([]);
   });
 
-  it('F2: flag off keeps the 1.x label', async () => {
-    mockFlag = false;
+  it('"Rate how it feels" only rates: no blurt page, no timer', async () => {
+    mockParams = { ...mockTopicParams, mode: 'rate' };
     const root = await render();
-    expect(hasText(root, 'Skip timer and check in now')).toBe(true);
+    expect(hasText(root, 'Blurt it')).toBe(false);
+    expect(hasText(root, 'Time it')).toBe(false);
+    await press(root, '3');
+    await press(root, 'Save');
+    const call = mockLogEvent.mock.calls.find((c) => c[0] === 'practice_checkin_saved')!;
+    expect(call[1]).toMatchObject({ checkin_method: 'tap', confidence: 3 });
   });
 
   it('R1/R6/P11: reveal shows both numbers and explains the suggestion; no "only you see this"', async () => {
@@ -500,7 +552,7 @@ describe('Prove it copy and flow (product MUSTs)', () => {
     });
     await press(root, 'Check it against my notes');
     await press(root, 'Not much');
-    await press(root, 'Save check-in');
+    await press(root, 'Save');
     await act(async () => {});
     for (const t of [
       'Getting there!',
@@ -515,15 +567,14 @@ describe('Prove it copy and flow (product MUSTs)', () => {
     expect(mockNav.goBack).toHaveBeenCalled();
   });
 
-  it('F1: the tap path still gets its level celebration', async () => {
+  it('beta: a rating is saved quietly (no level copy, popup, badge or share card)', async () => {
     const root = await render();
-    await press(root, 'Prove it now (about 3 min)');
     await press(root, '3');
     await press(root, 'Just save my rating');
     await act(async () => {});
-    expect(['Way to go!', 'Keep revising!', 'Good progress!'].some((t) => hasText(root, t))).toBe(
-      true,
-    );
+    expect(hasText(root, 'Saved.')).toBe(true);
+    for (const t of ['Way to go!', 'Keep revising!', 'Good progress!', 'Share', 'Badge'])
+      expect(hasText(root, t)).toBe(false);
   });
 
   it('decision 2.0: the free note stays on the blurt path, collapsed under the blurt; P6: no score before blurting', async () => {
@@ -549,19 +600,17 @@ describe('Prove it copy and flow (product MUSTs)', () => {
 
 // ── blurt_enabled flag ──────────────────────────────────────────────────────
 describe('blurt_enabled kill switch', () => {
-  it('fails open: no flag value → Prove it is offered', async () => {
+  it('fails open: no flag value → Blurt it is offered', async () => {
     const root = await render();
-    await press(root, 'Prove it now (about 3 min)');
-    expect(hasText(root, 'Prove it')).toBe(true);
+    expect(hasText(root, 'Blurt it')).toBe(true);
     expect(hasText(root, 'Just save my rating')).toBe(true);
   });
 
-  it('flag off → the 1.x one-tap check-in with the note field', async () => {
+  it('flag off → the one-tap rating with the note field', async () => {
     mockFlag = false;
     const root = await render();
-    await press(root, 'Skip timer and check in now');
-    expect(hasText(root, 'Prove it')).toBe(false);
-    expect(hasText(root, 'Save check-in')).toBe(true);
+    expect(hasText(root, 'Blurt it')).toBe(false);
+    expect(hasText(root, 'Save')).toBe(true);
     expect(hasText(root, 'Note (optional)')).toBe(true);
   });
 
@@ -579,15 +628,232 @@ describe('blurt_enabled kill switch', () => {
     expect(call[1]).toMatchObject({ checkin_method: 'tap', confidence: 4 });
   });
 
-  it('flags arriving on the rating step swap Prove it for Save check-in', async () => {
+  it('flags arriving on the rating step swap Blurt it for Save', async () => {
     const root = await render();
-    await press(root, 'Prove it now (about 3 min)');
-    expect(hasText(root, 'Prove it')).toBe(true);
+    expect(hasText(root, 'Blurt it')).toBe(true);
     mockFlag = false;
     await act(async () => {
       mockFlagCb?.();
     });
-    expect(hasText(root, 'Prove it')).toBe(false);
-    expect(hasText(root, 'Save check-in')).toBe(true);
+    expect(hasText(root, 'Blurt it')).toBe(false);
+    expect(hasText(root, 'Save')).toBe(true);
+  });
+});
+
+// ── Timed paper (2.0 beta) ──────────────────────────────────────────────────
+/** What the odometer shows right now, e.g. "119:59", read from the animated columns. */
+function digits(root: ReactTestInstance): string {
+  type Node = { __getValue?: () => number };
+  const yOf = (n: ReactTestInstance): Node | undefined =>
+    (n.props.style as { transform?: { translateY?: Node }[] } | undefined)?.transform?.[0]
+      ?.translateY;
+  const cols = root.findAll((n) => typeof yOf(n)?.__getValue === 'function', { deep: false });
+  const vals = cols.map((c) => Math.round(Math.abs(yOf(c)!.__getValue!() / 34)));
+  return `${vals.slice(0, -2).join('')}:${vals.slice(-2).join('')}`;
+}
+
+describe('timed paper', () => {
+  const p1 = { mode: 'timed', subjectId: 'm1', paperId: '7357-1', series: '2024-06' }; // 2 h
+
+  it('waits for Start, runs for the paper length, and ends in the whole-paper log', async () => {
+    mockParams = { ...p1, returnTo: 'Plan' };
+    const root = await render();
+    await runFor(30);
+    expect(timerStarts).toEqual([]);
+    expect(hasText(root, 'Maths P1 · Jun 2024')).toBe(true);
+
+    await press(root, 'Start');
+    expect(timerStarts).toEqual([120 * 60 - 1]);
+    await runFor(120 * 60);
+    expect(hasText(root, 'Mark it with the mark scheme')).toBe(true);
+    expect(hasText(root, 'How does this topic feel?')).toBe(false);
+    expect(mockOpenLogMarks).not.toHaveBeenCalled(); // they have to mark it first
+
+    await press(root, 'Log it');
+    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+    expect(mockParentNavigate).toHaveBeenCalledWith('Plan');
+    expect(mockOpenLogMarks).toHaveBeenCalledWith({
+      entryPoint: 'today',
+      subjectId: 'm1',
+      paperId: '7357-1',
+      kind: 'paper',
+      series: '2024-06',
+    });
+    expect(mockLogEvent).not.toHaveBeenCalled(); // no check-in
+  });
+
+  it('over 100 minutes: three minute digits, right on both sides of 100:00', async () => {
+    mockParams = p1;
+    const root = await render();
+    await press(root, 'Start');
+    expect(digits(root)).toBe('119:59');
+    const column = jest
+      .mocked(Animated.timing)
+      .mock.calls.find((c) => c[1].toValue === 0)![0] as Animated.Value;
+    const shows = (secs: number) => {
+      act(() => column.setValue(secs));
+      return digits(root);
+    };
+    expect(shows(149 * 60 + 59)).toBe('149:59');
+    expect(shows(100 * 60 + 5)).toBe('100:05');
+    expect(shows(99 * 60 + 58)).toBe('099:58');
+    expect(shows(60 * 60)).toBe('060:00');
+    expect(shows(7)).toBe('000:07');
+  });
+
+  it('90 minutes keeps two digits; background time still counts', async () => {
+    mockParams = { mode: 'timed', subjectId: 'i1', paperId: 'wma13', returnTo: 'Home' };
+    const root = await render();
+    await press(root, 'Start');
+    expect(digits(root)).toBe('89:59');
+    await appState('background');
+    suspendFor(45 * 60);
+    await appState('active');
+    expect(lastStart()).toBe(45 * 60 - 1);
+    await appState('background');
+    suspendFor(50 * 60);
+    await appState('active');
+    expect(hasText(root, 'Mark it with the mark scheme')).toBe(true);
+    await press(root, 'Log it');
+    expect(mockOpenLogMarks).toHaveBeenCalledWith(
+      expect.objectContaining({ entryPoint: 'exam_detail', kind: 'paper' }),
+    );
+  });
+
+  it('last questions only: 25 minutes, logged as questions; leaving logs nothing', async () => {
+    mockParams = { mode: 'timed', subjectId: 'i1', paperId: 'wma13', minutes: 25 };
+    const root = await render();
+    await press(root, 'Start');
+    expect(timerStarts).toEqual([25 * 60 - 1]);
+    await press(root, "Stop, don't log it");
+    expect(mockOpenLogMarks).not.toHaveBeenCalled();
+    expect(mockNav.goBack).toHaveBeenCalled();
+  });
+
+  describe('the app was closed while it was running', () => {
+    it('remembers when it ends while it runs, the time left on pause, and forgets on leaving', async () => {
+      mockParams = p1;
+      mockSaveRunning.mockClear();
+      mockClearRunning.mockClear();
+      const root = await render();
+      await press(root, 'Start');
+      expect(mockSaveRunning).toHaveBeenLastCalledWith({
+        subjectId: 'm1',
+        paperId: '7357-1',
+        series: '2024-06',
+        endsAt: Date.now() + (120 * 60 - 1) * 1000,
+      });
+      await press(root, '⏸');
+      expect(mockSaveRunning).toHaveBeenLastCalledWith(
+        expect.objectContaining({ paperId: '7357-1', pausedLeft: 120 * 60 - 1 }),
+      );
+      expect(hasText(root, "You'll get a notification when time's up")).toBe(false);
+      await press(root, '▶');
+      expect(hasText(root, "You'll get a notification when time's up")).toBe(true);
+      expect(mockSaveRunning.mock.lastCall![0]).not.toHaveProperty('pausedLeft');
+      await press(root, '⏸');
+      mockClearRunning.mockClear();
+      await press(root, "Stop, don't log it"); // left while paused
+      act(() => mounted!.unmount());
+      expect(mockClearRunning).toHaveBeenCalledTimes(1);
+    });
+
+    it('carries on with what is left, without Start, and can still be paused', async () => {
+      mockParams = { ...p1, endsAt: Date.now() + 42 * 60_000 };
+      const root = await render();
+      expect(timerStarts).toEqual([42 * 60]);
+      await runFor(60);
+      await press(root, '⏸');
+      await runFor(60);
+      await press(root, '▶');
+      expect(lastStart()).toBe(41 * 60);
+      await runFor(41 * 60);
+      expect(hasText(root, 'Mark it with the mark scheme')).toBe(true);
+    });
+
+    it('already over by then: straight to marking and logging', async () => {
+      mockParams = { ...p1, endsAt: Date.now() - 1000 };
+      mockClearRunning.mockClear();
+      const root = await render();
+      expect(timerStarts).toEqual([]);
+      expect(hasText(root, 'Mark it with the mark scheme')).toBe(true);
+      expect(mockClearRunning).toHaveBeenCalled(); // not asked again at the next start
+    });
+  });
+
+  describe("the time's up alert", () => {
+    const MIN = 60_000;
+    const endOf = (call: number) => (mockArm.mock.calls[call][1] as number) - Date.now();
+
+    it('is set on Start, dropped on pause, set for the new end on resume', async () => {
+      mockParams = p1;
+      const root = await render();
+      expect(mockArm).not.toHaveBeenCalled();
+      await press(root, 'Start');
+      expect(mockArm.mock.calls[0][0]).toEqual({
+        subjectId: 'm1',
+        paperId: '7357-1',
+        series: '2024-06',
+      });
+      expect(endOf(0)).toBe(120 * MIN - 1000);
+      expect(hasText(root, "You'll get a notification when time's up")).toBe(true);
+      await runFor(10 * 60);
+      await press(root, '⏸');
+      expect(mockCancelAlarm).toHaveBeenCalledTimes(1);
+      await runFor(5 * 60);
+      await press(root, '▶');
+      expect(endOf(1)).toBe(110 * MIN - 1000);
+    });
+
+    it('rings by itself at the end, and is cleared on leaving', async () => {
+      mockParams = p1;
+      const root = await render();
+      await press(root, 'Start');
+      await runFor(120 * 60);
+      expect(hasText(root, 'Mark it with the mark scheme')).toBe(true);
+      // Not cancelled at zero: that could silence it in the same second it is due.
+      expect(mockCancelAlarm).not.toHaveBeenCalled();
+      act(() => mounted!.unmount());
+      expect(mockCancelAlarm).toHaveBeenCalledTimes(1);
+    });
+
+    it('is dropped on "Finished early" and on leaving mid-paper', async () => {
+      mockParams = p1;
+      const root = await render();
+      await press(root, 'Start');
+      await press(root, 'Finished early');
+      expect(mockCancelAlarm).toHaveBeenCalledTimes(1);
+
+      const again = await render();
+      await press(again, 'Start');
+      act(() => mounted!.unmount());
+      expect(mockCancelAlarm).toHaveBeenCalledTimes(2);
+    });
+
+    it('not allowed: the screen says so, the timer still runs, and turning it on is picked up', async () => {
+      mockCanAlert = false;
+      mockParams = p1;
+      const root = await render();
+      expect(hasText(root, "you won't get an alert")).toBe(true);
+      await press(root, 'Start');
+      expect(timerStarts).toEqual([120 * 60 - 1]);
+      expect(hasText(root, "you won't get an alert")).toBe(true);
+
+      await appState('background'); // iOS Settings
+      suspendFor(60);
+      mockCanAlert = true;
+      await appState('active');
+      expect(hasText(root, "you won't get an alert")).toBe(false);
+      expect(endOf(1)).toBe(119 * MIN - 1000);
+    });
+
+    it('topic sessions never set or cancel one', async () => {
+      const root = await render();
+      await press(root, 'Time it');
+      await runFor(60);
+      act(() => mounted!.unmount());
+      expect(mockArm).not.toHaveBeenCalled();
+      expect(mockCancelAlarm).not.toHaveBeenCalled();
+    });
   });
 });

@@ -59,14 +59,14 @@ export default function TabNavigator() {
         },
       })}
     >
-      {/* 2.0 tabs: Ready · Plan · Subjects · Settings. Route names stay Home/Practice so every
+      {/* 2.0 tabs: Ready · Today · Subjects · Settings. Route names stay Home/Plan/Practice so every
           existing navigate() call and notification deep link keeps working; only labels change. */}
       <Tab.Screen
         name="Home"
         component={HomeNavigator}
         options={{ title: 'Ready', headerShown: false }}
       />
-      <Tab.Screen name="Plan" component={PlanScreen} />
+      <Tab.Screen name="Plan" component={PlanScreen} options={{ title: 'Today' }} />
       <Tab.Screen
         name="Practice"
         component={PracticeNavigator}

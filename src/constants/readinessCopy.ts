@@ -1,5 +1,6 @@
 /**
- * 2.0 Exam Readiness strings in one place. Final copy from product: org/specs/2.0-readiness-copy.md (R2).
+ * Ready, Exam detail and Exam dates strings in one place. Copy from product:
+ * org/specs/2.0-beta/ux.md §5 (marks), org/specs/2.0-readiness-copy.md (dates, hidden papers).
  * Voice: "ready", never score/grade/progress; countdowns are information (neutral colour); no emoji.
  * `subject` arguments are display names without the board (src/utils/subjectDisplay.ts).
  */
@@ -19,8 +20,11 @@ function named(subject: string, short: string | null): string {
 
 export const READY_COPY = {
   title: 'Ready to nail it?',
-  rhythm: (n: number, target: number | null) =>
-    target == null ? `${n} days this week` : `${Math.min(n, 7)}/${target} days this week`,
+  /** Only goes up during the week; a new week starts with the kind zero line. */
+  banked: (marks: number) =>
+    marks > 0
+      ? `${marks} mark${marks === 1 ? '' : 's'} banked this week`
+      : "New week. Log some marks when you're ready.",
   nextExam: (subject: string, short: string | null, days: number) =>
     days === 0
       ? `${named(subject, short)} is today. You've got this.`
@@ -36,8 +40,24 @@ export const READY_COPY = {
   /** Line 2 under a bar. */
   barWhen: (days: number | null) =>
     days == null ? 'no date' : days < 0 ? 'done' : days === 0 ? 'today' : `${days}d`,
-  barA11y: (subject: string, paperName: string, pct: number, days: number | null) =>
-    `${subject} ${paperName}, ${pct} percent ready, ${
+  early: 'early',
+  noMarksYet: 'no marks yet',
+  /** Under a pane with empty bars: "·" above a bar means no marks yet. */
+  noMarksKey: '· no marks yet',
+  /** Middle part of the bar's accessibility label. */
+  barStateA11y: (r: {
+    state: 'none' | 'early' | 'shown';
+    percent: number | null;
+    earned: number;
+    available: number;
+  }) =>
+    r.state === 'shown'
+      ? `${r.percent} percent ready`
+      : r.state === 'early'
+        ? `early, so far ${r.earned} out of ${r.available} marks`
+        : 'no marks yet',
+  barA11y: (subject: string, paperName: string, state: string, days: number | null) =>
+    `${subject} ${paperName}, ${state}, ${
       days == null
         ? 'no exam date set'
         : days < 0
@@ -46,24 +66,19 @@ export const READY_COPY = {
             ? 'exam today'
             : `${days} days to go`
     }. Double tap for details.`,
-  checkInToStart: 'Check in a topic to start',
   allHidden: 'All papers hidden · Show',
   hiddenChip: (n: number) => `${n} hidden · Show`,
   hiddenChipShowing: 'Hide again',
 
-  reviseWeakest: 'Revise weakest',
-  topUpWeakest: 'Top up your weakest',
-  reviseWeakestLine2: (subject: string, short: string | null, pct: number) =>
-    short ? `${subject} · ${short} · ${pct}% ready` : `${subject} · ${pct}% ready`,
-  reviseWeakestA11y: (subject: string, paperName: string, pct: number) =>
-    `Revise weakest: ${subject} ${paperName}, ${pct} percent ready`,
+  nextUp: 'Next up',
+  logMarks: 'Log marks',
+  logMarksFab: '+ Log marks',
 
-  todayCard: (n: number) => `Today: ${n} topic${n === 1 ? '' : 's'}`,
-  todayStart: 'Start',
-  todayDone: 'Today: all done. Nice.',
-  todayRest: 'Rest day. Enjoy it.',
-  noPlan: 'No plan yet',
-  makePlan: 'Make one',
+  migrationTitle: 'Ready now runs on marks.',
+  migrationBody:
+    'Your ratings are kept as "felt". Log a few past-paper questions and your bars fill in.',
+  migrationCta: 'Log marks',
+  migrationDismiss: 'Got it',
 
   addDatesTitle: 'Add your exam dates',
   addDatesBody: 'Mocks count. Swap in the real dates later.',
@@ -85,28 +100,60 @@ export const EXAM_DETAIL_COPY = {
   done: 'done',
   inDays: (days: number) => (days === 1 ? 'in 1 day' : `in ${days} days`),
   ready: 'ready',
-  checkedIn: 'checked in',
+  early: 'early',
+  noMarksYet: 'no marks yet',
+  marksLogged: (n: number) => (n === 1 ? 'mark logged' : 'marks logged'),
+  earlySub: (earned: number, available: number, toShow: number) =>
+    `So far ${earned}/${available}. Log ${toShow} more mark${toShow === 1 ? '' : 's'} to see a %.`,
+  noneSub: (toShow: number) =>
+    `Log ${toShow} marks of past questions and you'll see a % here. Any questions count.`,
+  coverage: (covered: number, total: number) =>
+    `Marks on ${covered}/${total} topic${total === 1 ? '' : 's'}`,
   howLink: 'How is this worked out?',
   howBody:
-    "Each topic counts by how confident you rated it, and big topics count more. Topics you haven't checked in count as 0, so checking in more topics moves this the fastest.",
+    "Ready % is the marks you've got on this paper's questions, out of the marks they were worth. Recent work counts more. Redos don't change it. Fresh questions do.",
   howOk: 'Got it',
-  topicsHeader: 'Topics, weakest first',
-  notCheckedIn: 'Not checked in',
-  noTopics: 'No topics in this paper yet.',
-  startWeakest: 'Start a session on the weakest',
-  topUpWeakest: 'Top up the weakest',
+  reasonsHeader: 'Where your marks go (60 days)',
+  reasons: {
+    didnt_know: "Didn't know",
+    careless: 'Careless',
+    time: 'Ran out of time',
+    misread: 'Misread',
+    untagged: 'No reason picked',
+  },
+  reasonA11y: (reason: string, marks: number) =>
+    `${reason}: ${marks} mark${marks === 1 ? '' : 's'}`,
+  leaksHeader: 'Biggest leaks',
+  leakA11y: (topic: string, percent: number | null, marks: number, sizeUnknown = false) =>
+    `${topic}, ${sizeUnknown ? '' : percent == null ? 'early, ' : `${percent} percent, `}dropped about ${marks} mark${marks === 1 ? '' : 's'} recently`,
+  recentHeader: 'Recent logs',
+  noLogs: 'Nothing logged on this paper yet.',
+  wholePaper: 'whole',
+  justMarks: 'Questions',
+  editLog: 'Edit',
+  deleteLog: 'Delete',
+  deleteLogA11y: (label: string) => `Delete ${label}`,
+  deleted: 'Log deleted',
+  undo: 'Undo',
+  showAllLogs: (n: number) => `Show all ${n}`,
+  redoHeader: 'Redo',
+  redoDue: (n: number) => `${n} ready to redo`,
+  redoComing: (n: number) => `${n} coming up`,
+  wonBack: (n: number) => `${n} mark${n === 1 ? '' : 's'} won back`,
+  openRedo: 'Open redo list',
+  logMarks: (short: string | null) => (short ? `Log marks for ${short}` : 'Log marks'),
+  timedPaper: 'Start a timed paper',
   editDate: 'Edit exam date',
   addDate: 'Add exam date',
-  topicsInPaper: 'Topics in this paper',
   hidePaper: "I don't sit this paper",
   hideUnit: "I don't sit this unit",
   unhide: 'Show it again',
   hideTitle: (subject: string, short: string | null) => `Hide ${named(subject, short)}?`,
   hideBody:
-    "It won't show on Ready or in your plan, and its topics won't count. You can bring it back in Settings → Exam dates.",
+    "It won't show on Ready or Today. Your marks on it are kept. You can bring it back in Settings → Exam dates.",
   hideCta: 'Hide it',
   cancel: 'Cancel',
-  hiddenNote: 'Hidden: not on Ready, in your plan or in readiness.',
+  hiddenNote: 'Hidden: not on Ready or Today.',
 };
 
 export const EXAM_DATES_COPY = {
