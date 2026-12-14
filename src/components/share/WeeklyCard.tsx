@@ -2,47 +2,49 @@ import React from 'react';
 import { Text, View } from 'react-native';
 import ViewShot from 'react-native-view-shot';
 
-const CONF_COLORS = ['#E24B4A', '#EF9F27', '#FAC775', '#97C459', '#1D9E75'];
-const MAX_LISTED = 6;
-
-export type WeeklyCardTopic = { id: string; name: string; subjectName: string };
+export type WeeklyCardBar = { key: string; label: string; percent: number; color: string };
 
 type Props = {
   cardRef: React.RefObject<any>;
   /** e.g. "23–29 Nov" */
   rangeLabel: string;
-  /** Topics that turned green (confidence 4–5) this week, most recent first. */
-  greenTopics: WeeklyCardTopic[];
-  checkins: number;
-  topicsRevised: number;
+  banked: number;
+  wonBack: number;
+  redone: number;
+  /** Only when the student turned "Show my bars" on. */
+  bars?: WeeklyCardBar[];
 };
 
+const MAX_BARS = 6;
+
 /**
- * "Show someone" weekly card. Rendered visibly in Home's preview sheet and captured with
+ * "Show someone" weekly card. Rendered visibly in Ready's preview sheet and captured with
  * ViewShot; the student shares it themselves via the share sheet. Nothing is posted anywhere.
- * Deliberately no streak and no comparison with anyone else.
+ * No ready % and no scores unless the student turns them on; no streak, no comparison with others.
  */
 export default function WeeklyCard({
   cardRef,
   rangeLabel,
-  greenTopics,
-  checkins,
-  topicsRevised,
+  banked,
+  wonBack,
+  redone,
+  bars = [],
 }: Props) {
-  const listed = greenTopics.slice(0, MAX_LISTED);
-  const more = greenTopics.length - listed.length;
-  const green = greenTopics.length;
+  const stats = [
+    { n: banked, label: banked === 1 ? 'mark banked' : 'marks banked' },
+    { n: wonBack, label: 'won back' },
+    { n: redone, label: redone === 1 ? 'question redone' : 'questions redone' },
+  ].filter((s, i) => i === 0 || s.n > 0);
 
   return (
     <ViewShot ref={cardRef} options={{ format: 'png', quality: 1 }}>
       <View
-        style={{ width: 320, backgroundColor: '#0A0A0C', borderRadius: 20, overflow: 'hidden' }}
+        style={{ width: 280, backgroundColor: '#0A0A0C', borderRadius: 20, overflow: 'hidden' }}
       >
-        {/* Header */}
-        <View style={{ backgroundColor: green > 0 ? '#1D9E75' : '#3C3489', padding: 20 }}>
+        <View style={{ backgroundColor: '#1D9E75', padding: 20 }}>
           <Text
             style={{
-              color: 'rgba(255,255,255,0.7)',
+              color: 'rgba(255,255,255,0.8)',
               fontSize: 10,
               fontWeight: '600',
               letterSpacing: 0.8,
@@ -52,57 +54,38 @@ export default function WeeklyCard({
           >
             NailExams · {rangeLabel}
           </Text>
-          <Text style={{ color: '#FFF', fontSize: 22, fontWeight: '800', marginBottom: 4 }}>
-            {green > 0
-              ? `${green} topic${green === 1 ? '' : 's'} turned green`
-              : 'My revision week'}
-          </Text>
-          <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 13 }}>
-            {checkins} check-in{checkins === 1 ? '' : 's'} · {topicsRevised} topic
-            {topicsRevised === 1 ? '' : 's'} revised
-          </Text>
+          <Text style={{ color: '#FFF', fontSize: 22, fontWeight: '800' }}>My revision week</Text>
         </View>
 
-        {/* Body */}
         <View style={{ padding: 20, gap: 10 }}>
-          {listed.length > 0 ? (
-            listed.map((t) => (
-              <View key={t.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <View style={{ flexDirection: 'row', gap: 2 }}>
-                  {[0, 1, 2, 3, 4].map((i) => (
-                    <View
-                      key={i}
-                      style={{
-                        width: 6,
-                        height: 12,
-                        borderRadius: 2,
-                        backgroundColor: CONF_COLORS[i],
-                      }}
-                    />
-                  ))}
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text
-                    style={{ color: '#FFF', fontSize: 13, fontWeight: '600' }}
-                    numberOfLines={1}
-                  >
-                    {t.name}
-                  </Text>
-                  <Text style={{ color: '#888', fontSize: 11 }} numberOfLines={1}>
-                    {t.subjectName}
-                  </Text>
-                </View>
+          {stats.map((s) => (
+            <View key={s.label} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+              <Text style={{ color: '#FFF', fontSize: 26, fontWeight: '800' }}>{s.n}</Text>
+              <Text style={{ color: '#BBB', fontSize: 14 }}>{s.label}</Text>
+            </View>
+          ))}
+          {bars.slice(0, MAX_BARS).map((b) => (
+            <View key={b.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Text style={{ color: '#DDD', fontSize: 12, width: 92 }} numberOfLines={1}>
+                {b.label}
+              </Text>
+              <View style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: '#2A2A2E' }}>
+                <View
+                  style={{
+                    width: `${Math.max(b.percent, 3)}%`,
+                    height: 8,
+                    borderRadius: 4,
+                    backgroundColor: b.color,
+                  }}
+                />
               </View>
-            ))
-          ) : (
-            <Text style={{ color: '#AAA', fontSize: 13 }}>
-              Turning up is the hard part. Green comes next.
-            </Text>
-          )}
-          {more > 0 && <Text style={{ color: '#888', fontSize: 11 }}>+ {more} more</Text>}
+              <Text style={{ color: '#DDD', fontSize: 12, width: 34, textAlign: 'right' }}>
+                {b.percent}%
+              </Text>
+            </View>
+          ))}
         </View>
 
-        {/* Footer */}
         <View
           style={{
             flexDirection: 'row',
@@ -111,7 +94,7 @@ export default function WeeklyCard({
             paddingBottom: 16,
           }}
         >
-          <Text style={{ color: '#444', fontSize: 10 }}>nailexams.com</Text>
+          <Text style={{ color: '#777', fontSize: 10 }}>nailexams.com</Text>
         </View>
       </View>
     </ViewShot>

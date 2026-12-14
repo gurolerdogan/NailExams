@@ -1,28 +1,29 @@
 import * as Notifications from 'expo-notifications';
 import { SchedulableTriggerInputTypes } from 'expo-notifications';
-import { loadPlan } from '../storage/planStorage';
-import {
-  getOnboardingDone,
-  loadProfile,
-  loadSubjects,
-  loadTopics,
-} from '../storage/nailexamsStorage';
-import { loadAttempts } from '../storage/practiceStorage';
+import { loadPlanConfig } from '../storage/planStorage';
+import { getOnboardingDone, loadProfile, loadSubjects } from '../storage/nailexamsStorage';
+import { loadMarks, loadRedoItems } from '../storage/marksStorage';
 import {
   loadNotifSettings,
   loadReminderState,
   saveReminderState,
 } from '../storage/notificationStorage';
 import { getActiveUserId } from '../storage/userScope';
-import { isBlurtEnabled } from '../analytics/featureFlags';
+import { loadMarksModel } from '../marks/loadMarksModel';
+import { ensureToday, previewDay } from '../today/todayService';
 import { EXTRA_REMINDERS } from '../../notifications/messages';
 import { examDatesForEndOfExams } from '../../utils/examDates';
+import { loadActivity } from './activity';
+import { cancelPaperAlarm } from './paperAlarm';
+import { todaySummary } from './todayReminder';
 import {
   buildExtraSchedule,
   buildReminderSchedule,
   buildWeeklySummary,
   learnUsualMinutes,
+  toISODate,
   type ReminderData,
+  type ReminderInput,
 } from './reminderSchedule';
 
 // ── Notification identifiers ───────────────────────────────────────────────────
@@ -76,6 +77,36 @@ function serial(task: () => Promise<void>): Promise<void> {
   return chain;
 }
 
+/**
+ * Only the next few reminders name what's on Today: further out it would be the same line again and
+ * again (nothing changes until the student logs something, which rebuilds all of this).
+ */
+const NAMED_REMINDERS = 3;
+
+async function summariesFor(input: ReminderInput): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  for (const { date } of buildReminderSchedule(input).slice(0, NAMED_REMINDERS)) {
+    try {
+      const iso = toISODate(date);
+      let text: string | null;
+      if (iso === toISODate(input.now)) {
+        // Tonight: the list the student sees, minus what's done or put off.
+        const today = await ensureToday(input.now);
+        text = todaySummary(
+          today.items.filter((i) => !i.done).map((i) => i.item),
+          today.model,
+        );
+      } else {
+        text = todaySummary((await previewDay(date)).items, await loadMarksModel(date));
+      }
+      if (text) out.set(iso, text);
+    } catch {
+      /* generic copy */
+    }
+  }
+  return out;
+}
+
 // ── Public API ────────────────────────────────────────────────────────────────
 
 export async function requestNotificationPermissions(): Promise<boolean> {
@@ -83,8 +114,9 @@ export async function requestNotificationPermissions(): Promise<boolean> {
   return status === 'granted';
 }
 
-/** Cancels every NailExams reminder (logout). */
+/** Cancels every NailExams notification (logout): reminders and a timed paper's alert. */
 export function cancelAllReminders(): Promise<void> {
+  void cancelPaperAlarm();
   return serial(() => cancelWhere(isOurs));
 }
 
@@ -101,7 +133,7 @@ export async function getNotificationPermission(): Promise<'granted' | 'denied' 
 /**
  * Rebuilds the main "kind rhythm" reminders and the optional extra reminder (both rolling
  * one-shot DATE triggers for the next 10 days, same day rules). Safe to call often: on app open,
- * on background, after every check-in and after a Settings change.
+ * on background, after every log, redo or rating and after a Settings change.
  * Schedule rules live in reminderSchedule.ts (pure, unit-tested).
  */
 export function scheduleStudyReminder(): Promise<void> {
@@ -111,11 +143,10 @@ export function scheduleStudyReminder(): Promise<void> {
       // existing schedule alone. Sign-out clears it via cancelAllReminders().
       if (!(await canSchedule())) return;
       const now = new Date();
-      const [settings, attempts, plan, topics, subjects, profile, state] = await Promise.all([
+      const [settings, activity, config, subjects, profile, state] = await Promise.all([
         loadNotifSettings(),
-        loadAttempts(),
-        loadPlan(),
-        loadTopics(),
+        loadActivity(),
+        loadPlanConfig(),
         loadSubjects(),
         loadProfile(),
         loadReminderState(),
@@ -129,10 +160,8 @@ export function scheduleStudyReminder(): Promise<void> {
 
       const input = {
         now,
-        attempts,
-        plan,
-        topicNames: new Map(topics.map((t) => [t.id, t.name])),
-        subjectNames: new Map(subjects.map((s) => [s.id, s.name])),
+        activity,
+        studyDays: config.studyDays,
         // 2.0: over only when every visible paper has a date and all are past (R6-5).
         examDates: examDatesForEndOfExams({
           subjects,
@@ -140,9 +169,10 @@ export function scheduleStudyReminder(): Promise<void> {
           hiddenPaperIds: profile?.hiddenPaperIds,
         }),
         sentTimes: sent,
-        blurt: isBlurtEnabled(),
       };
-      const slots = settings.mainEnabled ? buildReminderSchedule(input) : [];
+      const slots = settings.mainEnabled
+        ? buildReminderSchedule({ ...input, summaries: await summariesFor(input) })
+        : [];
       // With the main reminder on, the extra follows its days and back-off. With it off, the
       // extra backs off on its own delivered times, carried across rebuilds.
       const extras = settings.extraEnabled
@@ -180,7 +210,7 @@ export function scheduleStudyReminder(): Promise<void> {
         });
       }
 
-      const usual = learnUsualMinutes(attempts, now);
+      const usual = learnUsualMinutes(activity, now);
 
       if (__DEV__) {
         // eslint-disable-next-line no-console
@@ -198,7 +228,7 @@ export function scheduleStudyReminder(): Promise<void> {
 }
 
 /**
- * Weekly summary: one-shot, next Sunday 8pm, computed fresh from local attempts every
+ * Weekly summary: one-shot, next Sunday 8pm, computed fresh from the local logs every
  * time it is rebuilt. A zero week gets a "fresh start" message; nothing on or after the
  * last exam day. The Settings reminder toggle (`mainEnabled`) controls it too.
  */
@@ -206,8 +236,9 @@ export function scheduleWeeklySummary(): Promise<void> {
   return serial(async () => {
     try {
       if (!(await canSchedule())) return;
-      const [attempts, profile, settings, subjects] = await Promise.all([
-        loadAttempts(),
+      const [entries, redoItems, profile, settings, subjects] = await Promise.all([
+        loadMarks(),
+        loadRedoItems(),
         loadProfile(),
         loadNotifSettings(),
         loadSubjects(),
@@ -218,7 +249,7 @@ export function scheduleWeeklySummary(): Promise<void> {
         hiddenPaperIds: profile?.hiddenPaperIds,
       });
       const summary = settings.mainEnabled
-        ? buildWeeklySummary(attempts, new Date(), examDates)
+        ? buildWeeklySummary({ entries, redoItems }, new Date(), examDates)
         : null;
 
       await cancelWhere((id) => id === WEEKLY_ID);

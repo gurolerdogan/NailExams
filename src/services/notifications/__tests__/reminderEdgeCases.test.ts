@@ -8,9 +8,25 @@ import {
   nextWeeklySummaryDate,
   type ReminderInput,
 } from '../reminderSchedule';
-import { BACKOFF_REMINDER } from '../../../notifications/messages';
-import type { PracticeAttempt } from '../../../types/practice';
-import type { PlanSession, WeeklyPlan } from '../../../types/plan';
+import {
+  BACKOFF_REMINDER,
+  EXTRA_REMINDERS,
+  GENERIC_REMINDERS,
+  PLANNED_REMINDERS,
+  WEEKLY_FRESH_START,
+  WEEKLY_SUMMARY,
+  WEEKLY_SUMMARY_REDOS,
+  WEEKLY_SUMMARY_WON_BACK,
+} from '../../../notifications/messages';
+import type { Activity } from '../activity';
+
+const EVERY_WEEKLY = [
+  ...WEEKLY_FRESH_START,
+  ...WEEKLY_SUMMARY,
+  ...WEEKLY_SUMMARY_REDOS,
+  ...WEEKLY_SUMMARY_WON_BACK,
+];
+const NO_MARKS = { entries: [], redoItems: [] };
 
 const d = (y: number, m: number, day: number, h = 12, min = 0) =>
   new Date(y, m - 1, day, h, min, 0, 0);
@@ -21,55 +37,14 @@ const hm = (x: Date) => x.getHours() * 60 + x.getMinutes();
 function input(over: Partial<ReminderInput> = {}): ReminderInput {
   return {
     now: d(2026, 12, 1, 10),
-    attempts: [],
-    plan: null,
-    topicNames: new Map([['t1', 'Algebra: Quadratics']]),
-    subjectNames: new Map([['s1', 'Maths']]),
+    activity: [],
     examDates: [],
     sentTimes: [],
     ...over,
   };
 }
 
-function attemptAt(ts: Date, topicId = 't1'): PracticeAttempt {
-  return {
-    id: `a-${ts.getTime()}-${topicId}`,
-    subjectId: 's1',
-    topicId,
-    ts: ts.getTime(),
-    confidence: 3,
-  };
-}
-
-function session(date: string, topicId = 't1'): PlanSession {
-  return {
-    id: `p-${date}-${topicId}`,
-    date,
-    subjectId: 's1',
-    topicId,
-    title: 'Maths — Quadratics',
-    status: 'PLANNED',
-    createdAt: 0,
-    updatedAt: 0,
-  };
-}
-
-function plan(sessions: PlanSession[]): WeeklyPlan {
-  const start = sessions[0].date;
-  return {
-    id: 'plan',
-    planStart: start,
-    weekStart: start,
-    durationDays: 30,
-    subjectIds: ['s1'],
-    topicsPerDay: 1,
-    topicOrder: 'round-robin',
-    sessionsPerDay: 1,
-    sessions,
-    createdAt: 0,
-    updatedAt: 0,
-  };
-}
+const attemptAt = (ts: Date): Activity => ({ ts: ts.getTime() });
 
 describe('test environment', () => {
   it('runs in UK time with DST (guards the DST tests below)', () => {
@@ -111,7 +86,7 @@ describe('DST', () => {
       d(2027, 3, 22),
       d(2027, 3, 23),
     ]);
-    const slots = buildReminderSchedule(input({ now: d(2027, 3, 27, 9), attempts: history }));
+    const slots = buildReminderSchedule(input({ now: d(2027, 3, 27, 9), activity: history }));
     expect(slots.length).toBeGreaterThan(0);
     for (const s of slots) expect(hm(s.date)).toBe(19 * 60 + 30);
     expect(slots.map((s) => isoOf(s.date))).toContain('2027-03-28');
@@ -125,7 +100,7 @@ describe('DST', () => {
       d(2026, 10, 26),
       d(2026, 10, 27),
     ]);
-    const slots = buildReminderSchedule(input({ now: d(2026, 10, 28, 9), attempts: history }));
+    const slots = buildReminderSchedule(input({ now: d(2026, 10, 28, 9), activity: history }));
     for (const s of slots) expect(hm(s.date)).toBe(20 * 60);
   });
 
@@ -155,7 +130,7 @@ describe('cadence (DECISIONS 2026-11-29: ~6 reminders over 10 days, then silence
   });
 
   it('first day after sign-up with no data: generic copy, no topic data in the payload', () => {
-    const slots = buildReminderSchedule(input({ topicNames: new Map(), subjectNames: new Map() }));
+    const slots = buildReminderSchedule(input());
     expect(slots.length).toBeGreaterThan(0);
     for (const s of slots) expect(s.data).toEqual({ type: 'reminder' });
   });
@@ -165,7 +140,7 @@ describe('exam dates', () => {
   it('final exam is today: no reminder today or after (founder, batch 4)', () => {
     const exams = [{ subjectId: 's1', date: '2026-12-01' }];
     expect(buildReminderSchedule(input({ examDates: exams }))).toEqual([]);
-    expect(buildWeeklySummary([], d(2026, 12, 1, 10), exams)).toBeNull();
+    expect(buildWeeklySummary(NO_MARKS, d(2026, 12, 1, 10), exams)).toBeNull();
   });
 
   it('final exam is tomorrow: tonight is the last reminder', () => {
@@ -178,17 +153,17 @@ describe('exam dates', () => {
   it('weekly summary is not sent on the day of the last exam (a Sunday)', () => {
     // Next Sunday after Tue 1 Dec is 6 Dec.
     expect(
-      buildWeeklySummary([], d(2026, 12, 1, 10), [{ subjectId: 's1', date: '2026-12-06' }]),
+      buildWeeklySummary(NO_MARKS, d(2026, 12, 1, 10), [{ subjectId: 's1', date: '2026-12-06' }]),
     ).toBeNull();
     expect(
-      buildWeeklySummary([], d(2026, 12, 1, 10), [{ subjectId: 's1', date: '2026-12-07' }]),
+      buildWeeklySummary(NO_MARKS, d(2026, 12, 1, 10), [{ subjectId: 's1', date: '2026-12-07' }]),
     ).not.toBeNull();
   });
 
   it('exam yesterday, nothing else: no reminders and no weekly summary', () => {
     const exams = [{ subjectId: 's1', date: '2026-11-30' }];
     expect(buildReminderSchedule(input({ examDates: exams }))).toEqual([]);
-    expect(buildWeeklySummary([], d(2026, 12, 1, 10), exams)).toBeNull();
+    expect(buildWeeklySummary(NO_MARKS, d(2026, 12, 1, 10), exams)).toBeNull();
   });
 
   it('one exam passed, another still ahead: reminders keep going until the later one', () => {
@@ -210,28 +185,15 @@ describe('exam dates', () => {
   });
 });
 
-describe('plan edges', () => {
-  it('no reminders on rest days: a Mon–Fri plan stays quiet at the weekend', () => {
-    // Tue 1 Dec → Fri 11 Dec, weekdays only; student checking in daily so no back-off gaps.
-    const weekdays = [
-      '2026-12-01',
-      '2026-12-02',
-      '2026-12-03',
-      '2026-12-04',
-      '2026-12-07',
-      '2026-12-08',
-      '2026-12-09',
-      '2026-12-10',
-      '2026-12-11',
-    ];
-    const p = plan(weekdays.map((x) => session(x)));
+describe('study days', () => {
+  it('no reminders on rest days: Mon–Fri study days stay quiet at the weekend', () => {
     // Rebuild each morning after a check-in yesterday, collecting what would fire that day.
     const fired: string[] = [];
     for (let i = 0; i < 10; i++) {
       const now = d(2026, 12, 1 + i, 9);
       const yesterday = d(2026, 12, i, 18, 30);
       const slots = buildReminderSchedule(
-        input({ now, plan: p, attempts: [attemptAt(yesterday)] }),
+        input({ now, studyDays: [0, 1, 2, 3, 4], activity: [attemptAt(yesterday)] }),
       );
       const today = slots.find((s) => isoOf(s.date) === isoOf(now));
       if (today) fired.push(isoOf(now));
@@ -241,19 +203,13 @@ describe('plan edges', () => {
     expect(fired).toContain('2026-12-07');
   });
 
-  it('every planned topic for today checked in → no reminder today', () => {
-    const p = plan([session('2026-12-01', 't1'), session('2026-12-02', 't1')]);
-    const slots = buildReminderSchedule(
-      input({ plan: p, attempts: [attemptAt(d(2026, 12, 1, 9), 't1')] }),
-    );
+  it('anything done today (a log, a redo, a rating) → no reminder today', () => {
+    const slots = buildReminderSchedule(input({ activity: [attemptAt(d(2026, 12, 1, 9))] }));
     expect(slots.map((s) => isoOf(s.date))).not.toContain('2026-12-01');
   });
 
-  it('a plan whose sessions are all in the past falls back to generic copy', () => {
-    const p = plan([session('2026-11-01'), session('2026-11-02')]);
-    const slots = buildReminderSchedule(input({ plan: p }));
-    expect(slots.length).toBeGreaterThan(0);
-    for (const s of slots) expect(s.data).toEqual({ type: 'reminder' });
+  it('no study days picked → no reminders', () => {
+    expect(buildReminderSchedule(input({ studyDays: [] }))).toEqual([]);
   });
 });
 
@@ -261,12 +217,18 @@ describe("Children's Code copy on real generated slots", () => {
   const banned =
     /streak|don't break|falling behind|miss out|last chance|hurry|lose|losing|before it's too late|!/i;
   it('no loss-aversion, urgency or exclamation in any generated reminder or weekly summary', () => {
-    const p = plan([session('2026-12-01'), session('2026-12-02'), session('2026-12-03')]);
-    const all = [...buildReminderSchedule(input()), ...buildReminderSchedule(input({ plan: p }))];
-    const weekly = [
-      buildWeeklySummary([], d(2026, 12, 1, 10)),
-      buildWeeklySummary([attemptAt(d(2026, 11, 30, 18))], d(2026, 12, 1, 10)),
+    const summaries = new Map(
+      ['2026-12-01', '2026-12-02', '2026-12-04'].map((x) => [x, '2 redos (Maths)'] as const),
+    );
+    const all = [
+      ...buildReminderSchedule(input()),
+      ...buildReminderSchedule(input({ summaries })),
+      ...EVERY_WEEKLY,
+      ...GENERIC_REMINDERS,
+      ...PLANNED_REMINDERS,
+      ...EXTRA_REMINDERS,
     ];
+    const weekly = [buildWeeklySummary(NO_MARKS, d(2026, 12, 1, 10))];
     for (const m of [...all, ...weekly]) {
       expect(m).not.toBeNull();
       expect(`${m!.title} ${m!.body}`).not.toMatch(banned);

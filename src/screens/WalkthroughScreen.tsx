@@ -24,32 +24,32 @@ type Slide = {
 
 const SLIDES: Slide[] = [
   {
-    icon: 'bar-chart-outline',
+    icon: 'create-outline',
     iconBg: '#E6F1FB',
     iconColor: '#0C447C',
-    title: "Track what you know,\nnot what you're reading",
-    body: 'NailExams is not a revision app — there are no notes or flashcards here. Instead, you record how confident you feel in each topic after you study it, so you always know what still needs work.',
+    title: 'Do questions.\nLog your marks.',
+    body: 'Do some past-paper questions, mark them, then log what you got. Three questions or a whole paper, it all counts.',
   },
   {
-    icon: 'library-outline',
+    icon: 'bar-chart-outline',
     iconBg: '#EAF3DE',
     iconColor: '#27500A',
-    title: 'Set up your\nexam subjects',
-    body: 'Pick GCSE or A-Level, then choose your subjects. Topics are pre-loaded from the syllabus — nothing to type. You can also add your own subjects and topics freely.',
+    title: 'See where\nyour marks go',
+    body: 'Every exam gets a bar, filled by marks you really got. Tag a question with its topic and you also see where you drop the most.',
   },
   {
-    icon: 'checkmark-circle-outline',
+    icon: 'refresh-outline',
     iconBg: '#FBEAF0',
     iconColor: '#72243E',
-    title: 'Check in after\neach session',
-    body: 'After revising a topic, open NailExams and rate your confidence from 1 (shaky) to 5 (solid). That honest snapshot builds a picture of exactly where you stand across every subject.',
+    title: 'Win back the\nones you dropped',
+    body: 'Questions you dropped marks on go in your redo list. They come back a few days later so you can have another go.',
   },
   {
-    icon: 'calendar-outline',
+    icon: 'today-outline',
     iconBg: '#EEEDFE',
     iconColor: '#3C3489',
-    title: 'Plan your revision\nyour way',
-    body: 'Auto-generate a 30, 60 or 90-day study plan that targets your weakest topics first — or tap individual days on a calendar to schedule your own sessions.',
+    title: 'Know what to do\ntonight',
+    body: 'Today gives you a short list that fits the minutes you have. Redos first, then the topic that costs you the most marks. Close to an exam, a timed paper now and then.',
   },
 ];
 

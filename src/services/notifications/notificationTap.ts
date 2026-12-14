@@ -1,3 +1,5 @@
+import type { TimedPaper } from './paperAlarm';
+
 /**
  * Notification tap → where to go. Pure, unit-tested; RootNavigator does the navigating.
  * Only `{ type }` is ever sent to analytics (`notification_opened`); topic ids stay on device.
@@ -5,6 +7,7 @@
 export type TapTarget =
   | { kind: 'session'; topicId: string; subjectId: string }
   | { kind: 'weeklyCard' }
+  | { kind: 'paperEnd'; paper: TimedPaper }
   | { kind: 'home' };
 
 export type TapType = 'reminder' | 'weekly' | 'extra' | 'unknown';
@@ -15,20 +18,22 @@ export function tapType(data: unknown): TapType {
 }
 
 /**
- * @param existingTopicIds topics on this device now; a tapped topic that was since
- *   removed falls back to Home instead of opening an empty session.
+ * Reminders open Ready, where "Next up" is the thing they named. Reminders scheduled by a version
+ * before the mark bank still carry a topic from the old plan: it is ignored on purpose.
+ * (RootNavigator still handles 'session', so a later version can deep-link again.)
  */
-export function resolveTapTarget(data: unknown, existingTopicIds: Set<string>): TapTarget {
-  const d = (data ?? {}) as { type?: unknown; topicId?: unknown; subjectId?: unknown };
-  const type = tapType(d);
-  if (type === 'weekly') return { kind: 'weeklyCard' };
-  if (
-    type === 'reminder' &&
-    typeof d.topicId === 'string' &&
-    typeof d.subjectId === 'string' &&
-    existingTopicIds.has(d.topicId)
-  ) {
-    return { kind: 'session', topicId: d.topicId, subjectId: d.subjectId };
+export function resolveTapTarget(data: unknown, _existingTopicIds?: Set<string>): TapTarget {
+  const d = (data ?? {}) as Partial<Record<keyof TimedPaper | 'type', unknown>>;
+  if (d.type === 'paper_end' && typeof d.subjectId === 'string' && typeof d.paperId === 'string') {
+    return {
+      kind: 'paperEnd',
+      paper: {
+        subjectId: d.subjectId,
+        paperId: d.paperId,
+        ...(typeof d.series === 'string' ? { series: d.series } : {}),
+        ...(typeof d.minutes === 'number' ? { minutes: d.minutes } : {}),
+      },
+    };
   }
-  return { kind: 'home' };
+  return tapType(data) === 'weekly' ? { kind: 'weeklyCard' } : { kind: 'home' };
 }

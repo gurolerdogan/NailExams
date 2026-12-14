@@ -15,6 +15,7 @@ import {
   makePick,
   picksFromSubjects,
   planHasSubject,
+  removeConfirmCopy,
   removePick,
   switchConfirmCopy,
   upsertPick,
@@ -217,17 +218,29 @@ describe('board switch in an active plan', () => {
       fromBoard: 'AQA' as const,
       toBoard: 'Edexcel International' as const,
     };
-    expect(switchConfirmCopy(sw, { hasData: true, inPlan: false })).toEqual({
+    expect(switchConfirmCopy(sw, { hasMarks: true, hasRatings: true })).toEqual({
       title: 'Switch Maths to Pearson Edexcel International?',
-      body: "Switching board resets this subject's topics and check-ins. Your other subjects stay as they are.",
+      body: [
+        "The marks and redo questions you've logged for Maths will be deleted, because the papers are different. You can't undo this.",
+        'Its topics start again without your old ratings.',
+        'Your other subjects stay as they are.',
+      ].join('\n\n'),
       confirm: 'Switch board',
       cancel: 'Keep AQA',
     });
-    const inPlan = switchConfirmCopy(sw, { hasData: false, inPlan: true });
-    expect(inPlan.body).toBe(
-      'Maths is in your plan. Switching board takes it out of your plan. You can rebuild the plan after.',
+    // Only old ratings: says nothing about marks.
+    expect(switchConfirmCopy(sw, { hasMarks: false, hasRatings: true }).body).not.toMatch(
+      /marks|undo/,
     );
-    expect(inPlan.cancel).toBe('Cancel');
+  });
+
+  it('removing a subject with logged marks says they are deleted for good', () => {
+    const one = removeConfirmCopy(['Maths'], { hasMarks: true, hasRatings: true });
+    expect(one.title).toBe('Remove Maths?');
+    expect(one.body).toMatch(/for Maths will be deleted. You can't undo this/);
+    const two = removeConfirmCopy(['Maths', 'Biology'], { hasMarks: false, hasRatings: true });
+    expect(two.title).toBe('Remove 2 subjects?');
+    expect(two.body).toBe("Your ratings and blurts for Maths and Biology won't show any more.");
   });
 });
 
@@ -277,9 +290,9 @@ describe('cleanProfileForDiff (QA R6-7)', () => {
     expect(perPaper.examDates).toEqual([]);
     expect(perPaper.hiddenPaperIds).toEqual([]);
     expect(perPaper.datesLost).toEqual(['Biology']);
-    expect(switchConfirmCopy(sw, { hasData: false, inPlan: false, datesLost: true }).body).toMatch(
-      /exam dates are cleared/,
-    );
+    expect(
+      switchConfirmCopy(sw, { hasMarks: false, hasRatings: false, datesLost: true }).body,
+    ).toMatch(/exam dates are cleared/);
   });
 
   it('nothing gone → unchanged', () => {

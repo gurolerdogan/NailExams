@@ -18,6 +18,8 @@ export type PlanConfig = {
   topicOrder: TopicOrder;
   /** Mon=0 … Sun=6 */
   studyDays: number[];
+  /** 2.0 beta: minutes per study day for Today. Absent → 45; read it with minutesPerDayOf(). */
+  minutesPerDay?: 30 | 45 | 60 | 90;
 };
 
 export type WeeklyPlan = {

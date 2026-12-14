@@ -1,6 +1,6 @@
 /**
  * What the Settings "Daily reminder" row shows. Pure, unit-tested
- * (src/utils/__tests__/reminderRow.test.ts).
+ * (services/notifications/__tests__/qaFixes18.test.ts).
  *
  * The row must tell the truth: if iOS blocks notifications, or every exam is done, nothing
  * will arrive, so it must not say "On".
@@ -53,7 +53,7 @@ export function reminderRowState(opts: {
   }
   return {
     label: `Daily reminder · ${timeLabel}`,
-    hint: 'Names your planned topic, plus a Sunday summary. Moves to when you usually check in.',
+    hint: "Names what's on Today, plus a Sunday summary. Moves to when you usually log.",
     status: 'On',
     on: true,
     action: 'toggle',

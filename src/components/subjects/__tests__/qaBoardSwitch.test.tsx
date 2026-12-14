@@ -180,9 +180,9 @@ describe('Edit subjects on 1.7.0 data', () => {
     expect(diff.removed).toEqual([]);
     expect(diff.switches).toHaveLength(1);
     expect(diff.switches[0]).toMatchObject({ subject: 'Physics', fromBoard: null, toBoard: 'AQA' });
-    const copy = switchConfirmCopy(diff.switches[0], { hasData: true, inPlan: false });
+    const copy = switchConfirmCopy(diff.switches[0], { hasMarks: true, hasRatings: true });
     expect(copy.title).toBe('Switch Physics to AQA?');
-    expect(copy.body).toMatch(/resets this subject's topics and check-ins/);
+    expect(copy.body).toMatch(/marks and redo questions you've logged for Physics will be deleted/);
     expect(copy.cancel).toBe('Cancel');
   });
 

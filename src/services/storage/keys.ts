@@ -15,6 +15,11 @@ export const STORAGE_KEYS = {
   badgesSeenV1: 'NE_BADGES_SEEN_V1',
   progressShared: 'NE_PROGRESS_SHARED',
   blurtsV1: 'NE_BLURTS_V1',
+  marksV1: 'NE_MARKS_V1',
+  redoV1: 'NE_REDO_V1',
+  todayV1: 'NE_TODAY_V1',
+  marksCardSeenV1: 'NE_MARKS_CARD_SEEN_V1',
+  runningPaperV1: 'NE_RUNNING_PAPER_V1',
 } as const;
 
 export const CURRENT_STORAGE_VERSION = 1;

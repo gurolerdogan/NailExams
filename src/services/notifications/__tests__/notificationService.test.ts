@@ -32,7 +32,14 @@ jest.mock('../../storage/notificationStorage', () => ({
   })),
   saveReminderState: (s: unknown) => mockSaveState(s),
 }));
-jest.mock('../../storage/planStorage', () => ({ loadPlan: jest.fn(async () => null) }));
+jest.mock('@react-native-async-storage/async-storage', () =>
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+jest.mock('../../storage/planStorage', () => ({
+  loadPlan: jest.fn(async () => null),
+  loadPlanConfig: jest.fn(async () => ({ studyDays: [0, 1, 2, 3, 4, 5, 6] })),
+}));
 jest.mock('../../storage/practiceStorage', () => ({ loadAttempts: jest.fn(async () => []) }));
 let mockOnboarded = true;
 jest.mock('../../storage/nailexamsStorage', () => ({
@@ -42,7 +49,10 @@ jest.mock('../../storage/nailexamsStorage', () => ({
   loadProfile: jest.fn(async () => null),
 }));
 let mockUid: string | null = 'u1';
-jest.mock('../../storage/userScope', () => ({ getActiveUserId: () => mockUid }));
+jest.mock('../../storage/userScope', () => ({
+  getActiveUserId: () => mockUid,
+  scopedKey: (k: string) => k,
+}));
 
 type Req = { identifier: string; trigger: { type: string }; content: { data: { type: string } } };
 const reqs = () => mockSchedule.mock.calls.map((c) => c[0] as unknown as Req);
@@ -119,21 +129,14 @@ describe('scheduleWeeklySummary', () => {
 describe('notification tap', () => {
   const topics = new Set(['t1']);
 
-  it('deep-links a reminder to that topic', () => {
-    expect(resolveTapTarget({ type: 'reminder', topicId: 't1', subjectId: 's1' }, topics)).toEqual({
-      kind: 'session',
-      topicId: 't1',
-      subjectId: 's1',
-    });
-  });
-
-  it('falls back to Home when the topic is gone or missing', () => {
-    expect(
-      resolveTapTarget({ type: 'reminder', topicId: 'gone', subjectId: 's1' }, topics),
-    ).toEqual({ kind: 'home' });
-    expect(resolveTapTarget({ type: 'reminder' }, topics)).toEqual({ kind: 'home' });
-    expect(resolveTapTarget({ type: 'extra' }, topics)).toEqual({ kind: 'home' });
-    expect(resolveTapTarget(undefined, topics)).toEqual({ kind: 'home' });
+  it('a reminder opens Ready, also one from build 9 that still names an old-plan topic', () => {
+    for (const data of [
+      { type: 'reminder' },
+      { type: 'reminder', topicId: 't1', subjectId: 's1' },
+      { type: 'extra' },
+      undefined,
+    ])
+      expect(resolveTapTarget(data, topics)).toEqual({ kind: 'home' });
   });
 
   it('opens the weekly card from the weekly summary', () => {
