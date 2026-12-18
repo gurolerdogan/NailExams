@@ -8,7 +8,6 @@ import {
   saveSubjects,
   setOnboardingDone,
 } from '../../services/storage/nailexamsStorage';
-import { markMigrationCardSeen } from '../../services/storage/marksCardStorage';
 import type { OnboardingStackParamList } from '../../navigation/OnboardingNavigator';
 import type { Subject, UserProfile } from '../../types/models';
 import { now } from '../../utils/time';
@@ -46,7 +45,6 @@ export default function OnboardingConfirmScreen({ route, navigation }: Props) {
       await preloadTopicsForSubjects({ examLevel: profile.examLevel, subjects });
       await refreshUserData();
       await logEvent('onboarding_completed', { level: examLevel, subjectsCount: subjects.length });
-      await markMigrationCardSeen(); // started on marks: nothing to explain
       await setOnboardingDone(true);
       await refreshOnboarding();
     } catch {

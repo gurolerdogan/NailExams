@@ -10,7 +10,6 @@ import { loadAttempts } from '../practiceStorage';
 import { loadBlurts } from '../blurtStorage';
 import { loadPlan, loadPlanConfig } from '../planStorage';
 import { loadMarks } from '../marksStorage';
-import { shouldShowMigrationCard } from '../marksCardStorage';
 import { rescheduleAll } from '../../notifications/notificationService';
 import { resolveTapTarget } from '../../notifications/notificationTap';
 import { loadMarksModel } from '../../marks/loadMarksModel';
@@ -253,13 +252,12 @@ it('Ready and Today start from marks: ratings give no %, dates and hidden papers
   expect(view.items[0].item).toMatchObject({ type: 'find_level', paperId: 'wma11' });
 });
 
-it('study days carry over, minutes fall back to a default, and the "now runs on marks" card shows', async () => {
+it('study days carry over and minutes fall back to a default', async () => {
   await install(rolling);
   await launch();
   const config = await loadPlanConfig();
   expect(config.studyDays).toEqual([0, 1, 2, 3, 4, 5]);
   expect([30, 45, 60, 90]).toContain(minutesPerDayOf(config));
-  expect(await shouldShowMigrationCard()).toBe(true);
 });
 
 it('tapping a reminder build 9 had already delivered does not open an old topic', () => {

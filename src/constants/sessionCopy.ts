@@ -12,6 +12,9 @@ export const SESSION_COPY = {
   timingBody: "Just the last 3 questions, against the clock. Press Start when you're ready.",
   start: 'Start',
   openPapers: 'Open past papers ↗',
+  /** "Oct 2025" → the exact question paper on the board's site. */
+  openPaper: (series: string) => `Open the ${series} paper ↗`,
+  markScheme: 'Mark scheme ↗',
   notNow: 'Not now',
   background: 'Keeps running in the background. Lock your phone if you like.',
   backgroundAlert: "Lock your phone if you like. You'll get a notification when time's up.",

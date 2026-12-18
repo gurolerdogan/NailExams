@@ -1,9 +1,11 @@
 import type { ExamLevel } from '../types/models';
+import { PAPER_PDFS } from './paperPdfs';
 
 /**
  * Official exam-board past-papers page per subject, by exam level.
  * Keyed by Subject.name. GCSE and A-Level share names (e.g. "AQA Physics"), so the level is required.
- * URLs checked against the boards' sites on 2026-11-28.
+ * URLs checked against the boards' sites on 2026-11-28; Pearson's filter changed to "Exam materials"
+ * (the old "Past papers and mark schemes" one shows an empty page) on 2026-12-19.
  */
 const PAST_PAPER_LINKS: Record<ExamLevel, Record<string, string>> = {
   GCSE: {
@@ -50,47 +52,47 @@ const PAST_PAPER_LINKS: Record<ExamLevel, Record<string, string>> = {
     'AQA Statistics':
       'https://www.aqa.org.uk/subjects/mathematics/gcse/mathematics-8382/assessment-resources',
     'Edexcel Math':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/mathematics-2015.coursematerials.html',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/mathematics-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel English Language':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/english-language-2015.coursematerials.html',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/english-language-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel English Literature':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/english-literature-2015.coursematerials.html',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/english-literature-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Biology':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/sciences-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/sciences-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Chemistry':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/sciences-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/sciences-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Physics':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/sciences-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/sciences-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Combined Science':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/sciences-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/sciences-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Computer Science':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/computer-science-2020.coursematerials.html',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/computer-science-2020.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel History':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/history-2016.coursematerials.html',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/history-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Geography':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/geography-b-2016.coursematerials.html',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/geography-b-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel French':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/french-2024.coursematerials.html',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/french-2024.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Spanish':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/spanish-2024.coursematerials.html',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/spanish-2024.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel German':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/german-2024.coursematerials.html',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/german-2024.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Business':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/business-2017.coursematerials.html',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/business-2017.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Psychology':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/psychology-2017.coursematerials.html',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/psychology-2017.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Religious Studies':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/religious-studies-b-2016.coursematerials.html',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/religious-studies-b-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Drama':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/drama-2016.coursematerials.html',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/drama-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Music':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/music-2016.coursematerials.html',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/music-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Physical Education':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/physical-education-2016.coursematerials.html',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/physical-education-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Statistics':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/statistics-2017.coursematerials.html',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/statistics-2017.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Design and Technology':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/design-and-technology-9-1-from-2017.coursematerials.html',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-gcses/design-and-technology-9-1-from-2017.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'OCR Maths':
       'https://www.ocr.org.uk/qualifications/gcse/mathematics-j560-from-2015/assessment/',
     'OCR English Language':
@@ -162,49 +164,49 @@ const PAST_PAPER_LINKS: Record<ExamLevel, Record<string, string>> = {
       'https://www.aqa.org.uk/subjects/design-and-technology/a-level/design-and-technology-7552/assessment-resources',
     'AQA Law': 'https://www.aqa.org.uk/subjects/law/a-level/law-7162/assessment-resources',
     'Edexcel Maths':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/mathematics-2017.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/mathematics-2017.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Further Maths':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/mathematics-2017.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/mathematics-2017.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Physics':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/physics-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/physics-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Chemistry':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/chemistry-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/chemistry-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Biology':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/biology-b-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/biology-b-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Economics':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/economics-a-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/economics-a-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel English Language':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/english-language-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/english-language-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel English Literature':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/english-literature-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/english-literature-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel History':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/history-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/history-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Geography':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/geography-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/geography-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Psychology':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/psychology-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/psychology-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Business':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/business-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/business-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel French':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/french-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/french-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Spanish':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/spanish-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/spanish-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel German':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/german-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/german-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Politics':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/politics-2017.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/politics-2017.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Religious Studies':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/religious-studies-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/religious-studies-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Art and Design':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/art-and-design-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/art-and-design-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Music':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/music-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/music-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Physical Education':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/physical-education-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/physical-education-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Drama and Theatre':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/drama-and-theatre-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/drama-and-theatre-2016.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel Design and Technology':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/design-technology-product-design-2017.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-a-levels/design-technology-product-design-2017.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'OCR Maths':
       'https://www.ocr.org.uk/qualifications/as-and-a-level/mathematics-a-h230-h240-from-2017/assessment/',
     'OCR Further Maths':
@@ -252,26 +254,47 @@ const PAST_PAPER_LINKS: Record<ExamLevel, Record<string, string>> = {
       'https://www.aqa.org.uk/find-past-papers-and-mark-schemes?qualificationCode=7136&subject=Economics&year=&component=',
     // Pearson Edexcel International (IAL): qualification pages, past-papers filter
     'Edexcel International Maths':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/mathematics-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/mathematics-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel International Further Maths':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/mathematics-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/mathematics-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel International Physics':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/physics-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/physics-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel International Chemistry':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/chemistry-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/chemistry-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel International Biology':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/biology-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/biology-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel International Economics':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/economics-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/economics-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel International Business':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/business-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/business-2018.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel International Accounting':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/accounting-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/accounting-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel International Psychology':
-      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/psychology-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FPast-papers-and-mark-schemes',
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/psychology-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
   },
 };
 
 export function getPastPaperLink(examLevel: ExamLevel, subjectName: string): string | undefined {
   return PAST_PAPER_LINKS[examLevel]?.[subjectName];
+}
+
+/** One past paper as Pearson publishes it: question paper and mark scheme PDFs. */
+export type PaperPdfs = { qp: string; ms: string };
+
+const PEARSON_DAM = 'https://qualifications.pearson.com/content/dam/pdf/';
+
+/**
+ * The exact question paper and mark scheme for one paper in one series, when we have them
+ * (see data/paperPdfs.ts). Paper ids are unique across subjects, so the subject isn't needed.
+ */
+export function getPaperPdfs(paperId: string | undefined, series: string | undefined) {
+  if (!paperId || !series) return undefined;
+  const files = PAPER_PDFS[paperId]?.[series];
+  return files ? { qp: PEARSON_DAM + files[0], ms: PEARSON_DAM + files[1] } : undefined;
+}
+
+/** Series we hold PDFs for, newest first; undefined when the paper has no PDF list. */
+export function paperPdfSeries(paperId: string): string[] | undefined {
+  const byS = PAPER_PDFS[paperId];
+  return byS ? Object.keys(byS).sort().reverse() : undefined;
 }

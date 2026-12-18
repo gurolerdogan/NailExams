@@ -34,7 +34,8 @@ export const LOG_COPY = {
   wholePaperA11y: 'Log a whole paper',
   pickPaper: 'Pick a paper',
   changePaperA11y: (paper: string) => `${paper}. Double tap to change the paper.`,
-  noSeries: 'series?',
+  /** Log sheet title when no past-paper year is picked yet. */
+  noSeries: 'which year?',
 
   questionsLabel: 'Which questions? (optional)',
   questionsPlaceholder: 'Which questions? e.g. Q4–7',
@@ -78,8 +79,11 @@ export const LOG_COPY = {
   pickerTitle: 'Which paper?',
   subjectRow: 'Subject',
   paperRow: 'Paper',
-  seriesRow: 'Series',
+  seriesRow: 'Which year',
   openPapers: 'Open past papers ↗',
+  /** "Oct 2025" → the exact question paper on the board's site. */
+  openPaper: (series: string) => `Open the ${series} paper ↗`,
+  markScheme: 'Mark scheme ↗',
   done: 'Done',
 
   total: 'Total',
@@ -159,6 +163,7 @@ export const REDO_COPY = {
   step: (i: number, n: number) => `Redo ${i} of ${n}`,
   retry: (n: number) => `Try ${n}`,
   openPaper: 'Open paper ↗',
+  markScheme: 'Mark scheme ↗',
   full: 'Got full marks',
   some: 'Dropped some',
   notNow: 'Not now',

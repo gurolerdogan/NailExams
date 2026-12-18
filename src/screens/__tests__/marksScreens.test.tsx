@@ -23,6 +23,9 @@ import {
 import { appendAttempt } from '../../services/storage/practiceStorage';
 import { addMarkEntry } from '../../services/marks/marksService';
 import { registerMarksUi } from '../../navigation/marksLauncher';
+import { logEvent } from '../../services/logging/logEvent';
+import { getJson } from '../../services/storage/storage';
+import { STORAGE_KEYS } from '../../services/storage/keys';
 import type { Subject, Topic, UserProfile } from '../../types/models';
 import type { WeeklyPlan } from '../../types/plan';
 
@@ -88,6 +91,11 @@ jest.mock('@react-navigation/native', () => {
 });
 jest.mock('../../navigation/SettingsNavigator', () => ({ BackButton: () => null }));
 jest.mock('../../services/logging/logEvent', () => ({ logEvent: jest.fn(async () => {}) }));
+jest.mock('../../components/share/WeeklyCardSheet', () => ({
+  __esModule: true,
+  default: () => null,
+  weeklyMarks: () => ({ any: false, banked: 0, redone: 0 }),
+}));
 // The picker has its own tests: here it hands over new picks.
 let mockPicks: ((p: unknown) => void) | undefined;
 jest.mock('../../components/subjects/SubjectBoardPicker', () => ({
@@ -102,6 +110,7 @@ jest.setTimeout(30_000);
 /* eslint-disable @typescript-eslint/no-require-imports */
 type AnyScreen = React.ComponentType<{ navigation?: unknown }>;
 const PracticeScreen = require('../PracticeScreen').default as AnyScreen;
+const HomeScreen = require('../HomeScreen').default as AnyScreen;
 const ExamDetailScreen = require('../ExamDetailScreen').default as AnyScreen;
 const PlanScreen = require('../PlanScreen').default as AnyScreen;
 const SettingsScreen = require('../SettingsScreen').default as AnyScreen;
@@ -158,6 +167,7 @@ const log = (earned: number, available: number, topicId = 't1') =>
   });
 
 const openLog = jest.fn();
+const openRedo = jest.fn();
 let unregister = () => {};
 beforeEach(async () => {
   jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
@@ -165,6 +175,8 @@ beforeEach(async () => {
   setActiveUserId('u1');
   mockNavigate.mockClear();
   openLog.mockClear();
+  openRedo.mockClear();
+  jest.mocked(logEvent).mockClear();
   mockParams = undefined;
   mockBlurt = true;
   await saveSubjects([maths, bio]);
@@ -175,12 +187,94 @@ beforeEach(async () => {
     ...base,
   });
   await mockAuth.refreshUserData();
-  unregister = registerMarksUi({ openLogMarks: openLog, openRedoList: jest.fn() });
+  unregister = registerMarksUi({ openLogMarks: openLog, openRedoList: openRedo });
 });
 afterEach(() => {
   unregister();
   jest.restoreAllMocks();
   jest.useRealTimers();
+});
+
+describe('Ready (build 11: the loop from one screen)', () => {
+  const started = () =>
+    jest.mocked(logEvent).mock.calls.filter((c) => c[0] === 'today_action_started');
+
+  it('Next up starts the first Today item right there, says where it sits, and no Today line', async () => {
+    const r = await render(HomeScreen);
+    const t = allText(r);
+    const small = t.find((x) => /^(\d of \d today|Next up) · about \d+ min$/.test(x));
+    expect(small).toBeTruthy();
+    const title = t[t.indexOf(small!) + 1];
+    expect(title).toMatch(/^(Do|Practise) /);
+    expect(title).not.toMatch(/min$/); // the time is on the small line (R4)
+    expect(t.some((x) => /^Today: \d/.test(x))).toBe(false);
+    await press(r, title);
+    expect(openLog).toHaveBeenCalledWith(
+      expect.objectContaining({ entryPoint: 'ready', subjectId: expect.any(String) }),
+    );
+    expect(mockNavigate).not.toHaveBeenCalledWith('Plan');
+    expect(started()).toHaveLength(1);
+    expect(['find_level', 'drill']).toContain((started()[0][1] as { type: string }).type);
+    act(() => r.unmount());
+  });
+
+  it('Next up on a timed paper opens the timer, with the same params as Today', async () => {
+    await saveSubjects([{ ...maths, examLevel: 'A_LEVEL' }]);
+    await saveTopics(topics.slice(0, 2));
+    await saveProfile({
+      examLevel: 'A_LEVEL',
+      examDates: [{ subjectId: 's1', date: '2027-01-04' }],
+      ...base,
+    });
+    await mockAuth.refreshUserData();
+    for (let i = 0; i < 4; i++) await log(12, 25, i % 2 ? 't1' : 't2');
+    const r = await render(HomeScreen);
+    const title = allText(r).find((x) => /^Sit .* timed$/.test(x));
+    expect(title).toBeTruthy();
+    await press(r, title!);
+    expect(mockNavigate).toHaveBeenCalledWith(
+      'Practice',
+      expect.objectContaining({
+        screen: 'Session',
+        params: expect.objectContaining({ mode: 'timed', subjectId: 's1', returnTo: 'Plan' }),
+      }),
+    );
+    expect(started().map((c) => c[1])).toEqual([{ type: 'timed' }]);
+    act(() => r.unmount());
+  });
+
+  it('the redo list shows up under Next up once anything is logged, and opens the whole list', async () => {
+    const before = await render(HomeScreen);
+    expect(allText(before).some((x) => x.startsWith('Redo list'))).toBe(false);
+    act(() => before.unmount());
+
+    await log(12, 25);
+    const r = await render(HomeScreen);
+    expect(allText(r)).toContain('Redo list · 1 coming up');
+    await press(r, 'Redo list · 1 coming up');
+    expect(openRedo).toHaveBeenCalledWith({}); // no subject or paper: the whole list
+    act(() => r.unmount());
+  });
+
+  it('the first % gets one "62% = …" line; Got it puts it away for good', async () => {
+    const first = await render(HomeScreen);
+    expect(allText(first).some((x) => x.includes('% = marks'))).toBe(false); // no % yet
+    act(() => first.unmount());
+
+    await log(15, 25);
+    const r = await render(HomeScreen);
+    const note =
+      "60% = marks you got on the Maths questions you've logged. Recent work counts more.";
+    expect(allText(r).filter((x) => x === note)).toHaveLength(1);
+    await press(r, 'Got it');
+    expect(allText(r)).not.toContain(note);
+    act(() => r.unmount());
+    expect(await getJson(STORAGE_KEYS.percentNoteSeenV1, false)).toBe(true);
+
+    const again = await render(HomeScreen);
+    expect(allText(again).some((x) => x.includes('% = marks'))).toBe(false);
+    act(() => again.unmount());
+  });
 });
 
 describe('Subjects', () => {
@@ -196,6 +290,11 @@ describe('Subjects', () => {
     await settle();
     expect(allText(r)).toContain('60%');
     expect(allText(r)).toContain('Marks on 1/2 topics');
+    expect(allText(r)).not.toContain('felt 3/5'); // a topic with marks shows only its marks
+    await act(async () => void (await log(1, 3, 't2')));
+    await settle();
+    expect(allText(r)).toContain('few marks yet'); // under 6 marks on a topic: no % yet
+    expect(allText(r)).not.toContain('early');
     expect(allText(r).join(' ')).not.toMatch(/check(ed)?.in|confidence/i);
     act(() => r.unmount());
   });
@@ -219,6 +318,9 @@ describe('Subjects', () => {
     const r = await render(PracticeScreen);
     await press(r, 'Maths');
     await press(r, 'Quadratics');
+    expect(allText(r)).not.toContain('Blurt it'); // behind "More": marks are the main action
+    expect(allText(r)).not.toContain('Rate how it feels');
+    await press(r, 'More');
     await press(r, 'Blurt it');
     expect(mockNavigate).toHaveBeenLastCalledWith('Session', {
       mode: 'blurt',
@@ -226,6 +328,7 @@ describe('Subjects', () => {
       subjectId: 's1',
     });
     await press(r, 'Quadratics');
+    await press(r, 'More');
     await press(r, 'Rate how it feels');
     expect(mockNavigate).toHaveBeenLastCalledWith(
       'Session',
@@ -237,6 +340,8 @@ describe('Subjects', () => {
     const off = await render(PracticeScreen);
     await press(off, 'Maths');
     await press(off, 'Quadratics');
+    await press(off, 'More');
+    expect(allText(off)).toContain('Rate how it feels');
     expect(allText(off)).not.toContain('Blurt it');
     expect(allText(off)).toContain('Log marks on this topic');
     act(() => off.unmount());
@@ -258,9 +363,23 @@ describe('Exam detail', () => {
   it('no marks, a few marks, then a %', async () => {
     const r = await render(ExamDetailScreen);
     expect(allText(r).some((t) => /^\d+%$/.test(t))).toBe(false);
+    expect(allText(r)).toEqual(
+      expect.arrayContaining([
+        '20 more',
+        'marks to see your %',
+        'Log 20 marks of Maths questions to see how ready you are. Any questions count.',
+      ]),
+    );
     await act(async () => void (await log(1, 5)));
     await settle();
-    expect(allText(r).some((t) => /^\d+%$/.test(t))).toBe(false); // under 20 marks: early
+    expect(allText(r).some((t) => /^\d+%$/.test(t))).toBe(false); // under 20 marks: no % yet
+    expect(allText(r)).toEqual(
+      expect.arrayContaining([
+        '15 more',
+        'marks to see your %',
+        "So far you got 1 of the 5 marks you've logged.",
+      ]),
+    );
     await act(async () => void (await log(14, 25)));
     await settle();
     expect(allText(r)).toContain('50%');
@@ -419,6 +538,15 @@ describe('Today', () => {
     );
   });
 
+  it('an exam row with no % yet says "N more", as Ready does, never "early" (QA R1)', async () => {
+    await log(1, 5);
+    const r = await render(PlanScreen);
+    const row = allText(r).find((t) => /^Maths · .* · start with a first go$/.test(t));
+    expect(row).toMatch(/ · 15 more · /);
+    expect(allText(r).join(' ')).not.toMatch(/\bearly\b/);
+    act(() => r.unmount());
+  });
+
   it('"Not now" on a timed paper swaps it for shorter work', async () => {
     // Enough marks on a dated A-Level paper that Today offers a timed one.
     await saveSubjects([{ ...maths, examLevel: 'A_LEVEL' }]);
@@ -434,7 +562,7 @@ describe('Today', () => {
     expect(allText(r).some((t) => /^Timed paper ·/.test(t))).toBe(true);
     await press(r, 'Not now');
     expect(allText(r).some((t) => /^Timed paper ·/.test(t))).toBe(false);
-    expect(allText(r).some((t) => /^Drill ·/.test(t))).toBe(true);
+    expect(allText(r).some((t) => /^Practise ·/.test(t))).toBe(true);
     act(() => r.unmount());
   });
 });

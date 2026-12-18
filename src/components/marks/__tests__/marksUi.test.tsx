@@ -252,9 +252,9 @@ describe('quick log', () => {
     await savePlanConfig({ ...(await loadPlanConfig()), studyDays: [0] }); // a rest day today
     await open();
     expect(texts()).toContain('Which paper?');
-    expect(texts()).not.toContain('Series');
+    expect(texts()).not.toContain('Which year');
     tap('Pure Mathematics 3');
-    expect(texts()).toContain('Series');
+    expect(texts()).toContain('Which year');
     expect(button('Oct 2025').props.accessibilityState.selected).toBe(true); // a year old
     expect(onScreen('Jun 2026')).toBe(true); // newer ones can still be picked
   });

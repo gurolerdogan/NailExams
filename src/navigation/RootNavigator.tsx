@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
@@ -20,9 +21,11 @@ import { logEvent } from '../services/logging/logEvent';
 import { cancelAllReminders, rescheduleAll } from '../services/notifications/notificationService';
 import { resolveTapTarget, tapType } from '../services/notifications/notificationTap';
 
-// Stored outside STORAGE_KEYS so wipeAll() never clears it —
-// the walkthrough is a one-time device experience, not user data.
-const WALKTHROUGH_KEY = 'NE_WALKTHROUGH_DONE';
+// Stored outside STORAGE_KEYS so wipeAll() and sign-out never clear it: the walkthrough is a
+// one-time device experience, not user data. Build 11 shows it after onboarding, once, to everyone
+// on this version (a new key, so build 9/10 phones see it too). The old 'NE_WALKTHROUGH_DONE'
+// (before sign-in, up to build 10) is no longer read.
+export const WALKTHROUGH_KEY = 'NE_WALKTHROUGH_V2_DONE';
 
 export default function RootNavigator() {
   const { user, initializing, onboardingComplete } = useAuth();
@@ -39,6 +42,9 @@ export default function RootNavigator() {
   const paperOffered = useRef(false);
 
   const tabsMounted = !!user && onboardingComplete;
+  /** Over the tabs, once onboarded. Taps and the running-paper question wait until it is done. */
+  const showWalkthrough = tabsMounted && walkthroughChecked && !walkthroughDone;
+  const introCleared = walkthroughChecked && walkthroughDone;
 
   useEffect(() => {
     AsyncStorage.getItem(WALKTHROUGH_KEY).then((val) => {
@@ -84,7 +90,7 @@ export default function RootNavigator() {
   }, [onResponse]);
 
   useEffect(() => {
-    if (!navReady || !tabsMounted || pendingTap.current === null) return;
+    if (!navReady || !tabsMounted || !introCleared || pendingTap.current === null) return;
     const data = pendingTap.current;
     pendingTap.current = null;
     void (async () => {
@@ -115,15 +121,15 @@ export default function RootNavigator() {
         });
       }
     })();
-  }, [navReady, tabsMounted, tapNonce]);
+  }, [navReady, tabsMounted, introCleared, tapNonce]);
 
   // Once per app start: a timed paper was running when the app was closed.
   useEffect(() => {
-    if (!navReady || !tabsMounted || !launchTapRead) return;
+    if (!navReady || !tabsMounted || !launchTapRead || !introCleared) return;
     if (paperOffered.current) return;
     paperOffered.current = true;
     void offerRunningPaper();
-  }, [navReady, tabsMounted, launchTapRead]);
+  }, [navReady, tabsMounted, launchTapRead, introCleared]);
 
   const handleWalkthroughDone = async () => {
     await AsyncStorage.setItem(WALKTHROUGH_KEY, 'true');
@@ -132,10 +138,6 @@ export default function RootNavigator() {
 
   if (initializing || !walkthroughChecked) {
     return <LoadingScreen title="Starting NailExams…" />;
-  }
-
-  if (!walkthroughDone) {
-    return <WalkthroughScreen onDone={handleWalkthroughDone} />;
   }
 
   return (
@@ -151,6 +153,11 @@ export default function RootNavigator() {
       </NavigationContainer>
       {/* Log marks + redo list, drawn over the tabs. Opened through marksLauncher. */}
       {tabsMounted && <MarksHost key={user?.uid} ref={marksHost} />}
+      {showWalkthrough && (
+        <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
+          <WalkthroughScreen onDone={handleWalkthroughDone} />
+        </View>
+      )}
     </SafeAreaProvider>
   );
 }

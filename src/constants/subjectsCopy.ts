@@ -16,7 +16,7 @@ export const SUBJECTS_COPY = {
   noTopicsBody:
     'Remove this subject and add it again in Settings → Edit subjects to load its topics.',
   coverage: (covered: number, total: number) => `Marks on ${covered}/${total} topics`,
-  early: 'early',
+  early: 'few marks yet',
   noMarks: 'no marks yet',
   score: (s: Pick<TopicScore, 'state' | 'percent' | 'sizeUnknown' | 'leak'> | undefined) =>
     !s || s.state === 'none'
@@ -24,7 +24,7 @@ export const SUBJECTS_COPY = {
       : s.sizeUnknown
         ? `−${Math.max(1, Math.round(s.leak))}`
         : s.state === 'early'
-          ? 'early'
+          ? 'few marks yet'
           : `${s.percent}%`,
   felt: (confidence: number) => `felt ${confidence}/5`,
   blurted: (daysAgo: number, mark: SelfMark) =>
@@ -33,6 +33,9 @@ export const SUBJECTS_COPY = {
   sheetLog: 'Log marks on this topic',
   sheetBlurt: 'Blurt it',
   sheetRate: 'Rate how it feels',
+  sheetMore: 'More',
+  sheetMoreA11y: 'More: blurt it, or rate how it feels',
+  sheetMoreRateA11y: 'More: rate how it feels',
   sheetPages: 'Your pages for this topic ›',
   sheetState: {
     none: 'No marks on this topic yet.',

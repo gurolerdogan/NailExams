@@ -7,19 +7,17 @@ import { useTheme } from '../context/ThemeContext';
 import { useMarks } from '../components/readiness/useMarks';
 import EmptyState from '../components/EmptyState';
 import { logEvent } from '../services/logging/logEvent';
-import {
-  buildPastPaperLinkOpened,
-  buildTodayActionStarted,
-  type TodayActionType,
-} from '../services/marks/markEvents';
+import { buildPastPaperLinkOpened } from '../services/marks/markEvents';
 import { loadPlanConfig } from '../services/storage/planStorage';
 import { putOffTimed } from '../services/today/todayService';
-import { openLogMarks, openRedoList } from '../navigation/marksLauncher';
+import { openLogMarks } from '../navigation/marksLauncher';
+import { logTodayItem, openTodayRedo, startTodayTimer } from '../components/today/startTodayItem';
 import { TODAY_COPY as COPY, paperLabel, shortDay, todayItemText } from '../constants/todayCopy';
-import { getPastPaperLink } from '../data/pastPaperLinks';
+import { getPaperPdfs, getPastPaperLink } from '../data/pastPaperLinks';
 import { buildExamRows, examsToday } from '../utils/buildToday';
 import { paperRowFor } from '../utils/marksReadiness';
 import { DEFAULT_STUDY_DAYS } from '../utils/studyDays';
+import { seriesLabel } from '../utils/series';
 import type { TodayItem } from '../types/today';
 import type { AppTabParamList } from '../navigation/TabNavigator';
 import type { Theme } from '../themes';
@@ -64,44 +62,9 @@ export default function PlanScreen() {
   if (!today || !model) return <View style={styles.container} />;
 
   const { plan, items, allDone } = today;
-  const started = (type: TodayActionType) =>
-    void logEvent('today_action_started', buildTodayActionStarted({ type }));
-
-  const logIt = (item: TodayItem) => {
-    if (item.type === 'review' || item.type === 'redo') return;
-    started(item.type);
-    const whole = item.type === 'timed' || (item.type === 'find_level' && !item.half);
-    openLogMarks({
-      entryPoint: 'today',
-      subjectId: item.subjectId,
-      paperId: item.paperId,
-      kind: whole ? 'paper' : 'quick',
-      ...(item.type === 'drill' ? { topicId: item.topicId } : {}),
-      ...('series' in item && item.series ? { series: item.series } : {}),
-    });
-  };
-
-  const openRedo = (item: TodayItem) => {
-    if (item.type === 'redo') started('redo');
-    openRedoList({ subjectId: item.subjectId, paperId: item.paperId });
-  };
-
-  const startTimer = (item: TodayItem) => {
-    if (item.type !== 'timed' && item.type !== 'timing') return;
-    started(item.type);
-    tabNav.navigate('Practice', {
-      screen: 'Session',
-      initial: false, // keep the Subjects list underneath, so leaving really closes the timer
-      params: {
-        mode: 'timed',
-        subjectId: item.subjectId,
-        paperId: item.paperId,
-        series: item.series,
-        ...(item.type === 'timing' ? { minutes: item.minutes } : {}),
-        returnTo: 'Plan',
-      },
-    });
-  };
+  const logIt = (item: TodayItem) => logTodayItem(item);
+  const openRedo = (item: TodayItem) => openTodayRedo(item);
+  const startTimer = (item: TodayItem) => startTodayTimer(item, tabNav);
 
   const linkFor = (item: TodayItem) => {
     const s = subjects.find((x) => x.id === item.subjectId);
@@ -157,6 +120,8 @@ export default function PlanScreen() {
       );
     const timer = item.type === 'timed' || item.type === 'timing';
     const link = item.type === 'redo' || item.type === 'review' ? undefined : linkFor(item);
+    const series = 'series' in item ? item.series : undefined;
+    const pdfs = link ? getPaperPdfs(item.paperId, series) : undefined;
     return (
       <View key={item.id} style={styles.card}>
         <View style={styles.cardHead}>
@@ -202,15 +167,26 @@ export default function PlanScreen() {
           )}
         </View>
         {item.type === 'timed' && <Text style={styles.hint}>{COPY.notNowHint}</Text>}
-        {link && (
-          <Pressable
-            onPress={() => openLink(link)}
-            hitSlop={8}
-            style={styles.linkRow}
-            accessibilityRole="link"
-          >
-            <Text style={styles.link}>{COPY.openPapers}</Text>
-          </Pressable>
+        {pdfs && series ? (
+          <View style={[styles.linkRow, styles.linkPair]}>
+            <Pressable onPress={() => openLink(pdfs.qp)} hitSlop={8} accessibilityRole="link">
+              <Text style={styles.link}>{COPY.openPaper(seriesLabel(series))}</Text>
+            </Pressable>
+            <Pressable onPress={() => openLink(pdfs.ms)} hitSlop={8} accessibilityRole="link">
+              <Text style={styles.link}>{COPY.markScheme}</Text>
+            </Pressable>
+          </View>
+        ) : (
+          link && (
+            <Pressable
+              onPress={() => openLink(link)}
+              hitSlop={8}
+              style={styles.linkRow}
+              accessibilityRole="link"
+            >
+              <Text style={styles.link}>{COPY.openPapers}</Text>
+            </Pressable>
+          )
         )}
       </View>
     );
@@ -299,7 +275,12 @@ export default function PlanScreen() {
                 >
                   <Text style={styles.examText}>
                     {r.findLevelFirst
-                      ? COPY.examRowEarly(name, when, r.paper.state === 'early')
+                      ? COPY.examRowEarly(
+                          name,
+                          when,
+                          r.paper.marksToShow,
+                          r.paper.state === 'early',
+                        )
                       : COPY.examRow(name, when, r.paper.percent ?? 0, r.redoCount)}
                   </Text>
                   {r.nextTimed && (
@@ -376,6 +357,7 @@ function createStyles(theme: Theme) {
     btnQuietText: { color: theme.colors.textPrimary },
     hint: { fontSize: 12, lineHeight: 17, color: theme.colors.textSecondary, marginTop: 10 },
     linkRow: { alignSelf: 'flex-start', marginTop: 12 },
+    linkPair: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, rowGap: 8 },
 
     sectionHeader: {
       fontSize: 12,

@@ -31,7 +31,7 @@ import type { PracticeAttempt } from '../types/practice';
 import { uuid } from '../utils/id';
 import { now } from '../utils/time';
 import { logEvent } from '../services/logging/logEvent';
-import { getPastPaperLink } from '../data/pastPaperLinks';
+import { getPaperPdfs, getPastPaperLink } from '../data/pastPaperLinks';
 import { maybePromptOnNailedIt } from '../utils/reviewPrompt';
 import { getActiveFastLaneIds } from '../utils/fastLane';
 import { computeWeeklyRhythm, rhythmPopupCopy } from '../utils/rhythm';
@@ -1314,7 +1314,10 @@ export default function SessionScreen() {
     return <View style={styles.container} />;
   }
 
-  const pastPapers = subject ? getPastPaperLink(subject.examLevel, subject.name) : undefined;
+  // A timed paper with a series we hold PDFs for opens that exact paper (and its mark scheme).
+  const pdfs = timed ? getPaperPdfs(timed.paperId, timed.series) : undefined;
+  const pastPapers =
+    pdfs?.qp ?? (subject ? getPastPaperLink(subject.examLevel, subject.name) : undefined);
   const paperName =
     paper && subject
       ? [subjectDisplayName(subject.name), paperShortLabel(paper)].filter(Boolean).join(' ')
@@ -1397,7 +1400,11 @@ export default function SessionScreen() {
                       style={styles.pastPaperLink}
                       accessibilityRole="link"
                     >
-                      <Text style={styles.pastPaperLinkText}>{COPY.openPapers}</Text>
+                      <Text style={styles.pastPaperLinkText}>
+                        {pdfs && timed.series
+                          ? COPY.openPaper(seriesLabel(timed.series))
+                          : COPY.openPapers}
+                      </Text>
                     </Pressable>
                   )}
                   <Pressable onPress={leaveTimer} style={styles.exitBtn} accessibilityRole="button">
@@ -1416,6 +1423,15 @@ export default function SessionScreen() {
                   <Pressable style={styles.startBtn} onPress={logPaper} accessibilityRole="button">
                     <Text style={styles.startBtnText}>{COPY.logIt}</Text>
                   </Pressable>
+                  {pdfs && (
+                    <Pressable
+                      onPress={() => void Linking.openURL(pdfs.ms).catch(() => {})}
+                      style={styles.pastPaperLink}
+                      accessibilityRole="link"
+                    >
+                      <Text style={styles.pastPaperLinkText}>{COPY.markScheme}</Text>
+                    </Pressable>
+                  )}
                   <Pressable onPress={leaveTimer} style={styles.exitBtn} accessibilityRole="button">
                     <Text style={styles.exitBtnText}>{COPY.logLater}</Text>
                   </Pressable>
