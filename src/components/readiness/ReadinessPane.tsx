@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { TILE_PALETTE } from '../../constants/palette';
 import { READY_COPY as COPY } from '../../constants/readinessCopy';
+import { paperShortLabel } from '../../data/paperMap';
 import { boardShort, subjectDisplayName } from '../../utils/subjectDisplay';
 import type { PaperMarks } from '../../utils/marksReadiness';
 import type { Subject } from '../../types/models';
@@ -11,6 +12,8 @@ import type { Theme } from '../../themes';
 const BAR_HEIGHT = 76;
 const BAR_WIDTH = 28;
 const HATCH_GAP = 8;
+/** Dynamic Type cap for the "%" / "N more" labels above and beside the bars. */
+export const MAX_LABEL_SCALE = 1.3;
 
 type Props = {
   subject: Subject;
@@ -21,6 +24,9 @@ type Props = {
   onPressHeader: () => void;
   /** "board?" caption tapped (subject added with "Not sure yet"): opens Edit subjects. */
   onPressBoard?: () => void;
+  /** The bar whose % gets the one-time "62% = …" line (Ready shows it once, in one pane). */
+  percentNoteFor?: PaperMarks | null;
+  onPercentNoteDone?: () => void;
 };
 
 /** Grey diagonal stripes: there are marks, but too few for an honest %. */
@@ -45,8 +51,10 @@ function Hatch({ width, height }: { width: number; height: number }) {
  * One subject pane on Ready (org/specs/2.0-beta/ux.md §2.2, §5).
  * - Subjects with papers: one vertical bar per paper, "%" above, two lines below ("P1" / "23d").
  * - Whole-subject (fallback) subjects render compact: one horizontal bar, to keep GCSE scroll short.
- * - Three states: % with a coloured bar · "early" with a hatched grey bar · no marks yet with an
- *   empty grey track. Never red for something the student hasn't tried.
+ * - Three states: % with a coloured bar · marks still to go ("8 more") with a hatched grey bar ·
+ *   "20 more" with an empty grey track. Never red for something the student hasn't tried.
+ * - One line under the bars for the paper closest to a %: "8 more marks of P1 to see your %".
+ * - A "›" by each bar: bars open Exam detail.
  * - Hidden papers sit behind "n hidden · Show"; if every paper is hidden: "All papers hidden · Show".
  */
 export default function ReadinessPane({
@@ -57,6 +65,8 @@ export default function ReadinessPane({
   onPressBar,
   onPressHeader,
   onPressBoard,
+  percentNoteFor,
+  onPercentNoteDone,
 }: Props) {
   const palette = TILE_PALETTE[paletteIdx % TILE_PALETTE.length];
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -69,7 +79,25 @@ export default function ReadinessPane({
   const shown = showHidden ? rows : rows.filter((r) => !r.hidden);
   const compact = rows.length === 1;
 
-  const anyEmpty = shown.some((r) => r.state === 'none');
+  /** "P1", or the subject for a one-paper / whole-subject pane. */
+  const labelOf = (r: PaperMarks) => (compact ? null : paperShortLabel(r.paper)) ?? name;
+  const live = rows.filter((r) => !r.hidden);
+  const closest = live
+    .filter((r) => r.state !== 'shown')
+    .reduce<PaperMarks | null>((b, r) => (!b || r.marksToShow < b.marksToShow ? r : b), null);
+  const hint = !closest
+    ? null
+    : closest.state === 'early'
+      ? COPY.moreToSee(closest.marksToShow, compact ? null : labelOf(closest))
+      : COPY.logToSee(
+          closest.marksToShow,
+          labelOf(closest),
+          !live.some((r) => r.state === 'shown'),
+        );
+  const note =
+    percentNoteFor && percentNoteFor.state === 'shown' && percentNoteFor.percent != null
+      ? COPY.percentNote(percentNoteFor.percent, labelOf(percentNoteFor))
+      : null;
   const a11y = (r: PaperMarks) =>
     COPY.barA11y(name, r.paper.name, COPY.barStateA11y(r), r.daysUntil);
 
@@ -126,8 +154,19 @@ export default function ReadinessPane({
           </Text>
         </Pressable>
       )}
-      {!compact && anyEmpty && (
-        <Text style={[styles.footer, { color: palette.text }]}>{COPY.noMarksKey}</Text>
+      {hint && <Text style={[styles.footer, { color: palette.text }]}>{hint}</Text>}
+      {note && (
+        <View style={styles.note}>
+          <Text style={[styles.noteText, { color: palette.text }]}>{note}</Text>
+          <Pressable
+            onPress={onPercentNoteDone}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel={COPY.percentNoteOkA11y}
+          >
+            <Text style={[styles.noteOk, { color: palette.text }]}>{COPY.percentNoteOk}</Text>
+          </Pressable>
+        </View>
       )}
     </>
   );
@@ -158,14 +197,12 @@ export default function ReadinessPane({
             </View>
             <Text
               style={[r.state === 'shown' ? styles.hPct : styles.hState, { color: palette.text }]}
+              maxFontSizeMultiplier={MAX_LABEL_SCALE}
             >
-              {r.state === 'shown'
-                ? `${r.percent}%`
-                : r.state === 'early'
-                  ? COPY.early
-                  : COPY.noMarksYet}
+              {r.state === 'shown' ? `${r.percent}%` : COPY.progress(r)}
             </Text>
             <Text style={[styles.hWhen, { color: palette.text }]}>{COPY.barWhen(r.daysUntil)}</Text>
+            <Text style={[styles.chevron, { color: palette.text }]}>›</Text>
           </Pressable>
         )}
         {footer}
@@ -186,13 +223,16 @@ export default function ReadinessPane({
               accessibilityRole="button"
               accessibilityLabel={a11y(r)}
             >
+              {/* "20 more" may wrap to "20" over "more" (6 IAL units at 320 pt or large text):
+                  never truncated, and capped at 1.3× so the two lines still fit the column. */}
               <Text
                 style={[r.state === 'shown' ? styles.pct : styles.state, { color: palette.text }]}
-                numberOfLines={1}
+                numberOfLines={r.state === 'shown' ? 1 : 2}
                 adjustsFontSizeToFit
                 minimumFontScale={0.85}
+                maxFontSizeMultiplier={MAX_LABEL_SCALE}
               >
-                {r.state === 'shown' ? `${r.percent}%` : r.state === 'early' ? COPY.early : '·'}
+                {r.state === 'shown' ? `${r.percent}%` : COPY.progress(r)}
               </Text>
               <View style={styles.track}>
                 {r.state === 'early' && <Hatch width={BAR_WIDTH} height={BAR_HEIGHT} />}
@@ -211,7 +251,7 @@ export default function ReadinessPane({
                 adjustsFontSizeToFit
                 minimumFontScale={0.85}
               >
-                {r.paper.short}
+                {`${r.paper.short} ›`}
               </Text>
               <Text
                 style={[styles.sub, { color: palette.text }]}
@@ -255,7 +295,14 @@ function createStyles(theme: Theme) {
     bars: { flexDirection: 'row', gap: 8, alignItems: 'flex-end' },
     barCol: { flex: 1, alignItems: 'center', minWidth: 0, maxWidth: 80 },
     pct: { fontSize: 13, lineHeight: 17, fontWeight: '700', marginBottom: 4 },
-    state: { fontSize: 12, lineHeight: 17, fontWeight: '600', marginBottom: 4, opacity: 0.75 },
+    state: {
+      fontSize: 12,
+      lineHeight: 15,
+      fontWeight: '600',
+      marginBottom: 4,
+      opacity: 0.9,
+      textAlign: 'center',
+    },
     track: {
       width: BAR_WIDTH,
       height: BAR_HEIGHT,
@@ -278,9 +325,20 @@ function createStyles(theme: Theme) {
     },
     hFill: { height: '100%', borderRadius: 5 },
     hPct: { fontSize: 13, fontWeight: '700', minWidth: 38, textAlign: 'right' },
-    hState: { fontSize: 12, fontWeight: '600', opacity: 0.75, textAlign: 'right' },
+    hState: { fontSize: 12, fontWeight: '600', opacity: 0.9, textAlign: 'right' },
     hWhen: { fontSize: 12, opacity: 0.75, minWidth: 48, textAlign: 'right' },
 
-    footer: { fontSize: 12, marginTop: 10, opacity: 0.8 },
+    chevron: { fontSize: 16, fontWeight: '600', opacity: 0.6, marginLeft: -2 },
+
+    footer: { fontSize: 12, marginTop: 10, opacity: 0.9 },
+    note: {
+      marginTop: 10,
+      paddingTop: 10,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: 'rgba(0,0,0,0.15)',
+      gap: 6,
+    },
+    noteText: { fontSize: 13, lineHeight: 18 },
+    noteOk: { fontSize: 13, fontWeight: '700', textDecorationLine: 'underline' },
   });
 }

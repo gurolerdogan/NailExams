@@ -52,6 +52,9 @@ export default function PracticeScreen() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [sheetTopicId, setSheetTopicId] = useState<string | null>(null);
+  /** Blurt + Rate sit behind one quiet "More" link in the topic sheet (marks are the main path). */
+  const [moreOpen, setMoreOpen] = useState(false);
+  useEffect(() => setMoreOpen(false), [sheetTopicId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -198,7 +201,9 @@ export default function PracticeScreen() {
     navigation.navigate('Session', { mode, topicId: topic.id, subjectId: topic.subjectId });
   };
   const todayISO = toISODate(new Date());
+  /** "felt 3/5" and the last blurt, only for a topic with no marks yet: marks speak for the rest. */
   const metaOf = (topic: Topic) => {
+    if ((scoreOf(topic.id)?.state ?? 'none') !== 'none') return '';
     const blurt = lastBlurt.get(topic.id);
     return [
       (topic.confidence ?? 0) > 0 ? COPY.felt(topic.confidence!) : null,
@@ -238,7 +243,7 @@ export default function PracticeScreen() {
           <Pressable style={styles.mainBtn} onPress={() => logOn(topic)} accessibilityRole="button">
             <Text style={styles.mainBtnText}>{COPY.sheetLog}</Text>
           </Pressable>
-          {blurtEnabled && (
+          {moreOpen && blurtEnabled && (
             <Pressable
               style={styles.quietBtn}
               onPress={() => openSession(topic, 'blurt')}
@@ -248,13 +253,25 @@ export default function PracticeScreen() {
             </Pressable>
           )}
           <View style={styles.sheetLinks}>
-            <Pressable
-              onPress={() => openSession(topic, 'rate')}
-              hitSlop={10}
-              accessibilityRole="button"
-            >
-              <Text style={styles.smallLink}>{COPY.sheetRate}</Text>
-            </Pressable>
+            {moreOpen ? (
+              <Pressable
+                onPress={() => openSession(topic, 'rate')}
+                hitSlop={10}
+                accessibilityRole="button"
+              >
+                <Text style={styles.smallLink}>{COPY.sheetRate}</Text>
+              </Pressable>
+            ) : (
+              <Pressable
+                onPress={() => setMoreOpen(true)}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: false }}
+                accessibilityLabel={blurtEnabled ? COPY.sheetMoreA11y : COPY.sheetMoreRateA11y}
+              >
+                <Text style={styles.smallLink}>{COPY.sheetMore}</Text>
+              </Pressable>
+            )}
             {lastBlurt.has(topic.id) && (
               <Pressable
                 onPress={() => {

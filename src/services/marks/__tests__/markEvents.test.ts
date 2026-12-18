@@ -2,7 +2,6 @@ import {
   availableBucket,
   buildMarksLogAbandoned,
   buildMarksLogged,
-  buildMigrationCard,
   buildPastPaperLinkOpened,
   buildRedoResult,
   buildRedoSkipped,
@@ -92,7 +91,6 @@ describe('mark bank analytics carry enums, counts and buckets only', () => {
       buildRedoSkipped(bad),
       buildTodayActionStarted(bad),
       buildPastPaperLinkOpened(bad),
-      buildMigrationCard(bad),
     ];
     expect(JSON.stringify(out)).not.toContain(SECRET);
     expect(Object.keys(out[0])).toHaveLength(11);
@@ -102,7 +100,6 @@ describe('mark bank analytics carry enums, counts and buckets only', () => {
       ['action'],
       ['type'],
       ['source'],
-      ['action'],
     ]);
   });
 

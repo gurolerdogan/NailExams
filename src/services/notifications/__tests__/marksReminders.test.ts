@@ -140,7 +140,7 @@ describe('todaySummary', () => {
 
   it('names redos and the next thing', async () => {
     const model = await loadMarksModel(NOW);
-    expect(todaySummary([redo('a'), drill], model)).toBe('1 redo + a drill on Quadratics (Maths)');
+    expect(todaySummary([redo('a'), drill], model)).toBe('1 redo + practice on Quadratics (Maths)');
     expect(todaySummary([redo('a'), redo('b')], model)).toBe('2 redos (Maths)');
     expect(todaySummary([{ ...at, id: 'x', type: 'timed' }], model)).toBe('a timed Maths paper');
     expect(todaySummary([], model)).toBeNull();

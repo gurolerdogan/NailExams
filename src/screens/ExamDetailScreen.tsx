@@ -19,7 +19,7 @@ import { topicChipLabels } from '../utils/topicLabel';
 import { now } from '../utils/time';
 import { paperKey, paperShortLabel, WHOLE_SUBJECT_PAPER_ID } from '../data/paperMap';
 import { TILE_PALETTE } from '../constants/palette';
-import { EXAM_DETAIL_COPY as COPY, durationLabel } from '../constants/readinessCopy';
+import { EXAM_DETAIL_COPY as COPY, READY_COPY, durationLabel } from '../constants/readinessCopy';
 import type { MarkEntry } from '../types/marks';
 import type { AppTabParamList } from '../navigation/TabNavigator';
 import type { HomeStackParamList } from '../navigation/HomeNavigator';
@@ -174,15 +174,11 @@ export default function ExamDetailScreen() {
             numberOfLines={1}
             adjustsFontSizeToFit
           >
-            {row.state === 'shown'
-              ? `${row.percent}%`
-              : row.state === 'early'
-                ? COPY.early
-                : COPY.noMarksYet}
+            {row.state === 'shown' ? `${row.percent}%` : READY_COPY.progress(row)}
           </Text>
-          {row.state === 'shown' && (
-            <Text style={[styles.tileLabel, { color: palette.text }]}>{COPY.ready}</Text>
-          )}
+          <Text style={[styles.tileLabel, { color: palette.text }]}>
+            {row.state === 'shown' ? COPY.ready : COPY.progressLabel}
+          </Text>
         </View>
         <View style={[styles.tile, { backgroundColor: palette.bg }]}>
           <Text style={[styles.tileVal, { color: palette.text }]}>{detail.marksLogged}</Text>
@@ -195,7 +191,7 @@ export default function ExamDetailScreen() {
         <Text style={styles.sub}>
           {row.state === 'early'
             ? COPY.earlySub(row.earned, row.available, row.marksToShow)
-            : COPY.noneSub(row.marksToShow)}
+            : COPY.noneSub(row.marksToShow, paperShortLabel(row.paper) ?? name)}
         </Text>
       )}
       {row.state !== 'none' && (

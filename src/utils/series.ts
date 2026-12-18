@@ -1,4 +1,5 @@
 import type { Paper } from '../data/paperMap';
+import { paperPdfSeries } from '../data/pastPaperLinks';
 
 /**
  * Exam series labels (ux.md §1.3). Generated, not hosted: a series is only a label, and we never
@@ -46,15 +47,18 @@ export function seriesLabel(series: string): string {
 const SUGGEST_AFTER_YEARS = 1;
 
 /**
- * Newest series that is at least 12 months old and not yet logged as a whole paper; undefined when
- * there is none. Newer ones are still in seriesOptions() (students may have them from school).
+ * Newest series not yet logged as a whole paper; undefined when there is none. A paper with a PDF
+ * list (data/paperPdfs.ts) is only offered the series we can open for it. Otherwise: the newest one
+ * at least 12 months old. Newer ones are still in seriesOptions() (students may have them from school).
  */
 export function suggestSeries(
-  paper: Pick<Paper, 'seriesPattern' | 'firstSeries'>,
+  paper: Pick<Paper, 'seriesPattern' | 'firstSeries'> & { id?: string },
   loggedWholeSeries: Iterable<string>,
   todayISO: string,
 ): string | undefined {
   const done = new Set(loggedWholeSeries);
+  const withPdfs = paper.id ? paperPdfSeries(paper.id) : undefined;
+  if (withPdfs) return withPdfs.find((s) => s < todayISO.slice(0, 7) && !done.has(s));
   const newest = `${Number(todayISO.slice(0, 4)) - SUGGEST_AFTER_YEARS}${todayISO.slice(4, 7)}`;
   return seriesOptions(paper, todayISO).find((s) => s <= newest && !done.has(s));
 }

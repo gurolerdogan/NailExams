@@ -372,12 +372,13 @@ describe('1.7.0 → 2.0: Ready renders from 1.7.0 data', () => {
     expect(t).toContain('Politics');
     expect(t).toContain('Physics'); // legacy unbranded subject: fallback "Whole subject" bar
     // AQA Biology is mapped: P1 / P2 / P3 bars, each carrying the old subject-wide date.
-    expect(t).toEqual(expect.arrayContaining(['P1', 'P2', 'P3']));
+    expect(t).toEqual(expect.arrayContaining(['P1 ›', 'P2 ›', 'P3 ›']));
     // Next exam = Politics, 21 May 2027 (the earliest old date), shown with a countdown.
     expect(t.join(' | ')).toMatch(/Next exam: Politics/);
     // 100% of Politics is rated 3 and Biology 4, yet no bar shows a %.
     expect(t.some((x) => /^\d+%$/.test(x))).toBe(false);
-    expect(t).toContain('· no marks yet');
+    expect(t).toContain('Log 20 marks of P1 questions to see how ready you are');
+    expect(t.some((x) => x.startsWith('Redo list'))).toBe(false); // nothing logged yet
     expect(t).toContain("New week. Log some marks when you're ready.");
 
     // Only today's list is written; every key from the old version is byte-for-byte the same.
@@ -393,38 +394,30 @@ describe('1.7.0 → 2.0: Ready renders from 1.7.0 data', () => {
     r.unmount();
   });
 
-  it('the "runs on marks" card shows once, for students with old ratings only', async () => {
+  it('the build 9–10 "runs on marks" card is gone (the walkthrough explains it now)', async () => {
     await seed1_7_0();
     const r = await renderScreen(HomeScreen);
-    expect(texts(r)).toContain('Ready now runs on marks.');
-    await pressText(r, 'Got it');
-    expect(mockLog).toHaveBeenCalledWith('marks_migration_card', { action: 'dismiss' });
     expect(texts(r)).not.toContain('Ready now runs on marks.');
+    expect(mockLog.mock.calls.map((c) => c[0])).not.toContain('marks_migration_card');
     r.unmount();
-
-    const again = await renderScreen(HomeScreen);
-    expect(texts(again)).not.toContain('Ready now runs on marks.');
-    again.unmount();
-
-    await AsyncStorage.clear();
-    await seed1_7_0({ topics: aTopics.map((x) => ({ ...x, confidence: 0 as const })) });
-    await setJson(STORAGE_KEYS.attemptsV1, []);
-    const unrated = await renderScreen(HomeScreen);
-    expect(texts(unrated)).not.toContain('Ready now runs on marks.');
-    unrated.unmount();
   });
 
-  it('Next up names the first Today item and opens Today; + Log marks opens the log', async () => {
+  it('Next up starts the first Today item where it is; + Log marks opens the log', async () => {
     await seed1_7_0();
     const openLog = jest.fn();
     const openRedo = jest.fn();
     const off = registerMarksUi({ openLogMarks: openLog, openRedoList: openRedo });
     const r = await renderScreen(HomeScreen);
     const t = texts(r);
-    const title = t[t.indexOf('Next up') + 1];
-    expect(title).toMatch(/^(Drill|Find your level) · /);
-    await pressText(r, 'Next up');
-    expect(mockNavigate).toHaveBeenCalledWith('Plan');
+    const small = t.find((x) => /^1 of \d+ today · about \d+ min$/.test(x));
+    expect(small).toBeTruthy();
+    const title = t[t.indexOf(small!) + 1];
+    expect(title).toMatch(/^(Practise|Do) /);
+    await pressText(r, title);
+    expect(mockNavigate).not.toHaveBeenCalledWith('Plan');
+    expect(openLog).toHaveBeenCalledWith(expect.objectContaining({ entryPoint: 'ready' }));
+    expect(mockLog).toHaveBeenCalledWith('today_action_started', expect.any(Object));
+    openLog.mockClear();
     await pressText(r, '+ Log marks');
     expect(openLog).toHaveBeenCalledWith({ entryPoint: 'ready' });
     off();
@@ -438,7 +431,7 @@ describe('1.7.0 → 2.0: Ready renders from 1.7.0 data', () => {
     expect(t).toContain('Today · 45 min');
     expect(t).toContain('Done? Log it');
     expect(t.filter((x) => /days · /.test(x))).toHaveLength(5);
-    expect(t).toContain('Politics · 168 days · find your level first');
+    expect(t).toContain('Politics · 168 days · start with a first go');
     expect((await loadPlan())!.sessions).toEqual(plan170().sessions); // old plan untouched
     r.unmount();
   });

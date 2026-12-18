@@ -12,7 +12,7 @@ import {
 
 import { useTheme } from '../../context/ThemeContext';
 import { LOG_COPY as COPY, TOAST_COPY } from '../../constants/marksCopy';
-import { getPastPaperLink } from '../../data/pastPaperLinks';
+import { getPaperPdfs, getPastPaperLink } from '../../data/pastPaperLinks';
 import type { LogMarksParams } from '../../navigation/marksLauncher';
 import { logEvent } from '../../services/logging/logEvent';
 import {
@@ -28,6 +28,7 @@ import {
   updateMarkEntry,
 } from '../../services/marks/marksService';
 import type { EvidenceSource, LostQuestion } from '../../types/marks';
+import { seriesLabel } from '../../utils/series';
 import Keypad, { applyKey, NumberField, type KeypadKey } from './Keypad';
 import {
   draftError,
@@ -48,7 +49,7 @@ import {
   type LogDraft,
 } from './logDraft';
 import { loadLogContext, startDraft } from './loadLogContext';
-import PaperPicker from './PaperPicker';
+import PaperPicker, { type PdfLinks } from './PaperPicker';
 import QuestionEditor from './QuestionEditor';
 import Surface from './Surface';
 import type { ToastMessage } from './Toast';
@@ -122,6 +123,10 @@ export default function LogSheet({ params, onClose, onToast, onDirty }: Props) {
   const row = ctx ? rowOf(ctx, draft) : null;
   const subject = ctx?.subjects.find((s) => s.id === draft.subjectId);
   const link = subject && getPastPaperLink(subject.examLevel, subject.name);
+  const pdfs =
+    draft.source === 'past_paper'
+      ? getPaperPdfs(draft.paperId ?? undefined, draft.series)
+      : undefined;
   const label = useMemo(() => (ctx ? labelsFor(ctx, row) : () => ''), [ctx, row]);
   const whole = draft.kind === 'paper';
   const problem = draftError(draft);
@@ -264,6 +269,18 @@ export default function LogSheet({ params, onClose, onToast, onDirty }: Props) {
     void logEvent('past_paper_link_opened', buildPastPaperLinkOpened({ source: 'picker' }));
     if (link) void Linking.openURL(link).catch(() => {});
   };
+  const openPdf = (url: string) => {
+    void logEvent('past_paper_link_opened', buildPastPaperLinkOpened({ source: 'picker' }));
+    void Linking.openURL(url).catch(() => {});
+  };
+  const pdfLinks: PdfLinks | undefined =
+    pdfs && draft.series
+      ? {
+          series: seriesLabel(draft.series),
+          onPaper: () => openPdf(pdfs.qp),
+          onScheme: () => openPdf(pdfs.ms),
+        }
+      : undefined;
 
   const saveLabel = !valid
     ? COPY.saveBlank
@@ -282,6 +299,7 @@ export default function LogSheet({ params, onClose, onToast, onDirty }: Props) {
         onPaper={pickPaper}
         onSource={pickSource}
         onOpenPapers={link ? openPapers : undefined}
+        pdfLinks={pdfLinks}
         onDone={() => draft.paperId && setStep('marks')}
       />
     </>
@@ -378,6 +396,18 @@ export default function LogSheet({ params, onClose, onToast, onDirty }: Props) {
           </MText>
           <MText tone="secondary">▾</MText>
         </Pressable>
+        {pdfs && (
+          <Pressable
+            onPress={() => openPdf(pdfs.ms)}
+            hitSlop={8}
+            accessibilityRole="link"
+            style={styles.scheme}
+          >
+            <MText bold style={{ color: theme.colors.accent }}>
+              {COPY.markScheme}
+            </MText>
+          </Pressable>
+        )}
       </>
     );
 
@@ -526,6 +556,7 @@ export default function LogSheet({ params, onClose, onToast, onDirty }: Props) {
 }
 
 const styles = StyleSheet.create({
+  scheme: { alignSelf: 'flex-end', marginTop: 6 },
   message: { paddingVertical: 24, lineHeight: 21 },
   shrink: { flexGrow: 0, flexShrink: 1 },
   paper: {

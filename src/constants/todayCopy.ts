@@ -50,6 +50,9 @@ export const TODAY_COPY = {
   startTimer: 'Start timer',
   redoIt: 'Open redo',
   openPapers: 'Open past papers ↗',
+  /** "Oct 2025" → the exact question paper on the board's site. */
+  openPaper: (series: string) => `Open the ${series} paper ↗`,
+  markScheme: 'Mark scheme ↗',
   notNow: 'Not now',
   notNowA11y: 'Not now. Swap this paper for shorter work today',
   notNowHint:
@@ -79,8 +82,11 @@ export const TODAY_COPY = {
     [paper, when, `ready ${percent}%`, redos > 0 ? `redo ${redos}` : null]
       .filter(Boolean)
       .join(' · '),
-  examRowEarly: (paper: string, when: string, started: boolean) =>
-    [paper, when, started ? 'early' : null, 'find your level first'].filter(Boolean).join(' · '),
+  /** No % yet: "Maths P1 · 25 days · 15 more · start with a first go" ("N more" as on Ready). */
+  examRowEarly: (paper: string, when: string, marksToShow: number, started: boolean) =>
+    [paper, when, started ? `${marksToShow} more` : null, 'start with a first go']
+      .filter(Boolean)
+      .join(' · '),
   nextTimed: (day: string | null) => (day ? `next timed paper: ${day}` : 'next timed paper: today'),
   /** One line on Ready. */
   ready: (count: number, mins: number) => `Today: ${plural(count, 'thing')} · ${mins} min`,
@@ -115,8 +121,8 @@ export function todayItemText(item: TodayItem, model: MarksModel): TodayItemText
       const topic = labels.get(item.topicId);
       if (!topic) return null;
       return {
-        title: `Drill · ${topic}`,
-        body: `${paper}: 15–20 marks of past questions on this. Any series.`,
+        title: `Practise · ${topic}`,
+        body: `${paper}: 15–20 marks of past questions on this. Any year.`,
       };
     }
     case 'timed':
@@ -128,7 +134,7 @@ export function todayItemText(item: TodayItem, model: MarksModel): TodayItemText
       };
     case 'find_level':
       return {
-        title: `Find your level · ${paper}${series}`,
+        title: `First go · ${paper}${series}`,
         body: item.half
           ? `${item.upToQuestion ? `Half of it: Q1–${item.upToQuestion}` : 'Half of it: the first half'}. Tells us where your marks go. Untimed is fine.`
           : 'One past paper tells us where your marks go. Untimed is fine.',
@@ -145,5 +151,52 @@ export function todayItemText(item: TodayItem, model: MarksModel): TodayItemText
           : `Look over your notes for ${paper}`,
         body: 'Nothing new tonight.',
       };
+  }
+}
+
+/** "about 25 min", "about 1h 30m". */
+const aboutTime = (mins: number) =>
+  mins >= 60 ? `about ${durationLabel(mins)}` : `about ${mins} min`;
+
+/** Next up's time: "about 25 min"; the last 3 questions are timed, so exactly "20 min". */
+export function nextUpTime(item: TodayItem): string {
+  return item.type === 'timing' ? `${item.minutes} min` : aboutTime(item.minutes);
+}
+
+/**
+ * Next up on Ready: the item as one action, "Do Q1–5 of Maths P1 Oct 2025". Its time goes on
+ * Next up's small line (nextUpTime), so large text never cuts it off.
+ * Null when the paper or redo has gone since the list was made (same as todayItemText).
+ */
+export function nextUpTitle(item: TodayItem, model: MarksModel): string | null {
+  const row = paperRowFor(model, item);
+  if (!row) return null;
+  const paper = paperLabel(row);
+  const series = 'series' in item && item.series ? ` ${seriesLabel(item.series)}` : '';
+  switch (item.type) {
+    case 'redo': {
+      const redo = model.redoItems.find((r) => r.id === item.redoItemId);
+      if (!redo) return null;
+      const from = redo.series ? ` ${seriesLabel(redo.series)}` : '';
+      return redo.label.startsWith('Q')
+        ? `Redo ${redo.label} of ${paper}${from}`
+        : `Redo ${paper}${from}, ${redo.label}`;
+    }
+    case 'drill': {
+      const topic = topicChipLabels(row.topics).get(item.topicId);
+      return topic ? `Practise ${topic} (${paper})` : null;
+    }
+    case 'timed':
+      return `Sit ${paper}${series} timed`;
+    case 'find_level':
+      return !item.half
+        ? `Do ${paper}${series}`
+        : item.upToQuestion
+          ? `Do Q1–${item.upToQuestion} of ${paper}${series}`
+          : `Do the first half of ${paper}${series}`;
+    case 'timing':
+      return `Do the last 3 questions of ${paper}${series}`;
+    case 'review':
+      return null;
   }
 }
