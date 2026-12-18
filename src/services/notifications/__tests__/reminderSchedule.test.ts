@@ -21,7 +21,7 @@ const iso = (m: number, d: number) =>
 /** Something the student did: a log, a redo, a blurt or a rating. */
 const attempt = (ts: Date): Activity => ({ ts: ts.getTime() });
 
-const DRILL = 'a drill on Quadratics (Maths)';
+const DRILL = 'practice on Quadratics (Maths)';
 const named = (...days: [number, number][]) =>
   new Map(days.map(([m, d]) => [iso(m, d), DRILL] as const));
 
@@ -111,9 +111,9 @@ describe('buildReminderSchedule', () => {
   describe('naming what is on Today', () => {
     it("puts that day's list in the title, and generic copy on days with nothing to name", () => {
       const slots = buildReminderSchedule(
-        input({ summaries: new Map([[iso(12, 1), '1 redo + a drill on Moments (Maths)']]) }),
+        input({ summaries: new Map([[iso(12, 1), '1 redo + practice on Moments (Maths)']]) }),
       );
-      expect(slots[0].title).toBe('Tonight: 1 redo + a drill on Moments (Maths)');
+      expect(slots[0].title).toBe('Tonight: 1 redo + practice on Moments (Maths)');
       expect(slots[1].title).toBe('NailExams');
     });
 

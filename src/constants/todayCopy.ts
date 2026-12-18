@@ -80,7 +80,7 @@ export const TODAY_COPY = {
       .filter(Boolean)
       .join(' · '),
   examRowEarly: (paper: string, when: string, started: boolean) =>
-    [paper, when, started ? 'early' : null, 'find your level first'].filter(Boolean).join(' · '),
+    [paper, when, started ? 'early' : null, 'start with a first go'].filter(Boolean).join(' · '),
   nextTimed: (day: string | null) => (day ? `next timed paper: ${day}` : 'next timed paper: today'),
   /** One line on Ready. */
   ready: (count: number, mins: number) => `Today: ${plural(count, 'thing')} · ${mins} min`,
@@ -115,8 +115,8 @@ export function todayItemText(item: TodayItem, model: MarksModel): TodayItemText
       const topic = labels.get(item.topicId);
       if (!topic) return null;
       return {
-        title: `Drill · ${topic}`,
-        body: `${paper}: 15–20 marks of past questions on this. Any series.`,
+        title: `Practise · ${topic}`,
+        body: `${paper}: 15–20 marks of past questions on this. Any year.`,
       };
     }
     case 'timed':
@@ -128,7 +128,7 @@ export function todayItemText(item: TodayItem, model: MarksModel): TodayItemText
       };
     case 'find_level':
       return {
-        title: `Find your level · ${paper}${series}`,
+        title: `First go · ${paper}${series}`,
         body: item.half
           ? `${item.upToQuestion ? `Half of it: Q1–${item.upToQuestion}` : 'Half of it: the first half'}. Tells us where your marks go. Untimed is fine.`
           : 'One past paper tells us where your marks go. Untimed is fine.',

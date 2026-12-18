@@ -4,7 +4,7 @@
  * no "don't break your streak", no "you're falling behind", no fake urgency.
  *
  * Placeholders:
- *   {summary} what Today asks for: "1 redo + a drill on Moments (Maths)"
+ *   {summary} what Today asks for: "1 redo + practice on Moments (Maths)"
  *   {when}    "Tonight" (usual time 17:00+) or "Today"
  *   {banked} {won} {redone}   weekly counts; {bs} {rs} plural suffixes for banked / redone
  */

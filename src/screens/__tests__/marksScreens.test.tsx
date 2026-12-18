@@ -544,7 +544,7 @@ describe('Today', () => {
     expect(allText(r).some((t) => /^Timed paper ·/.test(t))).toBe(true);
     await press(r, 'Not now');
     expect(allText(r).some((t) => /^Timed paper ·/.test(t))).toBe(false);
-    expect(allText(r).some((t) => /^Drill ·/.test(t))).toBe(true);
+    expect(allText(r).some((t) => /^Practise ·/.test(t))).toBe(true);
     act(() => r.unmount());
   });
 });

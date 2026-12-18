@@ -34,7 +34,8 @@ export const LOG_COPY = {
   wholePaperA11y: 'Log a whole paper',
   pickPaper: 'Pick a paper',
   changePaperA11y: (paper: string) => `${paper}. Double tap to change the paper.`,
-  noSeries: 'series?',
+  /** Log sheet title when no past-paper year is picked yet. */
+  noSeries: 'which year?',
 
   questionsLabel: 'Which questions? (optional)',
   questionsPlaceholder: 'Which questions? e.g. Q4–7',
@@ -78,7 +79,7 @@ export const LOG_COPY = {
   pickerTitle: 'Which paper?',
   subjectRow: 'Subject',
   paperRow: 'Paper',
-  seriesRow: 'Series',
+  seriesRow: 'Which year',
   openPapers: 'Open past papers ↗',
   done: 'Done',
 

@@ -431,7 +431,7 @@ describe('1.7.0 → 2.0: Ready renders from 1.7.0 data', () => {
     expect(t).toContain('Today · 45 min');
     expect(t).toContain('Done? Log it');
     expect(t.filter((x) => /days · /.test(x))).toHaveLength(5);
-    expect(t).toContain('Politics · 168 days · find your level first');
+    expect(t).toContain('Politics · 168 days · start with a first go');
     expect((await loadPlan())!.sessions).toEqual(plan170().sessions); // old plan untouched
     r.unmount();
   });
