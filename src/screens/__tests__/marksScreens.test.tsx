@@ -289,6 +289,7 @@ describe('Subjects', () => {
     await settle();
     expect(allText(r)).toContain('60%');
     expect(allText(r)).toContain('Marks on 1/2 topics');
+    expect(allText(r)).not.toContain('felt 3/5'); // a topic with marks shows only its marks
     expect(allText(r).join(' ')).not.toMatch(/check(ed)?.in|confidence/i);
     act(() => r.unmount());
   });
@@ -312,6 +313,9 @@ describe('Subjects', () => {
     const r = await render(PracticeScreen);
     await press(r, 'Maths');
     await press(r, 'Quadratics');
+    expect(allText(r)).not.toContain('Blurt it'); // behind "More": marks are the main action
+    expect(allText(r)).not.toContain('Rate how it feels');
+    await press(r, 'More');
     await press(r, 'Blurt it');
     expect(mockNavigate).toHaveBeenLastCalledWith('Session', {
       mode: 'blurt',
@@ -319,6 +323,7 @@ describe('Subjects', () => {
       subjectId: 's1',
     });
     await press(r, 'Quadratics');
+    await press(r, 'More');
     await press(r, 'Rate how it feels');
     expect(mockNavigate).toHaveBeenLastCalledWith(
       'Session',
@@ -330,6 +335,8 @@ describe('Subjects', () => {
     const off = await render(PracticeScreen);
     await press(off, 'Maths');
     await press(off, 'Quadratics');
+    await press(off, 'More');
+    expect(allText(off)).toContain('Rate how it feels');
     expect(allText(off)).not.toContain('Blurt it');
     expect(allText(off)).toContain('Log marks on this topic');
     act(() => off.unmount());

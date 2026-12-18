@@ -33,6 +33,9 @@ export const SUBJECTS_COPY = {
   sheetLog: 'Log marks on this topic',
   sheetBlurt: 'Blurt it',
   sheetRate: 'Rate how it feels',
+  sheetMore: 'More',
+  sheetMoreA11y: 'More: blurt it, or rate how it feels',
+  sheetMoreRateA11y: 'More: rate how it feels',
   sheetPages: 'Your pages for this topic ›',
   sheetState: {
     none: 'No marks on this topic yet.',
