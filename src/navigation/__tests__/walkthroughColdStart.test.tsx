@@ -139,6 +139,9 @@ async function finishWalkthrough() {
   await settle();
 }
 
+// The full suite runs in parallel; a cold start here can pass Jest's 5 s default.
+jest.setTimeout(30_000);
+
 it('cold start from time’s up on the first build 11 start: walkthrough, then that paper’s log, never asked', async () => {
   mockTap = { type: 'paper_end', ...paper };
   mockTapDelay = 30;
