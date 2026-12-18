@@ -5,7 +5,7 @@ import { Alert } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 
-import RootNavigator from '../RootNavigator';
+import RootNavigator, { WALKTHROUGH_KEY } from '../RootNavigator';
 import { saveSubjects, setOnboardingDone } from '../../services/storage/nailexamsStorage';
 import { loadRunningPaper, saveRunningPaper } from '../../services/storage/runningPaperStorage';
 import { setActiveUserId } from '../../services/storage/userScope';
@@ -109,7 +109,7 @@ beforeEach(async () => {
   mockTapDelay = 0;
   mockUid = 'u1';
   setActiveUserId('u1');
-  await AsyncStorage.setItem('NE_WALKTHROUGH_DONE', 'true');
+  await AsyncStorage.setItem(WALKTHROUGH_KEY, 'true');
   await saveSubjects([MATHS]);
   await setOnboardingDone(true);
   alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});

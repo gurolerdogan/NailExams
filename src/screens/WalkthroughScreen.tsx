@@ -22,34 +22,35 @@ type Slide = {
   body: string;
 };
 
-const SLIDES: Slide[] = [
+/** How the app works, once, after onboarding (build 11). Copy matches Ready as it is now. */
+export const SLIDES: Slide[] = [
   {
     icon: 'create-outline',
     iconBg: '#E6F1FB',
     iconColor: '#0C447C',
     title: 'Do questions.\nLog your marks.',
-    body: 'Do some past-paper questions, mark them, then log what you got. Three questions or a whole paper, it all counts.',
+    body: 'Do some past-paper questions and mark them. Then tap + Log marks and put in what you got. Three questions or a whole paper, it all counts.',
   },
   {
     icon: 'bar-chart-outline',
     iconBg: '#EAF3DE',
     iconColor: '#27500A',
-    title: 'See where\nyour marks go',
-    body: 'Every exam gets a bar, filled by marks you really got. Tag a question with its topic and you also see where you drop the most.',
+    title: 'Watch your\nbars fill',
+    body: 'Every exam paper gets a bar. It counts up to 20 marks logged, like 12/20. Then it shows your %: the marks you got, out of what those questions were worth.',
   },
   {
     icon: 'refresh-outline',
     iconBg: '#FBEAF0',
     iconColor: '#72243E',
     title: 'Win back the\nones you dropped',
-    body: 'Questions you dropped marks on go in your redo list. They come back a few days later so you can have another go.',
+    body: 'Questions you dropped marks on go on your redo list, right on Ready. They come back a few days later for another go.',
   },
   {
-    icon: 'today-outline',
+    icon: 'play-circle-outline',
     iconBg: '#EEEDFE',
     iconColor: '#3C3489',
-    title: 'Know what to do\ntonight',
-    body: 'Today gives you a short list that fits the minutes you have. Redos first, then the topic that costs you the most marks. Close to an exam, a timed paper now and then.',
+    title: 'Next up tells you\nwhat to do',
+    body: "The big button on Ready is the next thing on today's list. Tap it to start. Today has the rest, sized to the minutes you have.",
   },
 ];
 
@@ -79,7 +80,13 @@ export default function WalkthroughScreen({ onDone }: Props) {
           <Ionicons name={item.icon} size={72} color={item.iconColor} />
         </View>
       </View>
-      <Text style={styles.title}>{item.title}</Text>
+      <Text
+        style={styles.title}
+        accessibilityRole="header"
+        accessibilityLabel={item.title.replace('\n', ' ')}
+      >
+        {item.title}
+      </Text>
       <Text style={styles.body}>{item.body}</Text>
     </View>
   );
@@ -116,13 +123,13 @@ export default function WalkthroughScreen({ onDone }: Props) {
         </View>
 
         {/* Primary button */}
-        <Pressable style={styles.btn} onPress={advance}>
+        <Pressable style={styles.btn} onPress={advance} accessibilityRole="button">
           <Text style={styles.btnText}>{isLast ? 'Get started' : 'Next'}</Text>
         </Pressable>
 
         {/* Skip */}
         {!isLast && (
-          <Pressable onPress={onDone} style={styles.skipBtn}>
+          <Pressable onPress={onDone} style={styles.skipBtn} accessibilityRole="button">
             <Text style={styles.skipText}>Skip intro</Text>
           </Pressable>
         )}
