@@ -78,7 +78,8 @@ topic sessions. Sections below marked "(pre-beta)" describe code and data that a
   with Blurt it + Rate how it feels behind one "More" link.
 - **Plain words**: "Practise · X", "First go · P1", "Where you drop the most", "which year?". Keep "Banked".
 - **Past-paper PDFs** (`data/paperPdfs.ts`, read via `pastPaperLinks.ts` `getPaperPdfs`): exact Pearson question
-  paper + mark scheme per paper id and series, IAL Maths/Further Maths only (standard papers, Jan 2020 – Oct 2025,
+  paper + mark scheme per paper id and series, every Pearson Edexcel paper in PAPER_MAP (all IAL units + UK A-Level;
+  not 9ma0-03, printed as two booklets; option papers via `PEARSON_CODE`), standard papers, Jan 2020 – Dec 2025,
   Pearson's public `/content/dam/pdf/` folder only — never `/secure/`, never third-party copies). A paper with a list
   is only suggested series from it (`suggestSeries`); others keep the 12-month rule. Shown on Today cards, the log
   sheet, redo cards and the timed paper screen; everything else falls back to the subject's past-papers page.

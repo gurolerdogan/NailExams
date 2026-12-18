@@ -1,7 +1,7 @@
-/* Past-paper PDFs (data/paperPdfs.ts). The links can't be fetched in Jest, so these tests guard the
+/* Past-paper PDFs (data/paperPdfs.ts), all Pearson Edexcel for now. The links can't be fetched in Jest, so these tests guard the
  * shape: every paper and series is one the app knows, and only Pearson's public folder is used. */
 import { PAPER_MAP, type Paper } from '../paperMap';
-import { PAPER_PDFS } from '../paperPdfs';
+import { PAPER_PDFS, PEARSON_CODE } from '../paperPdfs';
 import { getPaperPdfs, paperPdfSeries } from '../pastPaperLinks';
 import { seriesOptions, suggestSeries } from '../../utils/series';
 
@@ -28,12 +28,18 @@ describe('PAPER_PDFS', () => {
   it('keeps to standard papers from the last six years, question paper then mark scheme', () => {
     const problems: string[] = [];
     for (const [id, bySeries] of Object.entries(PAPER_PDFS)) {
+      // Pearson's code in the file name: "wma11-01", "9ch0-02", or an option paper's letter code.
+      const code = (PEARSON_CODE[id] ?? (id.startsWith('w') ? `${id}-01` : id)).replace(
+        '-',
+        '[-_]',
+      );
+      const ofCode = new RegExp(`^${code}[-_]`, 'i');
       for (const [s, [qp, ms]] of Object.entries(bySeries)) {
         if (s < '2020-01' || s > '2025-12') problems.push(`${id} ${s}: outside 2020–2025`);
-        const file = (path: string) => path.split('/').pop()!.toLowerCase();
-        if (!file(qp).includes(id) && !file(qp).includes('question-paper'))
-          problems.push(`${id} ${s}: question paper is for another unit`);
-        if (!file(ms).startsWith(id)) problems.push(`${id} ${s}: mark scheme is for another unit`);
+        const file = (path: string) => decodeURIComponent(path.split('/').pop()!).toLowerCase();
+        if (!ofCode.test(file(qp)) && !file(qp).includes(id))
+          problems.push(`${id} ${s}: question paper is for another paper`);
+        if (!ofCode.test(file(ms))) problems.push(`${id} ${s}: mark scheme is for another paper`);
         if (/\b01a\b|01a-|01r/i.test(file(qp))) problems.push(`${id} ${s}: regional paper`);
         if (!/(que|question)/i.test(file(qp))) problems.push(`${id} ${s}: not a question paper`);
         if (!/(rms|msc)/i.test(file(ms))) problems.push(`${id} ${s}: not a mark scheme`);
@@ -60,10 +66,28 @@ describe('getPaperPdfs', () => {
     });
   });
 
+  it('covers UK A-Level papers, their autumn 2020/2021 sittings and option papers', () => {
+    expect(getPaperPdfs('9ch0-01', '2025-06')?.qp).toMatch(
+      /\/A-Level\/Chemistry\/2015\/Exam-materials\/9ch0-01-que-\d{8}\.pdf$/,
+    );
+    expect(getPaperPdfs('9ch0-01', '2021-11')).toBeDefined();
+    // Further Statistics 1 is Pearson's paper 9FM0/3B; Politics component 3 (USA) is 9PL0/3A.
+    expect(getPaperPdfs('9fm0-fs1', '2025-06')?.qp).toMatch(/9fm0-3b-que/);
+    expect(getPaperPdfs('9pl0-03', '2025-06')?.qp).toMatch(/9pl0-3a-que/);
+  });
+
+  it('covers every Pearson International A Level unit in the app', () => {
+    const ial = Object.entries(PAPER_MAP)
+      .filter(([subject]) => subject.startsWith('Edexcel International'))
+      .flatMap(([, papers]) => papers.map((p) => p.id));
+    expect(ial.filter((id) => !PAPER_PDFS[id])).toEqual([]);
+  });
+
   it('gives nothing for a series, paper or subject we have no PDFs for', () => {
     expect(getPaperPdfs('wma11', '2026-01')).toBeUndefined();
     expect(getPaperPdfs('wma11', undefined)).toBeUndefined();
-    expect(getPaperPdfs('9ma0-01', '2024-06')).toBeUndefined();
+    expect(getPaperPdfs('9ma0-03', '2024-06')).toBeUndefined(); // two booklets: no single PDF
+    expect(getPaperPdfs('7357-1', '2023-06')).toBeUndefined(); // AQA: not yet
     expect(getPaperPdfs(undefined, '2024-06')).toBeUndefined();
   });
 });
@@ -83,7 +107,7 @@ describe('suggestSeries with PDFs', () => {
   });
 
   it('leaves papers without PDFs on the 12-month rule', () => {
-    const uk = papersById.get('9ma0-01')!;
+    const uk = papersById.get('7357-1')!;
     expect(suggestSeries(uk, [], TODAY)).toBe('2025-06');
   });
 });
