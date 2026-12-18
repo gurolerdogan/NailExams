@@ -40,9 +40,9 @@ export const READY_COPY = {
   /** Line 2 under a bar. */
   barWhen: (days: number | null) =>
     days == null ? 'no date' : days < 0 ? 'done' : days === 0 ? 'today' : `${days}d`,
-  /** Above a bar with no % yet: marks logged so far / marks needed for a %, "12/20". */
-  progress: (r: { available: number; marksToShow: number }) =>
-    `${r.available}/${r.available + r.marksToShow}`,
+  /** Above a bar with no % yet: marks still to log before it shows one, "8 more" (never "x/20",
+   *  which reads like a score). */
+  progress: (r: { marksToShow: number }) => `${r.marksToShow} more`,
   /** One line under a pane, for the paper closest to showing a %. `short` null = one-bar pane. */
   moreToSee: (n: number, short: string | null) =>
     `${n} more mark${n === 1 ? '' : 's'}${short ? ` of ${short}` : ''} to see your %`,
@@ -64,7 +64,7 @@ export const READY_COPY = {
     r.state === 'shown'
       ? `${r.percent} percent ready`
       : r.state === 'early'
-        ? `${r.available} of ${r.available + r.marksToShow} marks logged, ${r.marksToShow} more to see a percent`
+        ? `${r.marksToShow} more marks to see a percent`
         : `no marks yet, log ${r.marksToShow} marks to see a percent`,
   barA11y: (subject: string, paperName: string, state: string, days: number | null) =>
     `${subject} ${paperName}, ${state}, ${
@@ -118,12 +118,13 @@ export const EXAM_DETAIL_COPY = {
   done: 'done',
   inDays: (days: number) => (days === 1 ? 'in 1 day' : `in ${days} days`),
   ready: 'ready',
-  early: 'early',
+  /** A topic with a few marks but no % yet (Where you drop the most). */
+  early: 'few marks yet',
   marksLogged: (n: number) => (n === 1 ? 'mark logged' : 'marks logged'),
-  /** Tile under "12/20" while there is no % yet (same progress as the bar on Ready). */
+  /** Tile under "8 more" while there is no % yet (same words as the bar on Ready). */
   progressLabel: 'marks to see your %',
   earlySub: (earned: number, available: number, toShow: number) =>
-    `${toShow} more mark${toShow === 1 ? '' : 's'} to see your %. So far you got ${earned} of the ${available}.`,
+    `So far you got ${earned} of the ${available} mark${available === 1 ? '' : 's'} you've logged.`,
   /** `label` is "P1" or the subject ("Biology"). */
   noneSub: (toShow: number, label: string) =>
     `Log ${toShow} marks of ${label} questions to see how ready you are. Any questions count.`,
@@ -145,7 +146,7 @@ export const EXAM_DETAIL_COPY = {
     `${reason}: ${marks} mark${marks === 1 ? '' : 's'}`,
   leaksHeader: 'Where you drop the most',
   leakA11y: (topic: string, percent: number | null, marks: number, sizeUnknown = false) =>
-    `${topic}, ${sizeUnknown ? '' : percent == null ? 'early, ' : `${percent} percent, `}dropped about ${marks} mark${marks === 1 ? '' : 's'} recently`,
+    `${topic}, ${sizeUnknown ? '' : percent == null ? 'few marks yet, ' : `${percent} percent, `}dropped about ${marks} mark${marks === 1 ? '' : 's'} recently`,
   recentHeader: 'Recent logs',
   noLogs: 'Nothing logged on this paper yet.',
   wholePaper: 'whole',

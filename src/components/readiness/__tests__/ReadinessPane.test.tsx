@@ -115,9 +115,10 @@ describe('ReadinessPane', () => {
     const { r } = render([row('p1', empty as never), row('p2', early as never), row('p3')]);
     const t = texts(r);
     expect(t).toEqual(
-      expect.arrayContaining(['0/20', '8/20', '42%', '12 more marks of P2 to see your %']),
+      expect.arrayContaining(['20 more', '12 more', '42%', '12 more marks of P2 to see your %']),
     );
     expect(t).not.toContain('early');
+    expect(t.some((x) => /^\d+\/\d+$/.test(x))).toBe(false); // never x/20: it reads as a score
     expect(t).not.toContain('0%');
     expect(t).not.toContain('null%');
     expect(coloured(r)).toHaveLength(1); // only p3's fill
@@ -125,7 +126,7 @@ describe('ReadinessPane', () => {
     expect(
       r.root.findByProps({
         accessibilityLabel:
-          'Maths Paper p2, 8 of 20 marks logged, 12 more to see a percent, no exam date set. Double tap for details.',
+          'Maths Paper p2, 12 more marks to see a percent, no exam date set. Double tap for details.',
       }),
     ).toBeTruthy();
   });
@@ -133,10 +134,13 @@ describe('ReadinessPane', () => {
   it('compact pane: progress to a % and one line saying how far', () => {
     const none = texts(render([row('all', empty as never)]).r);
     expect(none).toEqual(
-      expect.arrayContaining(['0/20', 'Log 20 marks of Maths questions to see how ready you are']),
+      expect.arrayContaining([
+        '20 more',
+        'Log 20 marks of Maths questions to see how ready you are',
+      ]),
     );
     const some = texts(render([row('all', early as never)]).r);
-    expect(some).toEqual(expect.arrayContaining(['8/20', '12 more marks to see your %']));
+    expect(some).toEqual(expect.arrayContaining(['12 more', '12 more marks to see your %']));
   });
 
   it('empty pane names the paper and the real number; the hint follows the paper closest to a %', () => {

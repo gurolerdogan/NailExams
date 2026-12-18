@@ -290,6 +290,10 @@ describe('Subjects', () => {
     expect(allText(r)).toContain('60%');
     expect(allText(r)).toContain('Marks on 1/2 topics');
     expect(allText(r)).not.toContain('felt 3/5'); // a topic with marks shows only its marks
+    await act(async () => void (await log(1, 3, 't2')));
+    await settle();
+    expect(allText(r)).toContain('few marks yet'); // under 6 marks on a topic: no % yet
+    expect(allText(r)).not.toContain('early');
     expect(allText(r).join(' ')).not.toMatch(/check(ed)?.in|confidence/i);
     act(() => r.unmount());
   });
@@ -360,7 +364,7 @@ describe('Exam detail', () => {
     expect(allText(r).some((t) => /^\d+%$/.test(t))).toBe(false);
     expect(allText(r)).toEqual(
       expect.arrayContaining([
-        '0/20',
+        '20 more',
         'marks to see your %',
         'Log 20 marks of Maths questions to see how ready you are. Any questions count.',
       ]),
@@ -369,7 +373,11 @@ describe('Exam detail', () => {
     await settle();
     expect(allText(r).some((t) => /^\d+%$/.test(t))).toBe(false); // under 20 marks: no % yet
     expect(allText(r)).toEqual(
-      expect.arrayContaining(['5/20', '15 more marks to see your %. So far you got 1 of the 5.']),
+      expect.arrayContaining([
+        '15 more',
+        'marks to see your %',
+        "So far you got 1 of the 5 marks you've logged.",
+      ]),
     );
     await act(async () => void (await log(14, 25)));
     await settle();

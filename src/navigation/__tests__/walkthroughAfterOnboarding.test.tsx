@@ -180,7 +180,8 @@ it('the slides match Ready as it is now: progress to a %, the redo list on Ready
     SLIDES: { title: string; body: string }[];
   };
   const all = SLIDES.map((s) => `${s.title} ${s.body}`).join(' ');
-  expect(all).toContain('12/20');
+  expect(all).toContain('like 8 more');
+  expect(all).not.toMatch(/\d+\/20/);
   expect(all).toContain('redo list, right on Ready');
   expect(all).toContain('Next up');
   expect(all).not.toMatch(/!|streak/i);

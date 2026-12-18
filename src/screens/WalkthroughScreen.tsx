@@ -36,7 +36,7 @@ export const SLIDES: Slide[] = [
     iconBg: '#EAF3DE',
     iconColor: '#27500A',
     title: 'Watch your\nbars fill',
-    body: 'Every exam paper gets a bar. It counts up to 20 marks logged, like 12/20. Then it shows your %: the marks you got, out of what those questions were worth.',
+    body: 'Every exam paper gets a bar. Until you have logged 20 marks it shows how many more, like 8 more. Then it shows your %: the marks you got, out of what those questions were worth.',
   },
   {
     icon: 'refresh-outline',

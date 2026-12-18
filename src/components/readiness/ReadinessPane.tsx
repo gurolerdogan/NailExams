@@ -49,8 +49,8 @@ function Hatch({ width, height }: { width: number; height: number }) {
  * One subject pane on Ready (org/specs/2.0-beta/ux.md §2.2, §5).
  * - Subjects with papers: one vertical bar per paper, "%" above, two lines below ("P1" / "23d").
  * - Whole-subject (fallback) subjects render compact: one horizontal bar, to keep GCSE scroll short.
- * - Three states: % with a coloured bar · progress to a % ("12/20") with a hatched grey bar ·
- *   "0/20" with an empty grey track. Never red for something the student hasn't tried.
+ * - Three states: % with a coloured bar · marks still to go ("8 more") with a hatched grey bar ·
+ *   "20 more" with an empty grey track. Never red for something the student hasn't tried.
  * - One line under the bars for the paper closest to a %: "8 more marks of P1 to see your %".
  * - A "›" by each bar: bars open Exam detail.
  * - Hidden papers sit behind "n hidden · Show"; if every paper is hidden: "All papers hidden · Show".

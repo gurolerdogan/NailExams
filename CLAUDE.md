@@ -64,9 +64,10 @@ topic sessions. Sections below marked "(pre-beta)" describe code and data that a
   title from `nextUpTitle()` ("Do Q1–5 of Maths P1 Oct 2025 · about 25 min"). Nothing to start → one
   day line (rest / all done / exam day), never a second Log marks. "Redo list · n ready · n coming up"
   under it once anything is logged (`openRedoList()`, whole list). No "Today: n things" line.
-- **Bars**: no % yet → progress "12/20" (available / `PAPER_EVIDENCE`), one pane line for the paper
+- **Bars**: no % yet → "8 more" above the bar (`marksToShow`, never "x/20": reads as a score; topics
+  with too few marks say "few marks yet"), one pane line for the paper
   closest to a % ("8 more marks of P1 to see your %", empty: "Log 20 marks of P1 questions to see how
-  ready you are"), "›" by each bar. Exam detail and a11y labels say the same. The first % on Ready
+  ready you are"), "›" by each bar. Exam detail's tile ("8 more" / "marks to see your %") and a11y labels say the same. The first % on Ready
   gets one dismissible "62% = marks you got on …" line (`readyNotesStorage`, `NE_PERCENT_NOTE_SEEN_V1`).
 - **Walkthrough**: once, over the tabs after onboarding (not before sign-in), device key
   `NE_WALKTHROUGH_V2_DONE` (unscoped: sign-out and wipes keep it; old `NE_WALKTHROUGH_DONE` unread).
