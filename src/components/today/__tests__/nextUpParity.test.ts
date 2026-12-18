@@ -9,7 +9,7 @@ import {
   startTodayTimer,
   todayMainAction,
 } from '../startTodayItem';
-import { nextUpTitle, todayItemText } from '../../../constants/todayCopy';
+import { nextUpTime, nextUpTitle, todayItemText } from '../../../constants/todayCopy';
 import { logEvent } from '../../../services/logging/logEvent';
 import { openLogMarks, openRedoList } from '../../../navigation/marksLauncher';
 import { paperRowFor, type MarksModel } from '../../../utils/marksReadiness';
@@ -96,7 +96,9 @@ describe.each(ITEMS.map((i) => [i.id, i] as const))('Next up = Today card: %s', 
 
   it('Next up has a title exactly when the card has text (never a button for a gone item)', () => {
     expect(nextUpTitle(item, m) == null).toBe(todayItemText(item, m) == null);
-    expect(nextUpTitle(item, m)).toMatch(/ · (about )?\d+/);
+    // R4: the time is on Next up's small line, never at the end of a title that can be cut off.
+    if (nextUpTitle(item, m)) expect(nextUpTitle(item, m)).not.toMatch(/\d+ min/);
+    expect(nextUpTime(item)).toMatch(/^(about )?(\d+ min|\d+h( \d+m)?)$/);
   });
 });
 

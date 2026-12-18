@@ -261,7 +261,12 @@ export default function PlanScreen() {
                 >
                   <Text style={styles.examText}>
                     {r.findLevelFirst
-                      ? COPY.examRowEarly(name, when, r.paper.state === 'early')
+                      ? COPY.examRowEarly(
+                          name,
+                          when,
+                          r.paper.marksToShow,
+                          r.paper.state === 'early',
+                        )
                       : COPY.examRow(name, when, r.paper.percent ?? 0, r.redoCount)}
                   </Text>
                   {r.nextTimed && (

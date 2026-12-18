@@ -202,10 +202,11 @@ describe('Ready (build 11: the loop from one screen)', () => {
   it('Next up starts the first Today item right there, says where it sits, and no Today line', async () => {
     const r = await render(HomeScreen);
     const t = allText(r);
-    const small = t.find((x) => /^\d of \d today · \d+ min$/.test(x) || x === 'Next up');
+    const small = t.find((x) => /^(\d of \d today|Next up) · about \d+ min$/.test(x));
     expect(small).toBeTruthy();
     const title = t[t.indexOf(small!) + 1];
-    expect(title).toMatch(/^(Do|Practise) .* · about \d+ min$/);
+    expect(title).toMatch(/^(Do|Practise) /);
+    expect(title).not.toMatch(/min$/); // the time is on the small line (R4)
     expect(t.some((x) => /^Today: \d/.test(x))).toBe(false);
     await press(r, title);
     expect(openLog).toHaveBeenCalledWith(
@@ -228,7 +229,7 @@ describe('Ready (build 11: the loop from one screen)', () => {
     await mockAuth.refreshUserData();
     for (let i = 0; i < 4; i++) await log(12, 25, i % 2 ? 't1' : 't2');
     const r = await render(HomeScreen);
-    const title = allText(r).find((x) => /^Sit .* timed · about/.test(x));
+    const title = allText(r).find((x) => /^Sit .* timed$/.test(x));
     expect(title).toBeTruthy();
     await press(r, title!);
     expect(mockNavigate).toHaveBeenCalledWith(
@@ -535,6 +536,15 @@ describe('Today', () => {
         'Look over your redo list for Maths',
       ]),
     );
+  });
+
+  it('an exam row with no % yet says "N more", as Ready does, never "early" (QA R1)', async () => {
+    await log(1, 5);
+    const r = await render(PlanScreen);
+    const row = allText(r).find((t) => /^Maths · .* · start with a first go$/.test(t));
+    expect(row).toMatch(/ · 15 more · /);
+    expect(allText(r).join(' ')).not.toMatch(/\bearly\b/);
+    act(() => r.unmount());
   });
 
   it('"Not now" on a timed paper swaps it for shorter work', async () => {

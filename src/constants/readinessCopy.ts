@@ -81,9 +81,11 @@ export const READY_COPY = {
   hiddenChipShowing: 'Hide again',
 
   nextUp: 'Next up',
-  /** Next up's small line: where this item sits in Today's list, and the minutes left. */
-  nextUpOf: (position: number, total: number, mins: number) =>
-    `${position} of ${total} today · ${mins} min`,
+  /** Next up's small line: where this item sits in Today's list, and its own time. */
+  nextUpOf: (position: number, total: number, time: string) =>
+    `${position} of ${total} today · ${time}`,
+  /** Small line when Today has just the one item. */
+  nextUpOnly: (time: string) => `Next up · ${time}`,
   nextUpA11y: (title: string, small: string) => `${small}. ${title}. Double tap to start.`,
   logMarks: 'Log marks',
   logMarksFab: '+ Log marks',

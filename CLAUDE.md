@@ -60,8 +60,9 @@ topic sessions. Sections below marked "(pre-beta)" describe code and data that a
 - **Ready (build 11, spec `org/specs/2.0-beta/ready-ux-eval.md`)**: Next up = Today's first open
   non-review item, started in place through `components/today/startTodayItem.ts` (same main action
   as its Today card, shared with PlanScreen: redo → redo list, timed/timing → timer with
-  `returnTo: 'Plan'`, rest → log sheet; fires `today_action_started`). Small line "1 of 3 today · 45 min",
-  title from `nextUpTitle()` ("Do Q1–5 of Maths P1 Oct 2025 · about 25 min"). Nothing to start → one
+  `returnTo: 'Plan'`, rest → log sheet; fires `today_action_started`). Small line "1 of 3 today · about 25 min"
+  (the item's time, `nextUpTime()`; "Next up · …" for a one-item list), title from `nextUpTitle()`
+  ("Do Q1–5 of Maths P1 Oct 2025", no time, so large text can't cut the time off). Nothing to start → one
   day line (rest / all done / exam day), never a second Log marks. "Redo list · n ready · n coming up"
   under it once anything is logged (`openRedoList()`, whole list). No "Today: n things" line.
 - **Bars**: no % yet → "8 more" above the bar (`marksToShow`, never "x/20": reads as a score; topics

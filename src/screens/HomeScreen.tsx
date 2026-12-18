@@ -15,7 +15,7 @@ import EmptyState from '../components/EmptyState';
 import { startTodayItem } from '../components/today/startTodayItem';
 import { openLogMarks, openRedoList } from '../navigation/marksLauncher';
 import { READY_COPY as COPY } from '../constants/readinessCopy';
-import { TODAY_COPY, nextUpTitle, paperLabel } from '../constants/todayCopy';
+import { TODAY_COPY, nextUpTime, nextUpTitle, paperLabel } from '../constants/todayCopy';
 import { paperShortLabel } from '../data/paperMap';
 import { marksStats, redoList, type PaperMarks } from '../utils/marksReadiness';
 import { examsToday } from '../utils/buildToday';
@@ -92,11 +92,12 @@ export default function HomeScreen() {
   const openItems = listed.filter((i) => !i.done);
   const nextItem = openItems[0]?.item ?? null;
   const nextTitle = nextItem && model ? nextUpTitle(nextItem, model) : null;
-  const minutesLeft = openItems.reduce((n, i) => n + i.item.minutes, 0);
+  // The time sits on the small line (one line, never cut off at large text), not in the title.
+  const nextTime = nextItem ? nextUpTime(nextItem) : '';
   const nextSmall =
     listed.length > 1
-      ? COPY.nextUpOf(listed.length - openItems.length + 1, listed.length, minutesLeft)
-      : COPY.nextUp;
+      ? COPY.nextUpOf(listed.length - openItems.length + 1, listed.length, nextTime)
+      : COPY.nextUpOnly(nextTime);
 
   const onNextUp = () => {
     if (nextItem && model) startTodayItem(nextItem, model, tabNav, 'ready');
@@ -186,7 +187,7 @@ export default function HomeScreen() {
                 accessibilityLabel={COPY.nextUpA11y(nextTitle, nextSmall)}
               >
                 <Text style={styles.primaryBtnText}>{nextSmall}</Text>
-                <Text style={styles.primaryBtnSub} numberOfLines={3}>
+                <Text style={styles.primaryBtnSub} numberOfLines={4}>
                   {nextTitle}
                 </Text>
               </Pressable>
@@ -351,7 +352,7 @@ function createStyles(theme: Theme) {
     rowText: { flex: 1 },
     rowTitle: { fontSize: 13, fontWeight: '700', color: theme.colors.textPrimary },
     rowBody: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 },
-    chevron: { fontSize: 16, color: theme.colors.textMuted },
+    chevron: { fontSize: 16, color: theme.colors.textSecondary },
     todayText: { fontSize: 14, fontWeight: '600', color: theme.colors.textPrimary },
 
     fab: {

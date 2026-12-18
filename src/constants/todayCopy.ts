@@ -79,8 +79,11 @@ export const TODAY_COPY = {
     [paper, when, `ready ${percent}%`, redos > 0 ? `redo ${redos}` : null]
       .filter(Boolean)
       .join(' · '),
-  examRowEarly: (paper: string, when: string, started: boolean) =>
-    [paper, when, started ? 'early' : null, 'start with a first go'].filter(Boolean).join(' · '),
+  /** No % yet: "Maths P1 · 25 days · 15 more · start with a first go" ("N more" as on Ready). */
+  examRowEarly: (paper: string, when: string, marksToShow: number, started: boolean) =>
+    [paper, when, started ? `${marksToShow} more` : null, 'start with a first go']
+      .filter(Boolean)
+      .join(' · '),
   nextTimed: (day: string | null) => (day ? `next timed paper: ${day}` : 'next timed paper: today'),
   /** One line on Ready. */
   ready: (count: number, mins: number) => `Today: ${plural(count, 'thing')} · ${mins} min`,
@@ -152,8 +155,14 @@ export function todayItemText(item: TodayItem, model: MarksModel): TodayItemText
 const aboutTime = (mins: number) =>
   mins >= 60 ? `about ${durationLabel(mins)}` : `about ${mins} min`;
 
+/** Next up's time: "about 25 min"; the last 3 questions are timed, so exactly "20 min". */
+export function nextUpTime(item: TodayItem): string {
+  return item.type === 'timing' ? `${item.minutes} min` : aboutTime(item.minutes);
+}
+
 /**
- * Next up on Ready: the item as one action with its time, "Do Q1–5 of Maths P1 Oct 2025 · about 25 min".
+ * Next up on Ready: the item as one action, "Do Q1–5 of Maths P1 Oct 2025". Its time goes on
+ * Next up's small line (nextUpTime), so large text never cuts it off.
  * Null when the paper or redo has gone since the list was made (same as todayItemText).
  */
 export function nextUpTitle(item: TodayItem, model: MarksModel): string | null {
@@ -161,30 +170,29 @@ export function nextUpTitle(item: TodayItem, model: MarksModel): string | null {
   if (!row) return null;
   const paper = paperLabel(row);
   const series = 'series' in item && item.series ? ` ${seriesLabel(item.series)}` : '';
-  const time = ` · ${aboutTime(item.minutes)}`;
   switch (item.type) {
     case 'redo': {
       const redo = model.redoItems.find((r) => r.id === item.redoItemId);
       if (!redo) return null;
       const from = redo.series ? ` ${seriesLabel(redo.series)}` : '';
       return redo.label.startsWith('Q')
-        ? `Redo ${redo.label} of ${paper}${from}${time}`
-        : `Redo ${paper}${from}, ${redo.label}${time}`;
+        ? `Redo ${redo.label} of ${paper}${from}`
+        : `Redo ${paper}${from}, ${redo.label}`;
     }
     case 'drill': {
       const topic = topicChipLabels(row.topics).get(item.topicId);
-      return topic ? `Practise ${topic} (${paper})${time}` : null;
+      return topic ? `Practise ${topic} (${paper})` : null;
     }
     case 'timed':
-      return `Sit ${paper}${series} timed${time}`;
+      return `Sit ${paper}${series} timed`;
     case 'find_level':
       return !item.half
-        ? `Do ${paper}${series}${time}`
+        ? `Do ${paper}${series}`
         : item.upToQuestion
-          ? `Do Q1–${item.upToQuestion} of ${paper}${series}${time}`
-          : `Do the first half of ${paper}${series}${time}`;
+          ? `Do Q1–${item.upToQuestion} of ${paper}${series}`
+          : `Do the first half of ${paper}${series}`;
     case 'timing':
-      return `Do the last 3 questions of ${paper}${series} · ${item.minutes} min`;
+      return `Do the last 3 questions of ${paper}${series}`;
     case 'review':
       return null;
   }

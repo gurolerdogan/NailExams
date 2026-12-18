@@ -12,6 +12,8 @@ import type { Theme } from '../../themes';
 const BAR_HEIGHT = 76;
 const BAR_WIDTH = 28;
 const HATCH_GAP = 8;
+/** Dynamic Type cap for the "%" / "N more" labels above and beside the bars. */
+export const MAX_LABEL_SCALE = 1.3;
 
 type Props = {
   subject: Subject;
@@ -195,6 +197,7 @@ export default function ReadinessPane({
             </View>
             <Text
               style={[r.state === 'shown' ? styles.hPct : styles.hState, { color: palette.text }]}
+              maxFontSizeMultiplier={MAX_LABEL_SCALE}
             >
               {r.state === 'shown' ? `${r.percent}%` : COPY.progress(r)}
             </Text>
@@ -220,11 +223,14 @@ export default function ReadinessPane({
               accessibilityRole="button"
               accessibilityLabel={a11y(r)}
             >
+              {/* "20 more" may wrap to "20" over "more" (6 IAL units at 320 pt or large text):
+                  never truncated, and capped at 1.3× so the two lines still fit the column. */}
               <Text
                 style={[r.state === 'shown' ? styles.pct : styles.state, { color: palette.text }]}
-                numberOfLines={1}
+                numberOfLines={r.state === 'shown' ? 1 : 2}
                 adjustsFontSizeToFit
                 minimumFontScale={0.85}
+                maxFontSizeMultiplier={MAX_LABEL_SCALE}
               >
                 {r.state === 'shown' ? `${r.percent}%` : COPY.progress(r)}
               </Text>
@@ -289,7 +295,14 @@ function createStyles(theme: Theme) {
     bars: { flexDirection: 'row', gap: 8, alignItems: 'flex-end' },
     barCol: { flex: 1, alignItems: 'center', minWidth: 0, maxWidth: 80 },
     pct: { fontSize: 13, lineHeight: 17, fontWeight: '700', marginBottom: 4 },
-    state: { fontSize: 12, lineHeight: 17, fontWeight: '600', marginBottom: 4, opacity: 0.75 },
+    state: {
+      fontSize: 12,
+      lineHeight: 15,
+      fontWeight: '600',
+      marginBottom: 4,
+      opacity: 0.9,
+      textAlign: 'center',
+    },
     track: {
       width: BAR_WIDTH,
       height: BAR_HEIGHT,
@@ -312,12 +325,12 @@ function createStyles(theme: Theme) {
     },
     hFill: { height: '100%', borderRadius: 5 },
     hPct: { fontSize: 13, fontWeight: '700', minWidth: 38, textAlign: 'right' },
-    hState: { fontSize: 12, fontWeight: '600', opacity: 0.75, textAlign: 'right' },
+    hState: { fontSize: 12, fontWeight: '600', opacity: 0.9, textAlign: 'right' },
     hWhen: { fontSize: 12, opacity: 0.75, minWidth: 48, textAlign: 'right' },
 
     chevron: { fontSize: 16, fontWeight: '600', opacity: 0.6, marginLeft: -2 },
 
-    footer: { fontSize: 12, marginTop: 10, opacity: 0.8 },
+    footer: { fontSize: 12, marginTop: 10, opacity: 0.9 },
     note: {
       marginTop: 10,
       paddingTop: 10,

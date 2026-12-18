@@ -409,10 +409,10 @@ describe('1.7.0 → 2.0: Ready renders from 1.7.0 data', () => {
     const off = registerMarksUi({ openLogMarks: openLog, openRedoList: openRedo });
     const r = await renderScreen(HomeScreen);
     const t = texts(r);
-    const small = t.find((x) => /^1 of \d+ today · \d+ min$/.test(x));
+    const small = t.find((x) => /^1 of \d+ today · about \d+ min$/.test(x));
     expect(small).toBeTruthy();
     const title = t[t.indexOf(small!) + 1];
-    expect(title).toMatch(/^(Practise|Do) .* · about /);
+    expect(title).toMatch(/^(Practise|Do) /);
     await pressText(r, title);
     expect(mockNavigate).not.toHaveBeenCalledWith('Plan');
     expect(openLog).toHaveBeenCalledWith(expect.objectContaining({ entryPoint: 'ready' }));

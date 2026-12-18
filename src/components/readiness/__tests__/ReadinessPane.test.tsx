@@ -162,6 +162,25 @@ describe('ReadinessPane', () => {
     expect(t4.some((x) => x.includes('to see'))).toBe(false);
   });
 
+  it('"20 more" over 6 bars wraps to two lines instead of truncating, capped at 1.3× (QA R2, R3)', () => {
+    const ial: Subject = { ...subject, name: 'Edexcel International Maths' };
+    const { r } = render(
+      ['P1', 'P2', 'P3', 'P4', 'M1', 'S1'].map((id) => row(id.toLowerCase(), empty as never)),
+      ial,
+    );
+    const labels = r.root.findAllByType(Text).filter((n) => n.props.children === '20 more');
+    expect(labels).toHaveLength(6);
+    for (const l of labels) {
+      expect(l.props.numberOfLines).toBe(2);
+      expect(l.props.maxFontSizeMultiplier).toBe(1.3);
+      expect(Object.assign({}, ...[l.props.style].flat()).opacity).toBe(0.9);
+    }
+    const line = r.root
+      .findAllByType(Text)
+      .find((n) => n.props.children === 'Log 20 marks of P1 questions to see how ready you are')!;
+    expect(Object.assign({}, ...[line.props.style].flat()).opacity).toBe(0.9);
+  });
+
   it('every bar shows a "›" so it reads as tappable (compact: one at the end)', () => {
     expect(texts(render([row('p1'), row('p2')]).r)).toEqual(
       expect.arrayContaining(['P1 ›', 'P2 ›']),
