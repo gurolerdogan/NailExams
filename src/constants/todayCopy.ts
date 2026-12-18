@@ -147,3 +147,45 @@ export function todayItemText(item: TodayItem, model: MarksModel): TodayItemText
       };
   }
 }
+
+/** "about 25 min", "about 1h 30m". */
+const aboutTime = (mins: number) =>
+  mins >= 60 ? `about ${durationLabel(mins)}` : `about ${mins} min`;
+
+/**
+ * Next up on Ready: the item as one action with its time, "Do Q1–5 of Maths P1 Oct 2025 · about 25 min".
+ * Null when the paper or redo has gone since the list was made (same as todayItemText).
+ */
+export function nextUpTitle(item: TodayItem, model: MarksModel): string | null {
+  const row = paperRowFor(model, item);
+  if (!row) return null;
+  const paper = paperLabel(row);
+  const series = 'series' in item && item.series ? ` ${seriesLabel(item.series)}` : '';
+  const time = ` · ${aboutTime(item.minutes)}`;
+  switch (item.type) {
+    case 'redo': {
+      const redo = model.redoItems.find((r) => r.id === item.redoItemId);
+      if (!redo) return null;
+      const from = redo.series ? ` ${seriesLabel(redo.series)}` : '';
+      return redo.label.startsWith('Q')
+        ? `Redo ${redo.label} of ${paper}${from}${time}`
+        : `Redo ${paper}${from}, ${redo.label}${time}`;
+    }
+    case 'drill': {
+      const topic = topicChipLabels(row.topics).get(item.topicId);
+      return topic ? `Practise ${topic} (${paper})${time}` : null;
+    }
+    case 'timed':
+      return `Sit ${paper}${series} timed${time}`;
+    case 'find_level':
+      return !item.half
+        ? `Do ${paper}${series}${time}`
+        : item.upToQuestion
+          ? `Do Q1–${item.upToQuestion} of ${paper}${series}${time}`
+          : `Do the first half of ${paper}${series}${time}`;
+    case 'timing':
+      return `Do the last 3 questions of ${paper}${series} · ${item.minutes} min`;
+    case 'review':
+      return null;
+  }
+}

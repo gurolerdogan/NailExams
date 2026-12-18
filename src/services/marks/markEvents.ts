@@ -134,10 +134,3 @@ export function buildTodayActionStarted(input: { type: TodayActionType }): {
 export function buildPastPaperLinkOpened(input: { source: LinkSource }): { source: LinkSource } {
   return { source: oneOf(input.source, LINK_SOURCES, 'picker') };
 }
-
-/** `marks_migration_card` */
-export function buildMigrationCard(input: { action: 'log' | 'dismiss' }): {
-  action: 'log' | 'dismiss';
-} {
-  return { action: oneOf(input.action, ['log', 'dismiss'] as const, 'dismiss') };
-}

@@ -7,14 +7,11 @@ import { useTheme } from '../context/ThemeContext';
 import { useMarks } from '../components/readiness/useMarks';
 import EmptyState from '../components/EmptyState';
 import { logEvent } from '../services/logging/logEvent';
-import {
-  buildPastPaperLinkOpened,
-  buildTodayActionStarted,
-  type TodayActionType,
-} from '../services/marks/markEvents';
+import { buildPastPaperLinkOpened } from '../services/marks/markEvents';
 import { loadPlanConfig } from '../services/storage/planStorage';
 import { putOffTimed } from '../services/today/todayService';
-import { openLogMarks, openRedoList } from '../navigation/marksLauncher';
+import { openLogMarks } from '../navigation/marksLauncher';
+import { logTodayItem, openTodayRedo, startTodayTimer } from '../components/today/startTodayItem';
 import { TODAY_COPY as COPY, paperLabel, shortDay, todayItemText } from '../constants/todayCopy';
 import { getPastPaperLink } from '../data/pastPaperLinks';
 import { buildExamRows, examsToday } from '../utils/buildToday';
@@ -64,44 +61,9 @@ export default function PlanScreen() {
   if (!today || !model) return <View style={styles.container} />;
 
   const { plan, items, allDone } = today;
-  const started = (type: TodayActionType) =>
-    void logEvent('today_action_started', buildTodayActionStarted({ type }));
-
-  const logIt = (item: TodayItem) => {
-    if (item.type === 'review' || item.type === 'redo') return;
-    started(item.type);
-    const whole = item.type === 'timed' || (item.type === 'find_level' && !item.half);
-    openLogMarks({
-      entryPoint: 'today',
-      subjectId: item.subjectId,
-      paperId: item.paperId,
-      kind: whole ? 'paper' : 'quick',
-      ...(item.type === 'drill' ? { topicId: item.topicId } : {}),
-      ...('series' in item && item.series ? { series: item.series } : {}),
-    });
-  };
-
-  const openRedo = (item: TodayItem) => {
-    if (item.type === 'redo') started('redo');
-    openRedoList({ subjectId: item.subjectId, paperId: item.paperId });
-  };
-
-  const startTimer = (item: TodayItem) => {
-    if (item.type !== 'timed' && item.type !== 'timing') return;
-    started(item.type);
-    tabNav.navigate('Practice', {
-      screen: 'Session',
-      initial: false, // keep the Subjects list underneath, so leaving really closes the timer
-      params: {
-        mode: 'timed',
-        subjectId: item.subjectId,
-        paperId: item.paperId,
-        series: item.series,
-        ...(item.type === 'timing' ? { minutes: item.minutes } : {}),
-        returnTo: 'Plan',
-      },
-    });
-  };
+  const logIt = (item: TodayItem) => logTodayItem(item);
+  const openRedo = (item: TodayItem) => openTodayRedo(item);
+  const startTimer = (item: TodayItem) => startTodayTimer(item, tabNav);
 
   const linkFor = (item: TodayItem) => {
     const s = subjects.find((x) => x.id === item.subjectId);

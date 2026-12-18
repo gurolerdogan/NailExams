@@ -7,20 +7,17 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { useTheme } from '../context/ThemeContext';
 import { logEvent } from '../services/logging/logEvent';
-import { buildMigrationCard, buildTodayActionStarted } from '../services/marks/markEvents';
-import {
-  markMigrationCardSeen,
-  shouldShowMigrationCard,
-} from '../services/storage/marksCardStorage';
+import { markPercentNoteSeen, percentNoteSeen } from '../services/storage/readyNotesStorage';
 import { useMarks } from '../components/readiness/useMarks';
 import ReadinessPane from '../components/readiness/ReadinessPane';
 import WeeklyCardSheet, { weeklyMarks } from '../components/share/WeeklyCardSheet';
 import EmptyState from '../components/EmptyState';
+import { startTodayItem } from '../components/today/startTodayItem';
 import { openLogMarks, openRedoList } from '../navigation/marksLauncher';
 import { READY_COPY as COPY } from '../constants/readinessCopy';
-import { TODAY_COPY, paperLabel, todayItemText } from '../constants/todayCopy';
+import { TODAY_COPY, nextUpTitle, paperLabel } from '../constants/todayCopy';
 import { paperShortLabel } from '../data/paperMap';
-import { marksStats, type PaperMarks } from '../utils/marksReadiness';
+import { marksStats, redoList, type PaperMarks } from '../utils/marksReadiness';
 import { examsToday } from '../utils/buildToday';
 import { subjectDisplayName } from '../utils/subjectDisplay';
 import { isWeeklyCardDay, weekStartOf } from '../utils/weeklyCard';
@@ -30,7 +27,8 @@ import type { Theme } from '../themes';
 
 /**
  * Ready (Home): "how ready am I to nail each exam", from marks on real past-paper questions.
- * One pane per subject, one bar per paper, the first thing to do today, and + Log marks.
+ * Next up (starts the first open Today item), the redo list once anything is logged, one pane per
+ * subject with one bar per paper, and + Log marks. Spec: org/specs/2.0-beta/ready-ux-eval.md.
  * Spec: org/specs/2.0-beta/ux.md §2, §5.
  */
 export default function HomeScreen() {
@@ -41,21 +39,20 @@ export default function HomeScreen() {
   const styles = useMemo(() => createStyles(theme), [theme]);
   const { subjects, model, today, bySubject, loaded, loadCount } = useMarks({ withToday: true });
 
-  const [migrationCard, setMigrationCard] = useState(false);
   const [weeklyOpen, setWeeklyOpen] = useState(false);
+  /** null until read; true once the "62% = …" line was dismissed on this account. */
+  const [noteSeen, setNoteSeen] = useState<boolean | null>(null);
 
-  // Asked again whenever the marks change, so it goes as soon as something is logged.
   useFocusEffect(
     useCallback(() => {
       let live = true;
-      void shouldShowMigrationCard().then((show) => {
-        if (live) setMigrationCard(show);
+      void percentNoteSeen().then((seen) => {
+        if (live) setNoteSeen(seen);
       });
       return () => {
         live = false;
       };
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [model?.entries.length]),
+    }, []),
   );
 
   const visible = useMemo(() => (model?.papers ?? []).filter((r) => !r.hidden), [model]);
@@ -87,46 +84,51 @@ export default function HomeScreen() {
     });
   }, [loadCount, subjects.length, visible]);
 
-  // ── Next up + Today ───────────────────────────────────────────────────────
-  const openItems = useMemo(
-    () => (today?.items ?? []).filter((i) => !i.done && i.item.type !== 'review'),
+  // ── Next up: Today's first open item, started right here ──────────────────
+  const listed = useMemo(
+    () => (today?.items ?? []).filter((i) => i.item.type !== 'review'),
     [today],
   );
+  const openItems = listed.filter((i) => !i.done);
   const nextItem = openItems[0]?.item ?? null;
-  const nextText = nextItem && model ? todayItemText(nextItem, model) : null;
+  const nextTitle = nextItem && model ? nextUpTitle(nextItem, model) : null;
   const minutesLeft = openItems.reduce((n, i) => n + i.item.minutes, 0);
+  const nextSmall =
+    listed.length > 1
+      ? COPY.nextUpOf(listed.length - openItems.length + 1, listed.length, minutesLeft)
+      : COPY.nextUp;
 
   const onNextUp = () => {
-    if (!nextItem || !nextText) {
-      openLogMarks({ entryPoint: 'ready' });
-      return;
-    }
-    if (nextItem.type === 'redo') {
-      void logEvent('today_action_started', buildTodayActionStarted({ type: 'redo' }));
-      openRedoList({ subjectId: nextItem.subjectId, paperId: nextItem.paperId });
-      return;
-    }
-    tabNav.navigate('Plan');
+    if (nextItem && model) startTodayItem(nextItem, model, tabNav, 'ready');
   };
 
+  /** Nothing to start: one quiet line about the day instead of a second "Log marks" button. */
   const satToday = model ? examsToday(model).map(paperLabel) : [];
-  const todayLine = !today
-    ? null
-    : satToday.length > 0 && openItems.length === 0
-      ? TODAY_COPY.examDay(satToday)
-      : today.plan.kind === 'rest'
-        ? TODAY_COPY.restDay
-        : today.allDone
-          ? TODAY_COPY.allDone
-          : openItems.length > 0
-            ? TODAY_COPY.ready(openItems.length, minutesLeft)
+  const dayLine =
+    !today || nextTitle
+      ? null
+      : satToday.length > 0
+        ? TODAY_COPY.examDay(satToday)
+        : today.plan.kind === 'rest'
+          ? TODAY_COPY.restDay
+          : today.allDone
+            ? TODAY_COPY.allDone
             : null;
 
-  const answerMigrationCard = (action: 'log' | 'dismiss') => {
-    setMigrationCard(false);
-    void markMigrationCardSeen();
-    void logEvent('marks_migration_card', buildMigrationCard({ action }));
-    if (action === 'log') openLogMarks({ entryPoint: 'ready' });
+  // ── Redo list, once anything has been logged ──────────────────────────────
+  const redos = useMemo(() => (model ? redoList(model) : null), [model]);
+  const showRedoRow = !!model && model.entries.length > 0 && !!redos;
+
+  // ── "62% = …", once: the first bar (Ready's order) that shows a % ─────────
+  const noteRow =
+    noteSeen === false
+      ? (bySubject
+          .flatMap((s) => s.rows)
+          .find((r) => !r.hidden && r.state === 'shown' && r.percent != null) ?? null)
+      : null;
+  const dismissNote = () => {
+    setNoteSeen(true);
+    void markPercentNoteSeen();
   };
 
   // ── Weekly "show someone" card ────────────────────────────────────────────
@@ -175,37 +177,45 @@ export default function HomeScreen() {
           />
         ) : (
           <>
-            {/* ── Once, for students who used the app before marks ── */}
-            {migrationCard && (
-              <View style={styles.card}>
-                <Text style={styles.cardTitle}>{COPY.migrationTitle}</Text>
-                <Text style={styles.cardBody}>{COPY.migrationBody}</Text>
-                <View style={styles.cardActions}>
-                  <Pressable
-                    style={styles.smallBtn}
-                    onPress={() => answerMigrationCard('log')}
-                    accessibilityRole="button"
-                  >
-                    <Text style={styles.smallBtnText}>{COPY.migrationCta}</Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => answerMigrationCard('dismiss')}
-                    hitSlop={10}
-                    accessibilityRole="button"
-                  >
-                    <Text style={styles.link}>{COPY.migrationDismiss}</Text>
-                  </Pressable>
-                </View>
-              </View>
+            {/* ── Next up: above the panes, so it is on first paint on an SE ── */}
+            {loaded && nextTitle && (
+              <Pressable
+                style={styles.primaryBtn}
+                onPress={onNextUp}
+                accessibilityRole="button"
+                accessibilityLabel={COPY.nextUpA11y(nextTitle, nextSmall)}
+              >
+                <Text style={styles.primaryBtnText}>{nextSmall}</Text>
+                <Text style={styles.primaryBtnSub} numberOfLines={3}>
+                  {nextTitle}
+                </Text>
+              </Pressable>
+            )}
+            {loaded && dayLine && (
+              <Pressable
+                style={styles.row}
+                onPress={() => tabNav.navigate('Plan')}
+                accessibilityRole="button"
+              >
+                <Text style={[styles.todayText, styles.rowText]}>{dayLine}</Text>
+                <Text style={styles.chevron}>›</Text>
+              </Pressable>
             )}
 
-            {/* ── Next up: above the panes, so it is on first paint on an SE ── */}
-            {loaded && (
-              <Pressable style={styles.primaryBtn} onPress={onNextUp} accessibilityRole="button">
-                <Text style={styles.primaryBtnText}>{COPY.nextUp}</Text>
-                <Text style={styles.primaryBtnSub} numberOfLines={2}>
-                  {nextText?.title ?? COPY.logMarks}
-                </Text>
+            {/* ── Redo list: the "win back" half of the loop, once anything is logged ── */}
+            {loaded && showRedoRow && redos && (
+              <Pressable
+                style={styles.row}
+                onPress={() => openRedoList()}
+                accessibilityRole="button"
+              >
+                <View style={styles.rowText}>
+                  <Text style={styles.rowTitle}>
+                    {COPY.redoRow(redos.due.length, redos.comingUp.length)}
+                  </Text>
+                  <Text style={styles.rowBody}>{COPY.redoRowBody}</Text>
+                </View>
+                <Text style={styles.chevron}>›</Text>
               </Pressable>
             )}
 
@@ -257,6 +267,8 @@ export default function HomeScreen() {
                     stackNav.navigate('ExamDetail', { subjectId: r.subjectId, paperId: r.paper.id })
                   }
                   onPressBoard={() => tabNav.navigate('Settings', { screen: 'EditSubjects' })}
+                  percentNoteFor={noteRow && noteRow.subjectId === s.subject.id ? noteRow : null}
+                  onPercentNoteDone={dismissNote}
                   onPressHeader={() =>
                     tabNav.navigate('Practice', {
                       screen: 'PracticeHome',
@@ -265,20 +277,6 @@ export default function HomeScreen() {
                   }
                 />
               ))}
-
-            {/* ── Today, one line ── */}
-            {todayLine && (
-              <Pressable
-                style={styles.row}
-                onPress={() => tabNav.navigate('Plan')}
-                accessibilityRole="button"
-              >
-                <Text style={[styles.todayText, styles.rowText]}>{todayLine}</Text>
-                {openItems.length > 0 && today?.plan.kind !== 'rest' && (
-                  <Text style={styles.link}>{TODAY_COPY.readyStart}</Text>
-                )}
-              </Pressable>
-            )}
           </>
         )}
       </ScrollView>
@@ -321,26 +319,6 @@ function createStyles(theme: Theme) {
     },
     metaLine: { fontSize: 13, fontWeight: '500', color: theme.colors.textSecondary, marginTop: 4 },
     metaSpacer: { height: 14 },
-
-    card: {
-      backgroundColor: theme.colors.cardBg,
-      borderRadius: theme.radii.card,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
-      padding: 14,
-      marginBottom: 12,
-    },
-    cardTitle: { fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary },
-    cardBody: { fontSize: 13, lineHeight: 18, color: theme.colors.textSecondary, marginTop: 4 },
-    cardActions: { flexDirection: 'row', alignItems: 'center', gap: 18, marginTop: 12 },
-    smallBtn: {
-      backgroundColor: theme.colors.buttonPrimaryBg,
-      borderRadius: theme.radii.button,
-      paddingHorizontal: 16,
-      paddingVertical: 10,
-    },
-    smallBtnText: { fontSize: 14, fontWeight: '600', color: theme.colors.buttonPrimaryText },
-    link: { fontSize: 14, fontWeight: '600', color: theme.colors.accent },
 
     primaryBtn: {
       backgroundColor: theme.colors.buttonPrimaryBg,
