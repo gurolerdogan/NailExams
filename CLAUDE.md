@@ -57,6 +57,24 @@ topic sessions. Sections below marked "(pre-beta)" describe code and data that a
   itself is unchanged), log it, or stop.
 - **Edit subjects**: `saveSubjects()` deletes the marks of subjects that are gone, so a removal or board switch with
   marks, ratings or blurts always asks first. Being in the old plan no longer blocks removal.
+- **Ready (build 11, spec `org/specs/2.0-beta/ready-ux-eval.md`)**: Next up = Today's first open
+  non-review item, started in place through `components/today/startTodayItem.ts` (same main action
+  as its Today card, shared with PlanScreen: redo → redo list, timed/timing → timer with
+  `returnTo: 'Plan'`, rest → log sheet; fires `today_action_started`). Small line "1 of 3 today · 45 min",
+  title from `nextUpTitle()` ("Do Q1–5 of Maths P1 Oct 2025 · about 25 min"). Nothing to start → one
+  day line (rest / all done / exam day), never a second Log marks. "Redo list · n ready · n coming up"
+  under it once anything is logged (`openRedoList()`, whole list). No "Today: n things" line.
+- **Bars**: no % yet → progress "12/20" (available / `PAPER_EVIDENCE`), one pane line for the paper
+  closest to a % ("8 more marks of P1 to see your %", empty: "Log 20 marks of P1 questions to see how
+  ready you are"), "›" by each bar. Exam detail and a11y labels say the same. The first % on Ready
+  gets one dismissible "62% = marks you got on …" line (`readyNotesStorage`, `NE_PERCENT_NOTE_SEEN_V1`).
+- **Walkthrough**: once, over the tabs after onboarding (not before sign-in), device key
+  `NE_WALKTHROUGH_V2_DONE` (unscoped: sign-out and wipes keep it; old `NE_WALKTHROUGH_DONE` unread).
+  Notification taps and the running-paper question wait for it. The build 9–10 "runs on marks" card and
+  `marks_migration_card` are gone (`NE_MARKS_CARD_SEEN_V1` kept in STORAGE_KEYS only for wipes).
+- **Subjects**: "felt n/5" and the blurt line only on topics with no marks; topic sheet = Log marks,
+  with Blurt it + Rate how it feels behind one "More" link.
+- **Plain words**: "Practise · X", "First go · P1", "Where you drop the most", "which year?". Keep "Banked".
 - **Analytics**: marks events only through `services/marks/markEvents.ts` builders (counts and buckets).
 - Copy: `readinessCopy.ts`, `todayCopy.ts`, `subjectsCopy.ts`, `sessionCopy.ts`, `marksCopy.ts`.
 
@@ -156,6 +174,7 @@ src/
                       # subjectPicks.ts (pure: picks, caps, diffSubjects, plan/profile clean-up, copy)
     readiness/        # 2.0: ReadinessPane (one subject pane, bar per paper; compact when 1 paper),
                       # useReadiness() (topics + profile → per-subject PaperReadiness rows, on focus)
+    today/            # build 11: startTodayItem.ts — a Today item's main action (Today cards + Ready's Next up)
     PrimaryButton.tsx
     AuthInput.tsx
     LoadingScreen.tsx
@@ -374,7 +393,8 @@ NE_ONBOARDING_DONE  NE_STORAGE_VERSION  NE_LOGS_V1
 NE_ATTEMPTS_V1      NE_PLAN_V1          NE_PLAN_SETTINGS_V1
 NE_NOTIF_SETTINGS_V1   NE_REVIEW_PROMPTED   NE_WEEKLY_GOAL_V1 (deprecated — no longer written)
 NE_BADGES_SEEN_V1   NE_PROGRESS_SHARED   NE_REMINDER_STATE_V1 (1.8: reminder fire times for back-off)
-NE_BLURTS_V1 (2.0)
+NE_BLURTS_V1 (2.0)  NE_PERCENT_NOTE_SEEN_V1 (build 11)
+Device-level, outside STORAGE_KEYS: NE_WALKTHROUGH_V2_DONE (build 11), theme
 ```
 
 `NE_PLAN_SETTINGS_V1` stores `PlanConfig` including `studyDays`. Weekly goal is derived at runtime as `topicsPerDay × studyDays.length` — not stored separately.
