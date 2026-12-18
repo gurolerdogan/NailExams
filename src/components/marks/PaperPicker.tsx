@@ -60,6 +60,9 @@ function ChipRow({
   );
 }
 
+/** "Oct 2025" and what its two links open. */
+export type PdfLinks = { series: string; onPaper: () => void; onScheme: () => void };
+
 type Props = {
   ctx: LogContext;
   draft: LogDraft;
@@ -68,6 +71,8 @@ type Props = {
   onSource: (source: EvidenceSource, series?: string) => void;
   /** Absent = no past-paper page for this subject. */
   onOpenPapers?: () => void;
+  /** The picked series' own PDFs, when we have them: shown instead of the subject's page. */
+  pdfLinks?: PdfLinks;
   onDone: () => void;
 };
 
@@ -78,6 +83,7 @@ export default function PaperPicker({
   onPaper,
   onSource,
   onOpenPapers,
+  pdfLinks,
   onDone,
 }: Props) {
   const papers = visiblePapers(ctx);
@@ -143,8 +149,30 @@ export default function PaperPicker({
             </View>
           </>
         )}
-        {onOpenPapers && (
-          <Button kind="text" label={COPY.openPapers} onPress={onOpenPapers} style={styles.link} />
+        {pdfLinks ? (
+          <View style={styles.pair}>
+            <Button
+              kind="text"
+              label={COPY.openPaper(pdfLinks.series)}
+              onPress={pdfLinks.onPaper}
+              style={styles.link}
+            />
+            <Button
+              kind="text"
+              label={COPY.markScheme}
+              onPress={pdfLinks.onScheme}
+              style={styles.link}
+            />
+          </View>
+        ) : (
+          onOpenPapers && (
+            <Button
+              kind="text"
+              label={COPY.openPapers}
+              onPress={onOpenPapers}
+              style={styles.link}
+            />
+          )
         )}
       </ScrollView>
       <Button label={COPY.done} onPress={onDone} dimmed={!row} style={styles.done} />
@@ -159,5 +187,6 @@ const styles = StyleSheet.create({
   chipRow: { gap: 8, paddingRight: 20 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   link: { alignSelf: 'flex-start', paddingHorizontal: 0, marginTop: 4 },
+  pair: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20 },
   done: { marginTop: 10 },
 });

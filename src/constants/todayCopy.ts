@@ -50,6 +50,9 @@ export const TODAY_COPY = {
   startTimer: 'Start timer',
   redoIt: 'Open redo',
   openPapers: 'Open past papers ↗',
+  /** "Oct 2025" → the exact question paper on the board's site. */
+  openPaper: (series: string) => `Open the ${series} paper ↗`,
+  markScheme: 'Mark scheme ↗',
   notNow: 'Not now',
   notNowA11y: 'Not now. Swap this paper for shorter work today',
   notNowHint:

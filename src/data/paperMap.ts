@@ -2388,7 +2388,7 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       totalMarks: 75,
       questionCount: 8,
       seriesPattern: 'ial',
-      firstSeries: '2020-06',
+      firstSeries: '2020-01',
       topics: [
         'M2: Kinematics — projectiles and variable acceleration',
         'M2: Centres of mass — rods, laminas and frameworks',
@@ -2404,7 +2404,7 @@ export const PAPER_MAP: Record<string, Paper[]> = {
       durationMins: 90,
       totalMarks: 75,
       seriesPattern: 'ial',
-      firstSeries: '2020-06',
+      firstSeries: '2020-01',
       topics: [
         'M3: Further kinematics — acceleration as a function of time or displacement',
         "M3: Elastic strings and springs — Hooke's law and elastic energy",

@@ -77,6 +77,11 @@ topic sessions. Sections below marked "(pre-beta)" describe code and data that a
 - **Subjects**: "felt n/5" and the blurt line only on topics with no marks; topic sheet = Log marks,
   with Blurt it + Rate how it feels behind one "More" link.
 - **Plain words**: "Practise · X", "First go · P1", "Where you drop the most", "which year?". Keep "Banked".
+- **Past-paper PDFs** (`data/paperPdfs.ts`, read via `pastPaperLinks.ts` `getPaperPdfs`): exact Pearson question
+  paper + mark scheme per paper id and series, IAL Maths/Further Maths only (standard papers, Jan 2020 – Oct 2025,
+  Pearson's public `/content/dam/pdf/` folder only — never `/secure/`, never third-party copies). A paper with a list
+  is only suggested series from it (`suggestSeries`); others keep the 12-month rule. Shown on Today cards, the log
+  sheet, redo cards and the timed paper screen; everything else falls back to the subject's past-papers page.
 - **Analytics**: marks events only through `services/marks/markEvents.ts` builders (counts and buckets).
 - Copy: `readinessCopy.ts`, `todayCopy.ts`, `subjectsCopy.ts`, `sessionCopy.ts`, `marksCopy.ts`.
 

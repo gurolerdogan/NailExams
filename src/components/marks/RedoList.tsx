@@ -5,7 +5,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { REDO_COPY as COPY, LOG_COPY, TOAST_COPY } from '../../constants/marksCopy';
 import { redoDetail } from '../../constants/todayCopy';
 import { paperKey } from '../../data/paperMap';
-import { getPastPaperLink } from '../../data/pastPaperLinks';
+import { getPaperPdfs, getPastPaperLink } from '../../data/pastPaperLinks';
 import type { RedoListParams } from '../../navigation/marksLauncher';
 import { logEvent } from '../../services/logging/logEvent';
 import {
@@ -253,11 +253,13 @@ function RedoCard({
   const title = itemTitle(ctx, item);
   const progress = redoProgress(item);
   const subject = ctx.subjects.find((s) => s.id === item.subjectId);
-  const link = subject && getPastPaperLink(subject.examLevel, subject.name);
+  // The exact paper and mark scheme when we have them, else the subject's past-papers page.
+  const pdfs = getPaperPdfs(item.paperId, item.series);
+  const link = pdfs?.qp ?? (subject && getPastPaperLink(subject.examLevel, subject.name));
 
-  const openPaper = () => {
+  const open = (url: string) => {
     void logEvent('past_paper_link_opened', buildPastPaperLinkOpened({ source: 'redo' }));
-    if (link) void Linking.openURL(link).catch(() => {});
+    void Linking.openURL(url).catch(() => {});
   };
 
   return (
@@ -303,7 +305,16 @@ function RedoCard({
             kind="text"
             label={COPY.openPaper}
             a11yLabel={COPY.a11y(COPY.openPaper, title)}
-            onPress={openPaper}
+            onPress={() => open(link)}
+            style={styles.link}
+          />
+        )}
+        {pdfs && (
+          <Button
+            kind="text"
+            label={COPY.markScheme}
+            a11yLabel={COPY.a11y(COPY.markScheme, title)}
+            onPress={() => open(pdfs.ms)}
             style={styles.link}
           />
         )}

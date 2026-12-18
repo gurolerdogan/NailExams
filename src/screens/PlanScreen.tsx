@@ -13,10 +13,11 @@ import { putOffTimed } from '../services/today/todayService';
 import { openLogMarks } from '../navigation/marksLauncher';
 import { logTodayItem, openTodayRedo, startTodayTimer } from '../components/today/startTodayItem';
 import { TODAY_COPY as COPY, paperLabel, shortDay, todayItemText } from '../constants/todayCopy';
-import { getPastPaperLink } from '../data/pastPaperLinks';
+import { getPaperPdfs, getPastPaperLink } from '../data/pastPaperLinks';
 import { buildExamRows, examsToday } from '../utils/buildToday';
 import { paperRowFor } from '../utils/marksReadiness';
 import { DEFAULT_STUDY_DAYS } from '../utils/studyDays';
+import { seriesLabel } from '../utils/series';
 import type { TodayItem } from '../types/today';
 import type { AppTabParamList } from '../navigation/TabNavigator';
 import type { Theme } from '../themes';
@@ -119,6 +120,8 @@ export default function PlanScreen() {
       );
     const timer = item.type === 'timed' || item.type === 'timing';
     const link = item.type === 'redo' || item.type === 'review' ? undefined : linkFor(item);
+    const series = 'series' in item ? item.series : undefined;
+    const pdfs = link ? getPaperPdfs(item.paperId, series) : undefined;
     return (
       <View key={item.id} style={styles.card}>
         <View style={styles.cardHead}>
@@ -164,15 +167,26 @@ export default function PlanScreen() {
           )}
         </View>
         {item.type === 'timed' && <Text style={styles.hint}>{COPY.notNowHint}</Text>}
-        {link && (
-          <Pressable
-            onPress={() => openLink(link)}
-            hitSlop={8}
-            style={styles.linkRow}
-            accessibilityRole="link"
-          >
-            <Text style={styles.link}>{COPY.openPapers}</Text>
-          </Pressable>
+        {pdfs && series ? (
+          <View style={[styles.linkRow, styles.linkPair]}>
+            <Pressable onPress={() => openLink(pdfs.qp)} hitSlop={8} accessibilityRole="link">
+              <Text style={styles.link}>{COPY.openPaper(seriesLabel(series))}</Text>
+            </Pressable>
+            <Pressable onPress={() => openLink(pdfs.ms)} hitSlop={8} accessibilityRole="link">
+              <Text style={styles.link}>{COPY.markScheme}</Text>
+            </Pressable>
+          </View>
+        ) : (
+          link && (
+            <Pressable
+              onPress={() => openLink(link)}
+              hitSlop={8}
+              style={styles.linkRow}
+              accessibilityRole="link"
+            >
+              <Text style={styles.link}>{COPY.openPapers}</Text>
+            </Pressable>
+          )
         )}
       </View>
     );
@@ -343,6 +357,7 @@ function createStyles(theme: Theme) {
     btnQuietText: { color: theme.colors.textPrimary },
     hint: { fontSize: 12, lineHeight: 17, color: theme.colors.textSecondary, marginTop: 10 },
     linkRow: { alignSelf: 'flex-start', marginTop: 12 },
+    linkPair: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, rowGap: 8 },
 
     sectionHeader: {
       fontSize: 12,

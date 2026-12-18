@@ -81,6 +81,9 @@ export const LOG_COPY = {
   paperRow: 'Paper',
   seriesRow: 'Which year',
   openPapers: 'Open past papers ↗',
+  /** "Oct 2025" → the exact question paper on the board's site. */
+  openPaper: (series: string) => `Open the ${series} paper ↗`,
+  markScheme: 'Mark scheme ↗',
   done: 'Done',
 
   total: 'Total',
@@ -160,6 +163,7 @@ export const REDO_COPY = {
   step: (i: number, n: number) => `Redo ${i} of ${n}`,
   retry: (n: number) => `Try ${n}`,
   openPaper: 'Open paper ↗',
+  markScheme: 'Mark scheme ↗',
   full: 'Got full marks',
   some: 'Dropped some',
   notNow: 'Not now',
