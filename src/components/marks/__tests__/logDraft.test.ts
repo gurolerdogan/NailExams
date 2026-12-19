@@ -1,3 +1,4 @@
+import type { Subject } from '../../../types/models';
 import type { MarkEntry } from '../../../types/marks';
 import type { TodayItem } from '../../../types/today';
 import type { LogMarksParams } from '../../../navigation/marksLauncher';
@@ -12,6 +13,7 @@ import {
   MATHS,
   model,
   TOPICS,
+  topicsOf,
   TRIG,
 } from '../../../utils/__tests__/marksFixture';
 import {
@@ -67,6 +69,19 @@ describe('defaults for a new log', () => {
       outOf: '',
       tags: [],
     });
+  });
+
+  it('starts on sample papers for a subject nobody has sat yet', () => {
+    const cs: Subject = { ...MATHS, id: 'cs', name: 'Edexcel International Computer Science' };
+    const c: LogContext = {
+      model: model({ subjects: [cs], topics: topicsOf(cs), examDates: [] }),
+      subjects: [cs],
+      topics: topicsOf(cs),
+      entries: [],
+    };
+    const d = setPaper(c, open(c), paper(c, 'wcp01'));
+    expect(d).toMatchObject({ subjectId: 'cs', paperId: 'wcp01', source: 'specimen' });
+    expect(d.series).toBeUndefined();
   });
 
   it("prefers Today's first item once the last log is over 3 hours old", () => {

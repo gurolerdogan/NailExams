@@ -12,7 +12,7 @@ import { paperShortLabel } from '../../data/paperMap';
 import { SOURCE_LABEL } from '../../constants/marksCopy';
 import { validateMarks, type MarksError } from '../../services/marks/marksService';
 import { paperRowFor, type MarksModel, type PaperMarks } from '../../utils/marksReadiness';
-import { seriesLabel, suggestSeries } from '../../utils/series';
+import { seriesLabel, seriesOptions, suggestSeries } from '../../utils/series';
 import { subjectDisplayName } from '../../utils/subjectDisplay';
 
 /** What the log sheet is editing, and the rules for its defaults. Pure: no storage, no React. */
@@ -163,6 +163,9 @@ function defaultSource(ctx: LogContext, row: PaperMarks): Pick<LogDraft, 'source
   const logs = logsFor(ctx.entries, row.subjectId, row.paper.id);
   const last = logs[0];
   const whole = new Set(logs.flatMap((e) => (e.kind === 'paper' && e.series ? [e.series] : [])));
+  // A new spec with no sitting yet only has sample papers.
+  if (!last && seriesOptions(row.paper, ctx.model.todayISO).length === 0)
+    return { source: 'specimen', series: undefined };
   const suggested = {
     source: 'past_paper' as const,
     series: suggestSeries(row.paper, whole, ctx.model.todayISO),

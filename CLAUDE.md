@@ -165,7 +165,7 @@ src/
                           # Reviewed vs board specs 2026-11-28; optional-route subjects list ONE common route
                           # Seeds topics only when a subject is added — editing it never changes existing users' topics
                           # exports: GCSE_SUBJECT_GROUPS, ALEVEL_SUBJECT_GROUPS, *_SUBJECT_PRESETS
-                          # 2.0: + 9 Pearson Edexcel International A Level (IAL) subjects, group
+                          # 2.0: + 10 Pearson Edexcel International A Level (IAL) subjects, group
                           # 'Pearson Edexcel International' (4th A-Level group), names "Edexcel International …",
                           # topics written unit by unit with the unit code as prefix ("P1: …", "U4: …")
     paperMap.ts           # 2.0: PAPER_MAP (A-Level only) subjectName → Paper[] { id, name, short, durationMins?,

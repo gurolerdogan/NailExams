@@ -271,6 +271,9 @@ const PAST_PAPER_LINKS: Record<ExamLevel, Record<string, string>> = {
       'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/accounting-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
     'Edexcel International Psychology':
       'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/psychology-2015.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FExam-materials',
+    // First exams June 2027: until then Pearson only has sample papers. Switch to Exam-materials after.
+    'Edexcel International Computer Science':
+      'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/computer-science-2026.coursematerials.html#filterQuery=category:Pearson-UK:Category%2FSpecification-and-sample-assessments',
   },
 };
 
