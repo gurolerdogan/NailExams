@@ -105,7 +105,7 @@ describe('logs and their redo items', () => {
     const { entry: e, redo } = await addMarkEntry({
       ...draft({
         earned: 26,
-        questions: ` ${'x'.repeat(40)} `,
+        questions: ` ${'x'.repeat(80)} `,
         source: 'mock',
         topicTags: [{ topicId: CHAIN, lost: 0 }],
       }),
@@ -113,7 +113,7 @@ describe('logs and their redo items', () => {
     });
     expect(redo).toEqual([]);
     expect(e.topicTags).toEqual([{ topicId: CHAIN, lost: 0 }]);
-    expect(e.questions).toHaveLength(20);
+    expect(e.questions).toHaveLength(60);
     expect(e).not.toHaveProperty('series'); // mocks have none
     expect(e).not.toHaveProperty('extra');
     await expect(addMarkEntry(draft({ earned: 27 }))).rejects.toThrow('got_over');

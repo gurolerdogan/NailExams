@@ -26,7 +26,10 @@ import {
  */
 
 export const MAX_AVAILABLE = 200;
-export const MAX_QUESTIONS_LEN = 20;
+/** "Q1, 3, 5, …" of a 26-question paper, every other one picked, still fits. */
+export const MAX_QUESTIONS_LEN = 60;
+/** Typed by hand (papers whose questions we don't have). */
+export const MAX_TYPED_QUESTIONS_LEN = 20;
 export const MAX_Q_LEN = 6;
 
 export type MarksError = 'got_over' | 'out_of_zero' | 'out_of_max' | 'missing';

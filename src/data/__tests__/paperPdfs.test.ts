@@ -76,10 +76,12 @@ describe('getPaperPdfs', () => {
     expect(getPaperPdfs('9pl0-03', '2025-06')?.qp).toMatch(/9pl0-3a-que/);
   });
 
-  it('covers every Pearson International A Level unit in the app', () => {
+  it('covers every Pearson International A Level unit that has been sat', () => {
     const ial = Object.entries(PAPER_MAP)
       .filter(([subject]) => subject.startsWith('Edexcel International'))
-      .flatMap(([, papers]) => papers.map((p) => p.id));
+      .flatMap(([, papers]) => papers)
+      .filter((p) => seriesOptions(p, TODAY).length > 0)
+      .map((p) => p.id);
     expect(ial.filter((id) => !PAPER_PDFS[id])).toEqual([]);
   });
 

@@ -44,6 +44,9 @@ export function logTodayItem(item: TodayItem, from: StartedFrom = 'today'): void
     kind: whole ? 'paper' : 'quick',
     ...(item.type === 'drill' ? { topicId: item.topicId } : {}),
     ...('series' in item && item.series ? { series: item.series } : {}),
+    ...(item.type === 'find_level' && item.half && item.upToQuestion
+      ? { questions: `Q1–${item.upToQuestion}` }
+      : {}),
   });
 }
 

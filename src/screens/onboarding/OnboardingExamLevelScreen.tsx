@@ -18,14 +18,14 @@ const LEVELS: {
     label: 'GCSE',
     value: 'GCSE',
     age: 'Ages 14–16 · Year 10 & 11',
-    subjects: '61 subjects',
+    subjects: '57 subjects',
     desc: 'AQA · Edexcel · OCR — Maths, Sciences, English, Languages, Humanities and more',
   },
   {
     label: 'A Level',
     value: 'A_LEVEL',
     age: 'Ages 16–18 · Year 12 & 13',
-    subjects: '74 subjects',
+    subjects: '73 subjects',
     desc: 'AQA · Edexcel · OCR — Sciences, Maths, Humanities, Languages, Social Sciences and more',
   },
 ];

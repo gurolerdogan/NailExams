@@ -36,6 +36,7 @@ import {
   scheduleStudyReminder,
 } from '../services/notifications/notificationService';
 import { learnUsualMinutes, remindersAreOver } from '../services/notifications/reminderSchedule';
+import { replayReadyTour } from '../navigation/readyTour';
 import { reminderRowState, type NotifPermission } from '../utils/reminderRow';
 import { usePlus } from '../context/PlusContext';
 import { totalWonBack } from '../utils/marksReadiness';
@@ -564,6 +565,17 @@ export default function SettingsScreen({ navigation }: Props) {
         {/* ── Study section ── */}
         <Text style={styles.sectionLabel}>Study</Text>
         <View style={styles.menuGroup}>
+          <MenuRow
+            icon="👋"
+            iconBg="#EEEDFE"
+            label="Show me around"
+            onPress={() => {
+              replayReadyTour();
+              navigation.getParent()?.navigate('Home', { screen: 'HomeMain' });
+            }}
+            styles={styles}
+          />
+          <View style={styles.menuDivider} />
           <MenuRow
             icon="📚"
             iconBg="#EAF3DE"

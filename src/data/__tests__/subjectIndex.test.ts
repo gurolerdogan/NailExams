@@ -179,12 +179,13 @@ describe('real A-Level catalogue with IAL (R0)', () => {
   const al = getSubjectIndex('A_LEVEL');
   const ialSubjects = al.filter((e) => e.boards.some((b) => b.board === 'Edexcel International'));
 
-  it('the 9 IAL subjects carry an Edexcel International board, listed last', () => {
+  it('the 10 IAL subjects carry an Edexcel International board, listed last', () => {
     expect(ialSubjects.map((e) => e.subject)).toEqual([
       'Accounting',
       'Biology',
       'Business',
       'Chemistry',
+      'Computer Science',
       'Economics',
       'Further Maths',
       'Maths',
@@ -201,7 +202,7 @@ describe('real A-Level catalogue with IAL (R0)', () => {
     ]);
   });
 
-  it('Accounting is the only IAL-only subject; search "ial" finds all 9', () => {
+  it('Accounting is the only IAL-only subject; search "ial" finds all 10', () => {
     expect(al.filter(isInternationalOnly).map((e) => e.subject)).toEqual(['Accounting']);
     expect(searchSubjects('A_LEVEL', 'ial').map((e) => e.subject)).toEqual(
       ialSubjects.map((e) => e.subject),

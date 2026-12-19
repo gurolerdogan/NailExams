@@ -13,6 +13,8 @@ export type LogMarksParams = {
   topicId?: string;
   /** 'YYYY-MM', e.g. from a timed-paper item. */
   series?: string;
+  /** Questions to start with, e.g. "Q1–5" from a Today item. */
+  questions?: string;
   /** 'paper' opens the whole-paper screen (timed, find_level). Default 'quick'. */
   kind?: 'quick' | 'paper';
   /** A log to edit. */
