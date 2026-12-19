@@ -23,8 +23,8 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 jest.mock('../../../context/ThemeContext', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { THEME_REGISTRY } = require('../../../themes');
-  return { useTheme: () => ({ theme: THEME_REGISTRY[0] }) };
+  const { defaultTheme } = require('../../../themes');
+  return { useTheme: () => ({ theme: defaultTheme }) };
 });
 
 let r: ReactTestRenderer;
@@ -65,11 +65,11 @@ afterEach(() => {
 });
 jest.setTimeout(30_000);
 
-it('starts with the bars, and a tap on the lit bar moves on', async () => {
+it('starts with a paper card, and a tap on the lit card moves on', async () => {
   expect(texts()).toEqual([]);
   await show(offer());
   expect(texts()).toContain(TOUR_COPY.bar.title);
-  expect(TOUR_COPY.bar.body).toContain('Tap a bar');
+  expect(TOUR_COPY.bar.body).toContain('Tap a card');
   act(() => r.root.findAll((n) => n.props.testID === 'ready-tour-target')[0].props.onPress());
   await settle();
   expect(texts()).toContain(TOUR_COPY.log.title);

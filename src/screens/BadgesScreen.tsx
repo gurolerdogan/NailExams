@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 
+import { Text } from '../components/ui/Text';
 import { useTheme } from '../context/ThemeContext';
 import {
   BADGE_CATALOG,
@@ -16,10 +17,10 @@ import type { Theme } from '../themes';
 
 const TIER_COLORS: Record<BadgeTier, { bg: string; text: string }> = {
   Bronze: { bg: '#EAF3DE', text: '#27500A' },
-  Silver: { bg: '#F4F4F6', text: '#3C3C43' },
+  Silver: { bg: '#F5F7F2', text: '#3C3C43' },
   Gold: { bg: '#FAEEDA', text: '#633806' },
   Special: { bg: '#EEEDFE', text: '#3C3489' },
-  Hidden: { bg: '#F4F4F6', text: '#888' },
+  Hidden: { bg: '#F5F7F2', text: '#888' },
 };
 
 function createStyles(theme: Theme) {

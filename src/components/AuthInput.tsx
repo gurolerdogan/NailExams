@@ -1,5 +1,7 @@
 import React from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text, TextInput } from './ui/Text';
+import { defaultTheme } from '../themes';
 
 type Props = {
   label: string;
@@ -27,6 +29,7 @@ export default function AuthInput({
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
+        placeholderTextColor={c.textMuted}
         secureTextEntry={secureTextEntry}
         keyboardType={keyboardType}
         autoCapitalize={autoCapitalize}
@@ -37,8 +40,18 @@ export default function AuthInput({
   );
 }
 
+const c = defaultTheme.colors;
 const styles = StyleSheet.create({
-  wrap: { marginBottom: 12 },
-  label: { marginBottom: 6, fontSize: 14, fontWeight: '600' },
-  input: { borderWidth: 1, borderRadius: 10, padding: 10, fontSize: 16 },
+  wrap: { marginBottom: 14 },
+  label: { marginBottom: 7, fontSize: 15, fontWeight: '600', color: c.textPrimary },
+  input: {
+    backgroundColor: c.inputBg,
+    borderColor: c.inputBorder,
+    color: c.inputText,
+    borderWidth: 1,
+    borderRadius: defaultTheme.radii.input,
+    paddingHorizontal: 16,
+    paddingVertical: 15,
+    fontSize: 16,
+  },
 });

@@ -1,17 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  AccessibilityInfo,
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { AccessibilityInfo, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Text } from '../ui/Text';
 import { useTheme } from '../../context/ThemeContext';
 import { TOUR_COPY as COPY } from '../../constants/readinessCopy';
+import { PLUS_LIFT, PLUS_SIZE, TAB_BAR_HEIGHT } from '../../navigation/tabBarMetrics';
 import {
   endReplay,
   onReadyTourChanged,
@@ -23,8 +18,6 @@ import {
 
 const DIM = 'rgba(0,0,0,0.72)';
 const PAD = 6;
-/** iOS tab bar, without the home indicator. */
-const TAB_BAR = 49;
 
 /**
  * Ready's one-time tour: dims the screen, leaves one control lit and says what it does. Mounted once
@@ -61,6 +54,18 @@ export default function ReadyTour() {
   return <Tour offer={offer} onDone={done} />;
 }
 
+/** The tab bar draws itself at a known place (navigation/tabBarMetrics.ts). `floor` = its bottom. */
+function inTabBar(step: 'tabs' | 'log', W: number, floor: number): TourRect {
+  return step === 'tabs'
+    ? { x: PAD, y: floor - TAB_BAR_HEIGHT, width: W - 2 * PAD, height: TAB_BAR_HEIGHT }
+    : {
+        x: (W - PLUS_SIZE) / 2,
+        y: floor - TAB_BAR_HEIGHT - PLUS_LIFT,
+        width: PLUS_SIZE,
+        height: PLUS_SIZE,
+      };
+}
+
 function Tour({ offer, onDone }: { offer: TourOffer; onDone: () => void }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -76,10 +81,9 @@ function Tour({ offer, onDone }: { offer: TourOffer; onDone: () => void }) {
 
   useEffect(() => {
     let live = true;
-    const tabs = TAB_BAR + insets.bottom;
     void (
-      step === 'tabs'
-        ? Promise.resolve({ x: PAD, y: H - tabs, width: W - 2 * PAD, height: TAB_BAR })
+      step === 'tabs' || step === 'log'
+        ? Promise.resolve(inTabBar(step, W, H - insets.bottom))
         : offer.measure(step).catch(() => null)
     ).then((rect) => {
       if (!live) return;
@@ -153,7 +157,7 @@ function Tour({ offer, onDone }: { offer: TourOffer; onDone: () => void }) {
         <View style={[styles.dim, StyleSheet.absoluteFill]} />
       )}
 
-      <View style={[styles.card, { backgroundColor: c.cardBg }, place]}>
+      <View style={[styles.card, { backgroundColor: c.sheetBg }, place]}>
         <Text
           style={[styles.title, { color: c.textPrimary, fontFamily: theme.fonts.heading }]}
           accessibilityRole="header"
@@ -193,8 +197,8 @@ function Tour({ offer, onDone }: { offer: TourOffer; onDone: () => void }) {
 
 const styles = StyleSheet.create({
   dim: { position: 'absolute', backgroundColor: DIM },
-  ring: { position: 'absolute', borderWidth: 3, borderColor: '#FFFFFF', borderRadius: 14 },
-  card: { position: 'absolute', left: 20, right: 20, borderRadius: 18, padding: 18 },
+  ring: { position: 'absolute', borderWidth: 3, borderColor: '#FFFFFF', borderRadius: 24 },
+  card: { position: 'absolute', left: 20, right: 20, borderRadius: 24, padding: 20 },
   title: { fontSize: 18, fontWeight: '700' },
   body: { fontSize: 15, lineHeight: 21, marginTop: 6 },
   actions: { flexDirection: 'row', alignItems: 'center', marginTop: 14, gap: 14 },

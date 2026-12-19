@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { TextInput } from '../ui/Text';
 import { useTheme } from '../../context/ThemeContext';
 import { LOG_COPY as COPY } from '../../constants/marksCopy';
 import type { PaperMarks } from '../../utils/marksReadiness';

@@ -1,5 +1,8 @@
 import React from 'react';
-import { Pressable, Text, StyleSheet, ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, type ViewStyle } from 'react-native';
+
+import { Text } from './ui/Text';
+import { useTheme } from '../context/ThemeContext';
 
 type Props = {
   title: string;
@@ -9,29 +12,26 @@ type Props = {
 };
 
 export default function PrimaryButton({ title, onPress, disabled, style }: Props) {
+  const { theme } = useTheme();
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
-      style={[styles.button, disabled && styles.disabled, style]}
+      accessibilityRole="button"
+      style={[
+        styles.button,
+        { backgroundColor: theme.colors.buttonPrimaryBg, borderRadius: theme.radii.button },
+        disabled && styles.disabled,
+        style,
+      ]}
     >
-      <Text style={styles.text}>{title}</Text>
+      <Text style={[styles.text, { color: theme.colors.buttonPrimaryText }]}>{title}</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  button: {
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  disabled: {
-    opacity: 0.5,
-  },
-  text: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
+  button: { paddingVertical: 16, paddingHorizontal: 22, alignItems: 'center' },
+  disabled: { opacity: 0.45 },
+  text: { fontSize: 16, fontWeight: '700' },
 });

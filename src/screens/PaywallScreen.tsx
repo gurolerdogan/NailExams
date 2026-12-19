@@ -6,7 +6,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 
@@ -16,6 +15,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { PurchasesPackage } from 'react-native-purchases';
 import { PACKAGE_TYPE } from 'react-native-purchases';
 
+import { Text } from '../components/ui/Text';
 import { useTheme } from '../context/ThemeContext';
 import { usePlus } from '../context/PlusContext';
 import {
@@ -31,7 +31,6 @@ import type { Theme } from '../themes';
 const FEATURES = [
   { icon: '📅', label: '60 & 90-day study plans', sub: 'Free plan: 30 days only' },
   { icon: '✏️', label: 'Manual planning mode', sub: 'Pick topics day-by-day' },
-  { icon: '🎨', label: 'All themes', sub: 'Unlock every colour theme' },
   { icon: '📊', label: 'Analytics & progress', sub: 'Track trends and most improved' },
 ];
 
@@ -283,9 +282,7 @@ export default function PaywallScreen() {
           <Text style={styles.badgeText}>NAILEXAMS PLUS</Text>
         </View>
         <Text style={styles.title}>Revise smarter.{'\n'}Nail every exam.</Text>
-        <Text style={styles.subtitle}>
-          Unlock longer plans, manual scheduling, analytics, and all themes.
-        </Text>
+        <Text style={styles.subtitle}>Unlock longer plans, manual scheduling and analytics.</Text>
       </View>
 
       {/* Feature list */}

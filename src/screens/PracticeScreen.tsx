@@ -1,10 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
+import { Ionicons } from '@expo/vector-icons';
+
+import { GoIcon, Screen, ScreenTitle, TopBar } from '../components/ui/Screen';
+import { Text } from '../components/ui/Text';
 import { useTheme } from '../context/ThemeContext';
 import { useMarks } from '../components/readiness/useMarks';
 import EmptyState from '../components/EmptyState';
@@ -14,7 +18,7 @@ import { loadTopics } from '../services/storage/nailexamsStorage';
 import { loadAttempts } from '../services/storage/practiceStorage';
 import { latestBlurtByTopic, loadBlurts } from '../services/storage/blurtStorage';
 import { SUBJECTS_COPY as COPY } from '../constants/subjectsCopy';
-import { TILE_PALETTE } from '../constants/palette';
+import { STEP_COLORS, TILE_PALETTE } from '../constants/palette';
 import { daysBetween, toISODate } from '../utils/examDates';
 import { boardShort, subjectDisplayName } from '../utils/subjectDisplay';
 import type { Topic } from '../types/models';
@@ -119,11 +123,11 @@ export default function PracticeScreen() {
   // ── Subjects ──────────────────────────────────────────────────────────────
   if (!selected) {
     return (
-      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <Screen glow="start">
         <View style={styles.titleRow}>
-          <Text style={styles.screenTitle} accessibilityRole="header">
-            {COPY.title}
-          </Text>
+          <View style={styles.flex}>
+            <ScreenTitle>{COPY.title}</ScreenTitle>
+          </View>
           {pages.size > 0 && (
             <Pressable
               onPress={() => navigation.navigate('Blurts')}
@@ -155,23 +159,30 @@ export default function PracticeScreen() {
           return (
             <Pressable
               key={s.id}
-              style={[styles.subject, { backgroundColor: palette.bg }]}
+              style={({ pressed }) => [styles.subject, pressed && styles.pressed]}
               onPress={() => setSelectedId(s.id)}
               accessibilityRole="button"
             >
-              <View style={styles.flex}>
-                <Text style={[styles.subjectName, { color: palette.text }]} numberOfLines={2}>
-                  {subjectDisplayName(s.name)}
-                </Text>
-                <Text style={[styles.subjectMeta, { color: palette.text }]}>
-                  {[board, COPY.coverage(done, topics.length)].filter(Boolean).join(' · ')}
+              <View style={[styles.tile, { backgroundColor: palette.bg }]}>
+                <Text
+                  style={[styles.tileText, { color: palette.text }]}
+                  maxFontSizeMultiplier={1.2}
+                >
+                  {subjectDisplayName(s.name).charAt(0)}
                 </Text>
               </View>
-              <Text style={[styles.chevron, { color: palette.text }]}>›</Text>
+              <View style={styles.flex}>
+                <Text style={styles.subjectName} numberOfLines={2}>
+                  {subjectDisplayName(s.name)}
+                </Text>
+                {board && <Text style={styles.subjectMeta}>{board}</Text>}
+                <Text style={styles.subjectMeta}>{COPY.coverage(done, topics.length)}</Text>
+              </View>
+              <GoIcon />
             </Pressable>
           );
         })}
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -292,81 +303,98 @@ export default function PracticeScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.topicHeader}>
-        <Pressable onPress={back} style={styles.headerSide} hitSlop={8} accessibilityRole="button">
-          <Text style={styles.link}>{COPY.back}</Text>
-        </Pressable>
-        <Text style={styles.topicHeaderTitle} numberOfLines={1} accessibilityRole="header">
-          {name}
-        </Text>
-        <View style={[styles.headerSide, styles.headerRight]}>
-          {(pages.get(selected.id) ?? 0) > 0 && (
-            <Pressable
-              onPress={() => navigation.navigate('Blurts', { subjectId: selected.id })}
-              hitSlop={8}
-              accessibilityRole="button"
-            >
-              <Text style={styles.link}>{COPY.pagesShort}</Text>
-            </Pressable>
-          )}
-        </View>
-      </View>
-
-      {subjectTopics.length === 0 ? (
-        <EmptyState icon="list-outline" title={COPY.noTopicsTitle} body={COPY.noTopicsBody} />
-      ) : (
-        <ScrollView contentContainerStyle={styles.content}>
-          <Text style={styles.coverage}>
-            {COPY.coverage(covered(subjectTopics), subjectTopics.length)}
-          </Text>
-          {groups.map(({ domain, rows }) => {
-            const open = !collapsed.has(domain);
-            return (
-              <View key={domain} style={styles.group}>
-                {groups.length > 1 && (
-                  <Pressable
-                    style={styles.groupHeader}
-                    onPress={() => toggleDomain(domain)}
-                    accessibilityRole="button"
-                    accessibilityState={{ expanded: open }}
-                  >
-                    <Text style={styles.groupTitle}>{domain}</Text>
-                    <Text style={styles.groupChevron}>{open ? '⌄' : '›'}</Text>
-                  </Pressable>
-                )}
-                {open && (
-                  <View style={styles.groupCard}>
-                    {rows.map(({ topic, short }, i) => {
-                      const score = scoreOf(topic.id);
-                      const meta = metaOf(topic);
-                      return (
-                        <Pressable
-                          key={topic.id}
-                          style={[styles.topicRow, i === rows.length - 1 && styles.topicRowLast]}
-                          onPress={() => setSheetTopicId(topic.id)}
-                          accessibilityRole="button"
-                        >
-                          <View style={styles.flex}>
-                            <Text style={styles.topicName} numberOfLines={2}>
-                              {groups.length > 1 ? short : topic.name}
-                            </Text>
-                            {meta !== '' && <Text style={styles.topicMeta}>{meta}</Text>}
-                          </View>
-                          <Text
-                            style={score?.state === 'shown' ? styles.topicScore : styles.topicState}
+      <Screen
+        glow="start"
+        top={
+          <TopBar title={name} onBack={back} backLabel={COPY.back}>
+            {(pages.get(selected.id) ?? 0) > 0 && (
+              <Pressable
+                onPress={() => navigation.navigate('Blurts', { subjectId: selected.id })}
+                hitSlop={8}
+                style={styles.pagesLink}
+                accessibilityRole="button"
+              >
+                <Text style={styles.link}>{COPY.pagesShort}</Text>
+              </Pressable>
+            )}
+          </TopBar>
+        }
+      >
+        {subjectTopics.length === 0 ? (
+          <EmptyState icon="list-outline" title={COPY.noTopicsTitle} body={COPY.noTopicsBody} />
+        ) : (
+          <>
+            <Text style={styles.coverage}>
+              {COPY.coverage(covered(subjectTopics), subjectTopics.length)}
+            </Text>
+            {groups.map(({ domain, rows }) => {
+              const open = !collapsed.has(domain);
+              return (
+                <View key={domain} style={styles.group}>
+                  {groups.length > 1 && (
+                    <Pressable
+                      style={styles.groupHeader}
+                      onPress={() => toggleDomain(domain)}
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: open }}
+                    >
+                      <Text style={styles.groupTitle}>{domain}</Text>
+                      <Ionicons
+                        name={open ? 'chevron-down' : 'chevron-forward'}
+                        size={18}
+                        color={theme.colors.textMuted}
+                      />
+                    </Pressable>
+                  )}
+                  {open && (
+                    <View style={styles.groupCard}>
+                      {rows.map(({ topic, short }, i) => {
+                        const score = scoreOf(topic.id);
+                        const meta = metaOf(topic);
+                        return (
+                          <Pressable
+                            key={topic.id}
+                            style={[styles.topicRow, i === rows.length - 1 && styles.topicRowLast]}
+                            onPress={() => setSheetTopicId(topic.id)}
+                            accessibilityRole="button"
                           >
-                            {COPY.score(score)}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                )}
-              </View>
-            );
-          })}
-        </ScrollView>
-      )}
+                            <View style={styles.flex}>
+                              <Text style={styles.topicName} numberOfLines={2}>
+                                {groups.length > 1 ? short : topic.name}
+                              </Text>
+                              {meta !== '' && <Text style={styles.topicMeta}>{meta}</Text>}
+                            </View>
+                            {score?.state === 'shown' && !score.sizeUnknown && (
+                              <View
+                                style={[
+                                  styles.scoreDot,
+                                  {
+                                    backgroundColor:
+                                      STEP_COLORS[
+                                        Math.min(4, Math.floor((score.percent ?? 0) / 20))
+                                      ],
+                                  },
+                                ]}
+                              />
+                            )}
+                            <Text
+                              style={
+                                score?.state === 'shown' ? styles.topicScore : styles.topicState
+                              }
+                            >
+                              {COPY.score(score)}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  )}
+                </View>
+              );
+            })}
+          </>
+        )}
+      </Screen>
 
       {sheetTopic && renderSheet(sheetTopic)}
     </View>
@@ -374,97 +402,62 @@ export default function PracticeScreen() {
 }
 
 function createStyles(theme: Theme) {
+  const c = theme.colors;
   return StyleSheet.create({
-    container: { flex: 1, backgroundColor: theme.colors.screenBg },
-    /** Room for the log toast. */
-    content: { padding: 16, paddingBottom: 96 },
+    container: { flex: 1, backgroundColor: c.screenBg },
     flex: { flex: 1 },
-    link: { fontSize: 14, fontWeight: '600', color: theme.colors.accent },
+    pressed: { opacity: 0.7 },
+    link: { fontSize: 15, fontWeight: '600', color: c.accent },
+    pagesLink: { minHeight: 40, justifyContent: 'center' },
 
-    titleRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 12,
-      marginTop: 12,
-      marginBottom: 16,
-    },
-    screenTitle: {
-      fontSize: 28,
-      fontWeight: theme.fonts.headingWeight,
-      color: theme.colors.textPrimary,
-      fontFamily: theme.fonts.heading,
-      letterSpacing: theme.fonts.letterSpacingHeading,
-    },
+    titleRow: { flexDirection: 'row', alignItems: 'baseline', gap: 12 },
     subject: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 10,
-      borderRadius: theme.radii.tile,
-      padding: 16,
+      gap: 14,
+      backgroundColor: c.cardBg,
+      borderRadius: theme.radii.card,
+      padding: 14,
       marginBottom: 10,
     },
-    subjectName: { fontSize: 16, fontWeight: '700', fontFamily: theme.fonts.body },
-    subjectMeta: { fontSize: 12, opacity: 0.8, marginTop: 3 },
-    chevron: { fontSize: 20, opacity: 0.7 },
-
-    topicHeader: {
-      flexDirection: 'row',
+    tile: {
+      width: 50,
+      height: 50,
+      borderRadius: 16,
       alignItems: 'center',
-      paddingHorizontal: 16,
-      paddingVertical: 12,
-      backgroundColor: theme.colors.headerBg,
-      borderBottomWidth: 0.5,
-      borderBottomColor: theme.colors.divider,
+      justifyContent: 'center',
     },
-    headerSide: { minWidth: 76 },
-    headerRight: { alignItems: 'flex-end' },
-    topicHeaderTitle: {
-      flex: 1,
-      textAlign: 'center',
-      fontSize: 16,
-      fontWeight: '600',
-      color: theme.colors.headerText,
-      fontFamily: theme.fonts.body,
-    },
-    coverage: { fontSize: 13, color: theme.colors.textSecondary, marginBottom: 14 },
+    tileText: { fontSize: 22, fontWeight: '800' },
+    subjectName: { fontSize: 17, lineHeight: 22, fontWeight: '700', color: c.textPrimary },
+    subjectMeta: { fontSize: 14, lineHeight: 19, color: c.textSecondary },
 
+    coverage: { fontSize: 14, color: c.textSecondary, marginBottom: 12, marginLeft: 2 },
     group: { marginBottom: 14 },
     groupHeader: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
-      paddingVertical: 6,
-      marginBottom: 4,
+      minHeight: 40,
+      paddingHorizontal: 2,
     },
-    groupTitle: {
-      flex: 1,
-      fontSize: 12,
-      fontWeight: '700',
-      color: theme.colors.textSecondary,
-      textTransform: 'uppercase',
-      letterSpacing: 0.5,
-    },
-    groupChevron: { fontSize: 16, color: theme.colors.textMuted },
-    groupCard: {
-      backgroundColor: theme.colors.cardBg,
-      borderRadius: theme.radii.card,
-      overflow: 'hidden',
-    },
+    groupTitle: { flex: 1, fontSize: 17, fontWeight: '700', color: c.textPrimary },
+    groupCard: { backgroundColor: c.cardBg, borderRadius: theme.radii.card, overflow: 'hidden' },
     topicRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 12,
-      paddingHorizontal: 14,
+      gap: 8,
+      minHeight: 50,
+      paddingHorizontal: 16,
       paddingVertical: 12,
-      borderBottomWidth: 0.5,
-      borderBottomColor: theme.colors.divider,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: '#D5DCD0',
     },
     topicRowLast: { borderBottomWidth: 0 },
-    topicName: { fontSize: 14, lineHeight: 19, color: theme.colors.textPrimary },
-    topicMeta: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 },
-    topicScore: { fontSize: 14, fontWeight: '700', color: theme.colors.textPrimary },
-    topicState: { fontSize: 12, color: theme.colors.textSecondary },
+    topicName: { fontSize: 15, lineHeight: 20, color: c.textPrimary },
+    topicMeta: { fontSize: 13, color: c.textSecondary, marginTop: 2 },
+    scoreDot: { width: 10, height: 10, borderRadius: 5 },
+    topicScore: { fontSize: 15, fontWeight: '700', color: c.textPrimary },
+    topicState: { fontSize: 13, color: c.textSecondary },
 
     overlay: { backgroundColor: 'rgba(0,0,0,0.45)' },
     sheet: {
@@ -472,40 +465,32 @@ function createStyles(theme: Theme) {
       left: 0,
       right: 0,
       bottom: 0,
-      backgroundColor: theme.colors.cardBg,
-      borderTopLeftRadius: 24,
-      borderTopRightRadius: 24,
-      borderTopWidth: 1,
-      borderColor: theme.colors.cardBorder,
-      padding: 20,
-      paddingBottom: 24,
+      backgroundColor: c.sheetBg,
+      borderTopLeftRadius: 28,
+      borderTopRightRadius: 28,
+      padding: 22,
+      // Clear of the + that rises over the tab bar.
+      paddingBottom: 34,
     },
-    sheetTitle: {
-      fontSize: 18,
-      lineHeight: 24,
-      fontWeight: '700',
-      color: theme.colors.textPrimary,
-      fontFamily: theme.fonts.heading,
-    },
-    sheetBody: { fontSize: 14, lineHeight: 20, color: theme.colors.textSecondary, marginTop: 6 },
-    sheetMeta: { fontSize: 12, lineHeight: 17, color: theme.colors.textSecondary, marginTop: 6 },
+    sheetTitle: { fontSize: 21, lineHeight: 27, fontWeight: '800', color: c.textPrimary },
+    sheetBody: { fontSize: 15, lineHeight: 21, color: c.textSecondary, marginTop: 6 },
+    sheetMeta: { fontSize: 13, lineHeight: 18, color: c.textSecondary, marginTop: 6 },
     mainBtn: {
-      backgroundColor: theme.colors.buttonPrimaryBg,
+      backgroundColor: c.buttonPrimaryBg,
       borderRadius: theme.radii.button,
-      paddingVertical: 15,
+      paddingVertical: 16,
       alignItems: 'center',
       marginTop: 18,
     },
-    mainBtnText: { color: theme.colors.buttonPrimaryText, fontSize: 15, fontWeight: '600' },
+    mainBtnText: { color: c.buttonPrimaryText, fontSize: 16, fontWeight: '700' },
     quietBtn: {
       borderRadius: theme.radii.button,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
-      paddingVertical: 14,
+      backgroundColor: c.pillSwitcherBg,
+      paddingVertical: 15,
       alignItems: 'center',
       marginTop: 10,
     },
-    quietBtnText: { color: theme.colors.textPrimary, fontSize: 15, fontWeight: '600' },
+    quietBtnText: { color: c.textPrimary, fontSize: 16, fontWeight: '700' },
     sheetLinks: {
       flexDirection: 'row',
       flexWrap: 'wrap',
@@ -513,10 +498,6 @@ function createStyles(theme: Theme) {
       gap: 22,
       marginTop: 16,
     },
-    smallLink: {
-      fontSize: 13,
-      color: theme.colors.textSecondary,
-      textDecorationLine: 'underline',
-    },
+    smallLink: { fontSize: 14, color: c.textSecondary, textDecorationLine: 'underline' },
   });
 }

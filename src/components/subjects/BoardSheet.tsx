@@ -1,6 +1,7 @@
 import React from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { Text } from '../ui/Text';
 import {
   BOARD_SHORT_LABEL,
   defaultBoardFor,
@@ -128,11 +129,11 @@ export default function BoardSheet({ entry, current, colors, onPick, onRemove, o
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'flex-end' },
-  sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '85%' },
+  sheet: { borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '85%' },
   sheetContent: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 34 },
   grabber: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, marginBottom: 14 },
-  title: { fontSize: 18, fontWeight: '700', marginBottom: 4 },
-  helper: { fontSize: 13, lineHeight: 18, marginBottom: 10 },
+  title: { fontSize: 21, lineHeight: 27, fontWeight: '800', marginBottom: 4 },
+  helper: { fontSize: 15, lineHeight: 21, marginBottom: 10 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -142,11 +143,11 @@ const styles = StyleSheet.create({
     minHeight: 48,
   },
   rowText: { flex: 1, paddingRight: 12 },
-  rowLabel: { fontSize: 16, fontWeight: '500' },
-  rowSub: { fontSize: 12, marginTop: 2, lineHeight: 16 },
+  rowLabel: { fontSize: 17, fontWeight: '600' },
+  rowSub: { fontSize: 14, marginTop: 2, lineHeight: 19 },
   tick: { fontSize: 17, fontWeight: '700' },
   divider: { height: 6, marginHorizontal: -20, opacity: 0.5 },
   remove: { color: '#D92D20' },
-  cancel: { marginTop: 14, borderRadius: 14, paddingVertical: 15, alignItems: 'center' },
-  cancelText: { fontSize: 16, fontWeight: '600' },
+  cancel: { marginTop: 14, borderRadius: 18, paddingVertical: 16, alignItems: 'center' },
+  cancelText: { fontSize: 16, fontWeight: '700' },
 });

@@ -33,6 +33,7 @@ export const LOG_COPY = {
   wholePaper: 'Whole paper',
   wholePaperA11y: 'Log a whole paper',
   pickPaper: 'Pick a paper',
+  changePaper: 'Change',
   changePaperA11y: (paper: string) => `${paper}. Double tap to change the paper.`,
   /** Log sheet title when no past-paper year is picked yet. */
   noSeries: 'which year?',
@@ -45,7 +46,7 @@ export const LOG_COPY = {
   questionWorth: (n: number) => marks(n),
   questionPickA11y: (q: number, worth: number) => `Question ${q}, ${marks(worth)}`,
 
-  got: 'got',
+  got: 'You got',
   outOfField: 'out of',
   gotA11y: (v: string) => `Marks you got: ${v || 'empty'}`,
   outOfA11y: (v: string) => `Out of: ${v || 'empty'}`,

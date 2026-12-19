@@ -6,9 +6,9 @@ const MARKS: Record<SelfMark, string> = { most: 'most of it', some: 'some', not_
 /** Subjects tab and topic sheet (org/specs/2.0-beta/ux.md §5). */
 export const SUBJECTS_COPY = {
   title: 'Subjects',
-  pages: 'Your pages ›',
+  pages: 'Your pages',
   pagesShort: 'Your pages',
-  back: '‹ Back',
+  back: 'Back',
   emptyTitle: 'No subjects yet',
   emptyBody: "Add the subjects you're sitting and their topics show up here.",
   emptyCta: 'Add subjects',
@@ -36,7 +36,7 @@ export const SUBJECTS_COPY = {
   sheetMore: 'More',
   sheetMoreA11y: 'More: blurt it, or rate how it feels',
   sheetMoreRateA11y: 'More: rate how it feels',
-  sheetPages: 'Your pages for this topic ›',
+  sheetPages: 'Your pages for this topic',
   sheetState: {
     none: 'No marks on this topic yet.',
     early: 'A few marks in. Log a bit more on it to see a %.',

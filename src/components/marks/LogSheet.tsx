@@ -1,15 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Alert,
-  Keyboard,
-  Linking,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { Alert, Keyboard, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { TextInput } from '../ui/Text';
 import { useTheme } from '../../context/ThemeContext';
 import { LOG_COPY as COPY, TOAST_COPY } from '../../constants/marksCopy';
 import { getPaperPdfs, getPastPaperLink } from '../../data/pastPaperLinks';
@@ -390,7 +382,6 @@ export default function LogSheet({ params, onClose, onToast, onDirty }: Props) {
           style={[
             styles.paper,
             {
-              borderColor: theme.colors.inputBorder,
               backgroundColor: theme.colors.inputBg,
               borderRadius: theme.radii.input,
             },
@@ -404,7 +395,13 @@ export default function LogSheet({ params, onClose, onToast, onDirty }: Props) {
           >
             {text}
           </MText>
-          <MText tone="secondary">▾</MText>
+          <MText
+            bold
+            maxFontSizeMultiplier={FIXED_SCALE}
+            style={[styles.change, { color: theme.colors.accent }]}
+          >
+            {COPY.changePaper}
+          </MText>
         </Pressable>
         {pdfs && (
           <Pressable
@@ -447,7 +444,10 @@ export default function LogSheet({ params, onClose, onToast, onDirty }: Props) {
     return (
       <>
         {top}
-        <ScrollView style={styles.shrink} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          style={[styles.shrink, !!worth && styles.gridRoom]}
+          keyboardShouldPersistTaps="handled"
+        >
           {ctx && worth && picked ? (
             <QuestionGrid
               worth={worth}
@@ -577,16 +577,18 @@ const styles = StyleSheet.create({
   scheme: { alignSelf: 'flex-end', marginTop: 6 },
   message: { paddingVertical: 24, lineHeight: 21 },
   shrink: { flexGrow: 0, flexShrink: 1 },
+  /** At least one row of questions shows, however small the phone. */
+  gridRoom: { minHeight: 84 },
   paper: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 46,
-    borderWidth: 1,
-    paddingHorizontal: 12,
+    minHeight: 50,
+    paddingHorizontal: 14,
     paddingVertical: 6,
     gap: 8,
   },
-  paperText: { flex: 1 },
+  paperText: { flex: 1, fontSize: 16 },
+  change: { fontSize: 14 },
   questions: {
     minHeight: 44,
     borderWidth: StyleSheet.hairlineWidth,

@@ -12,7 +12,6 @@ import { loadMarks, loadRedoItems, mutateMarks } from '../../../services/storage
 import { saveProfile, saveSubjects, saveTopics } from '../../../services/storage/nailexamsStorage';
 import { loadPlanConfig, savePlanConfig } from '../../../services/storage/planStorage';
 import { setActiveUserId } from '../../../services/storage/userScope';
-import { THEME_REGISTRY } from '../../../themes';
 import type { MarkEntry, RedoItem } from '../../../types/marks';
 import type { Subject } from '../../../types/models';
 import {
@@ -43,11 +42,11 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 20, bottom: 0, left: 0, right: 0 }),
 }));
 jest.mock('../../../services/logging/logEvent', () => ({ logEvent: jest.fn(async () => {}) }));
-let mockTheme = 0;
+jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('../../../context/ThemeContext', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { THEME_REGISTRY: themes } = require('../../../themes');
-  return { useTheme: () => ({ theme: themes[mockTheme] }) };
+  const { defaultTheme } = require('../../../themes');
+  return { useTheme: () => ({ theme: defaultTheme }) };
 });
 
 let r: ReactTestRenderer;
@@ -118,7 +117,6 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   setActiveUserId('u');
   taps = 0;
-  mockTheme = 0;
   act(() => {
     r = TestRenderer.create(<MarksHost ref={host} />);
   });
@@ -503,21 +501,17 @@ describe('redo list', () => {
   });
 });
 
-it('renders the main steps in all four themes', async () => {
-  expect(THEME_REGISTRY).toHaveLength(4);
+it('goes through the main steps: log, topics, whole paper, redo list', async () => {
   await seed([A, { ...B, createdAt: at(0) }], [{ ...Q6, dueDate: '2026-12-12' }]);
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  for (mockTheme = 0; mockTheme < 4; mockTheme++) {
-    alert.mockClear();
-    await open();
-    tap('1', 'Next field', '9', 'Next', full(CHAIN), 'Back', 'Log a whole paper');
-    expect(texts()).toContain('Which questions did you drop marks on?');
-    tap('Close');
-    act(() => alert.mock.calls[0][2]![1].onPress!());
-    act(() => openRedoList());
-    await settle();
-    expect(texts()).toContain('Redo list');
-    tap('Back');
-    expect(texts()).toEqual([]);
-  }
+  await open();
+  tap('1', 'Next field', '9', 'Next', full(CHAIN), 'Back', 'Log a whole paper');
+  expect(texts()).toContain('Which questions did you drop marks on?');
+  tap('Close');
+  act(() => alert.mock.calls[0][2]![1].onPress!());
+  act(() => openRedoList());
+  await settle();
+  expect(texts()).toContain('Redo list');
+  tap('Back');
+  expect(texts()).toEqual([]);
 });

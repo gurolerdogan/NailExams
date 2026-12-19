@@ -1,8 +1,15 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 
+import { Ionicons } from '@expo/vector-icons';
+
+import { RowCard, Screen, ScreenTitle, SectionHeader } from '../components/ui/Screen';
+import StepBars from '../components/ui/StepBars';
+import { Text } from '../components/ui/Text';
+import WeekStrip from '../components/today/WeekStrip';
+import { todayIcon } from '../components/today/todayIcon';
 import { useTheme } from '../context/ThemeContext';
 import { useMarks } from '../components/readiness/useMarks';
 import EmptyState from '../components/EmptyState';
@@ -15,7 +22,8 @@ import { logTodayItem, openTodayRedo, startTodayTimer } from '../components/toda
 import { TODAY_COPY as COPY, paperLabel, shortDay, todayItemText } from '../constants/todayCopy';
 import { getPaperPdfs, getPastPaperLink } from '../data/pastPaperLinks';
 import { buildExamRows, examsToday } from '../utils/buildToday';
-import { paperRowFor } from '../utils/marksReadiness';
+import { marksStats, paperRowFor } from '../utils/marksReadiness';
+import { weekStartOf } from '../utils/weeklyCard';
 import { DEFAULT_STUDY_DAYS } from '../utils/studyDays';
 import { seriesLabel } from '../utils/series';
 import type { TodayItem } from '../types/today';
@@ -48,7 +56,8 @@ export default function PlanScreen() {
 
   if (subjects.length === 0) {
     return (
-      <View style={styles.container}>
+      <Screen glow="ready">
+        <ScreenTitle>{COPY.title}</ScreenTitle>
         <EmptyState
           icon="library-outline"
           title={COPY.noSubjectsTitle}
@@ -56,10 +65,10 @@ export default function PlanScreen() {
           cta={COPY.noSubjectsCta}
           onCta={() => tabNav.navigate('Settings', { screen: 'EditSubjects' })}
         />
-      </View>
+      </Screen>
     );
   }
-  if (!today || !model) return <View style={styles.container} />;
+  if (!today || !model) return <Screen glow="ready" />;
 
   const { plan, items, allDone } = today;
   const logIt = (item: TodayItem) => logTodayItem(item);
@@ -105,10 +114,13 @@ export default function PlanScreen() {
     if (done) {
       return (
         <View key={item.id} style={[styles.card, styles.cardDone]}>
+          <View style={styles.icon}>
+            <Ionicons name="checkmark" size={21} color={theme.colors.accent} />
+          </View>
           <Text style={[styles.cardTitle, styles.doneTitle]} numberOfLines={2}>
             {text.title}
           </Text>
-          <Text style={styles.doneText}>✓ {COPY.done}</Text>
+          <Text style={styles.doneText}>{COPY.done}</Text>
         </View>
       );
     }
@@ -125,8 +137,13 @@ export default function PlanScreen() {
     return (
       <View key={item.id} style={styles.card}>
         <View style={styles.cardHead}>
-          <Text style={[styles.cardTitle, styles.flex]}>{text.title}</Text>
-          {item.minutes > 0 && <Text style={styles.mins}>{COPY.about(item.minutes)}</Text>}
+          <View style={styles.icon}>
+            <Ionicons name={todayIcon(item)} size={21} color={theme.colors.textPrimary} />
+          </View>
+          <View style={styles.flex}>
+            <Text style={styles.cardTitle}>{text.title}</Text>
+            {item.minutes > 0 && <Text style={styles.mins}>{COPY.about(item.minutes)}</Text>}
+          </View>
         </View>
         <Text style={styles.cardBody}>{text.body}</Text>
 
@@ -208,21 +225,33 @@ export default function PlanScreen() {
     </View>
   );
 
+  const now = new Date();
+  const week = marksStats(model, {
+    start: weekStartOf(now).getTime(),
+    end: now.getTime() + 1,
+  });
+
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <Screen glow="ready">
       <View style={styles.header}>
-        <Text style={styles.title} accessibilityRole="header">
-          {plan.kind === 'study' ? COPY.header(minutes) : COPY.title}
-        </Text>
+        <View style={styles.flex}>
+          <ScreenTitle
+            sub={plan.kind === 'study' ? COPY.header(plan.date, minutes) : COPY.weekday(plan.date)}
+          >
+            {COPY.title}
+          </ScreenTitle>
+        </View>
         <Pressable
           onPress={() => tabNav.navigate('Settings', { screen: 'PlanSettings' })}
           hitSlop={10}
+          style={styles.change}
           accessibilityRole="button"
           accessibilityLabel="Change your minutes and study days"
         >
           <Text style={styles.link}>{COPY.change}</Text>
         </Pressable>
       </View>
+      <WeekStrip model={model} />
 
       {satToday.length > 0 && items.length > 0 && (
         <Text style={styles.lead}>{COPY.examDay(satToday)}</Text>
@@ -243,19 +272,35 @@ export default function PlanScreen() {
       {items.map(renderItem)}
 
       {plan.noDates && (
-        <Pressable
-          style={[styles.card, styles.cardHead]}
-          onPress={() => tabNav.navigate('Settings', { screen: 'ExamDates' })}
-          accessibilityRole="button"
-        >
-          <Text style={[styles.cardBody, styles.flex]}>{COPY.noDates}</Text>
-          <Text style={styles.link}>{COPY.addDates}</Text>
-        </Pressable>
+        <View style={styles.dates}>
+          <RowCard
+            icon="calendar-outline"
+            title={COPY.addDates}
+            body={COPY.noDates}
+            onPress={() => tabNav.navigate('Settings', { screen: 'ExamDates' })}
+          />
+        </View>
+      )}
+
+      {model.entries.length > 0 && (
+        <>
+          <SectionHeader title={COPY.weekHeader} />
+          <View style={styles.stats}>
+            <View style={styles.stat} accessible>
+              <Text style={styles.statValue}>{week.banked}</Text>
+              <Text style={styles.statLabel}>{COPY.weekBanked(week.banked)}</Text>
+            </View>
+            <View style={styles.stat} accessible>
+              <Text style={styles.statValue}>{week.wonBack}</Text>
+              <Text style={styles.statLabel}>{COPY.weekWonBack(week.wonBack)}</Text>
+            </View>
+          </View>
+        </>
       )}
 
       {examRows.length > 0 && (
         <>
-          <Text style={styles.sectionHeader}>{COPY.examsHeader}</Text>
+          <SectionHeader title={COPY.examsHeader} />
           <View style={styles.list}>
             {examRows.map((r, i) => {
               const name = paperLabel(r.paper);
@@ -273,113 +318,105 @@ export default function PlanScreen() {
                   }
                   accessibilityRole="button"
                 >
-                  <Text style={styles.examText}>
-                    {r.findLevelFirst
-                      ? COPY.examRowEarly(
-                          name,
-                          when,
-                          r.paper.marksToShow,
-                          r.paper.state === 'early',
-                        )
-                      : COPY.examRow(name, when, r.paper.percent ?? 0, r.redoCount)}
-                  </Text>
-                  {r.nextTimed && (
+                  <StepBars
+                    percent={r.paper.state === 'shown' ? r.paper.percent : null}
+                    width={40}
+                    height={26}
+                  />
+                  <View style={styles.flex}>
+                    <Text style={styles.examName}>{name}</Text>
                     <Text style={styles.examSub}>
-                      {COPY.nextTimed(r.nextTimed === plan.date ? null : shortDay(r.nextTimed))}
+                      {r.findLevelFirst
+                        ? COPY.examRowEarly(when, r.paper.marksToShow, r.paper.state === 'early')
+                        : COPY.examRow(when, r.paper.percent ?? 0, r.redoCount)}
                     </Text>
-                  )}
+                    {r.nextTimed && (
+                      <Text style={styles.examSub}>
+                        {COPY.nextTimed(r.nextTimed === plan.date ? null : shortDay(r.nextTimed))}
+                      </Text>
+                    )}
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
                 </Pressable>
               );
             })}
           </View>
         </>
       )}
-    </ScrollView>
+    </Screen>
   );
 }
 
 function createStyles(theme: Theme) {
+  const c = theme.colors;
   return StyleSheet.create({
-    container: { flex: 1, backgroundColor: theme.colors.screenBg },
-    /** Room for the log toast. */
-    content: { padding: 16, paddingBottom: 96 },
     flex: { flex: 1 },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 12,
-      marginBottom: 14,
-    },
-    title: {
-      flexShrink: 1,
-      fontSize: 24,
-      fontWeight: theme.fonts.headingWeight,
-      color: theme.colors.textPrimary,
-      fontFamily: theme.fonts.heading,
-      letterSpacing: theme.fonts.letterSpacingHeading,
-    },
-    lead: { fontSize: 15, lineHeight: 21, color: theme.colors.textPrimary, marginBottom: 14 },
-    link: { fontSize: 14, fontWeight: '600', color: theme.colors.accent },
+    header: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+    change: { paddingTop: 9 },
+    lead: { fontSize: 16, lineHeight: 22, color: c.textPrimary, marginBottom: 14 },
+    link: { fontSize: 15, fontWeight: '600', color: c.accent },
 
     card: {
-      backgroundColor: theme.colors.cardBg,
+      backgroundColor: c.cardBg,
       borderRadius: theme.radii.card,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
-      padding: 14,
-      marginBottom: 12,
+      padding: 16,
+      marginBottom: 10,
     },
-    cardDone: { flexDirection: 'row', alignItems: 'center', gap: 10, opacity: 0.7 },
-    cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    cardTitle: { fontSize: 16, fontWeight: '700', color: theme.colors.textPrimary, lineHeight: 21 },
-    cardBody: { fontSize: 13, lineHeight: 19, color: theme.colors.textSecondary, marginTop: 4 },
-    doneTitle: { flex: 1, fontWeight: '500' },
-    doneText: { fontSize: 13, fontWeight: '600', color: theme.colors.textSecondary },
-    mins: {
-      fontSize: 12,
-      color: theme.colors.textSecondary,
-      alignSelf: 'flex-start',
-      marginTop: 3,
+    cardDone: { flexDirection: 'row', alignItems: 'center', gap: 12, opacity: 0.65 },
+    cardHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    icon: {
+      width: 42,
+      height: 42,
+      borderRadius: 14,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: '#DDEBD3',
     },
+    cardTitle: { fontSize: 16, fontWeight: '700', color: c.textPrimary, lineHeight: 21 },
+    cardBody: { fontSize: 14, lineHeight: 20, color: c.textSecondary, marginTop: 10 },
+    doneTitle: { flex: 1, fontWeight: '600' },
+    doneText: { fontSize: 14, fontWeight: '700', color: c.accent },
+    mins: { fontSize: 14, lineHeight: 19, color: c.textSecondary },
 
-    actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 },
+    actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
     btn: {
-      backgroundColor: theme.colors.buttonPrimaryBg,
-      borderRadius: theme.radii.button,
-      borderWidth: 1,
-      borderColor: theme.colors.buttonPrimaryBg,
-      paddingHorizontal: 16,
-      paddingVertical: 11,
+      minHeight: 44,
+      justifyContent: 'center',
+      backgroundColor: c.buttonPrimaryBg,
+      borderRadius: 22,
+      paddingHorizontal: 18,
+      paddingVertical: 10,
     },
-    btnText: { fontSize: 14, fontWeight: '600', color: theme.colors.buttonPrimaryText },
-    btnQuiet: { backgroundColor: 'transparent', borderColor: theme.colors.textMuted },
-    btnQuietText: { color: theme.colors.textPrimary },
-    hint: { fontSize: 12, lineHeight: 17, color: theme.colors.textSecondary, marginTop: 10 },
-    linkRow: { alignSelf: 'flex-start', marginTop: 12 },
+    btnText: { fontSize: 15, fontWeight: '700', color: c.buttonPrimaryText },
+    btnQuiet: { backgroundColor: c.pillSwitcherBg },
+    btnQuietText: { color: c.textPrimary },
+    hint: { fontSize: 13, lineHeight: 18, color: c.textSecondary, marginTop: 12 },
+    linkRow: { alignSelf: 'flex-start', marginTop: 14 },
     linkPair: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, rowGap: 8 },
+    dates: { marginTop: -10, marginBottom: 10 },
 
-    sectionHeader: {
-      fontSize: 12,
-      fontWeight: '700',
-      color: theme.colors.textSecondary,
-      textTransform: 'uppercase',
-      letterSpacing: 0.5,
-      marginTop: 12,
-      marginBottom: 8,
+    stats: { flexDirection: 'row', gap: 10 },
+    stat: { flex: 1, backgroundColor: c.cardBg, borderRadius: theme.radii.card, padding: 16 },
+    statValue: {
+      fontSize: 34,
+      lineHeight: 40,
+      fontWeight: '800',
+      letterSpacing: -0.8,
+      color: c.textPrimary,
     },
-    list: {
-      backgroundColor: theme.colors.cardBg,
-      borderRadius: theme.radii.card,
-      overflow: 'hidden',
-    },
+    statLabel: { fontSize: 14, lineHeight: 19, color: c.textSecondary },
+
+    list: { backgroundColor: c.cardBg, borderRadius: theme.radii.card, overflow: 'hidden' },
     examRow: {
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      borderBottomWidth: 0.5,
-      borderBottomColor: theme.colors.divider,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 14,
+      paddingHorizontal: 16,
+      paddingVertical: 13,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: '#D5DCD0',
     },
-    examText: { fontSize: 14, lineHeight: 19, color: theme.colors.textPrimary },
-    examSub: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 3 },
+    examName: { fontSize: 15, lineHeight: 20, fontWeight: '700', color: c.textPrimary },
+    examSub: { fontSize: 13, lineHeight: 18, color: c.textSecondary },
   });
 }

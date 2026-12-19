@@ -6,14 +6,15 @@ import {
   Pressable,
   SafeAreaView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { Ionicons } from '@expo/vector-icons';
 
+import Glow from '../../components/ui/Glow';
+import StepBars from '../../components/ui/StepBars';
+import { Text, TextInput } from '../../components/ui/Text';
 import { signIn, signInWithGoogle, signInWithApple } from '../../services/auth/authService';
 import { useFirebaseError } from '../../hooks/useFirebaseError';
 import type { AuthStackParamList } from '../../navigation/AuthNavigator';
@@ -81,24 +82,28 @@ export default function LoginScreen({ navigation }: Props) {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: T.screenBg }}>
+      <Glow tone="growing" height={360} />
       <KeyboardAvoidingView
         style={styles.kav}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <View style={styles.container}>
           <View style={styles.hero}>
+            <StepBars percent={100} width={92} height={54} />
             <Text
               style={{
-                fontSize: 32,
+                fontSize: 36,
+                lineHeight: 44,
+                marginTop: 14,
                 fontWeight: '800',
-                color: T.accent,
+                color: T.textPrimary,
                 letterSpacing: theme.fonts.letterSpacingHeading,
                 fontFamily: theme.fonts.heading,
               }}
             >
               NailExams
             </Text>
-            <Text style={{ fontSize: 14, color: T.textMuted, marginTop: 4 }}>
+            <Text style={{ fontSize: 16, color: T.textSecondary, marginTop: 4 }}>
               Revise smarter, not harder.
             </Text>
           </View>
@@ -107,22 +112,21 @@ export default function LoginScreen({ navigation }: Props) {
             <View style={styles.field}>
               <Text
                 style={{
-                  fontSize: 11,
+                  fontSize: 15,
                   fontWeight: '600',
-                  color: T.textMuted,
-                  letterSpacing: 0.6,
-                  marginBottom: 6,
+                  color: T.textPrimary,
+                  marginBottom: 7,
                 }}
               >
-                EMAIL
+                Email
               </Text>
               <TextInput
                 style={{
                   backgroundColor: T.inputBg,
                   borderRadius: R.input,
                   paddingHorizontal: 16,
-                  paddingVertical: 14,
-                  fontSize: 15,
+                  paddingVertical: 15,
+                  fontSize: 16,
                   color: T.inputText,
                   borderWidth: 1,
                   borderColor: T.inputBorder,
@@ -141,22 +145,21 @@ export default function LoginScreen({ navigation }: Props) {
             <View style={styles.field}>
               <Text
                 style={{
-                  fontSize: 11,
+                  fontSize: 15,
                   fontWeight: '600',
-                  color: T.textMuted,
-                  letterSpacing: 0.6,
-                  marginBottom: 6,
+                  color: T.textPrimary,
+                  marginBottom: 7,
                 }}
               >
-                PASSWORD
+                Password
               </Text>
               <TextInput
                 style={{
                   backgroundColor: T.inputBg,
                   borderRadius: R.input,
                   paddingHorizontal: 16,
-                  paddingVertical: 14,
-                  fontSize: 15,
+                  paddingVertical: 15,
+                  fontSize: 16,
                   color: T.inputText,
                   borderWidth: 1,
                   borderColor: T.inputBorder,
@@ -189,9 +192,8 @@ export default function LoginScreen({ navigation }: Props) {
               <Text
                 style={{
                   color: T.buttonPrimaryText,
-                  fontSize: 15,
-                  fontWeight: '600',
-                  fontFamily: theme.fonts.body,
+                  fontSize: 16,
+                  fontWeight: '700',
                 }}
               >
                 {busy ? 'Signing in…' : 'Sign in'}
@@ -229,11 +231,7 @@ export default function LoginScreen({ navigation }: Props) {
                   {Platform.OS === 'ios' && (
                     <AppleAuthentication.AppleAuthenticationButton
                       buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
-                      buttonStyle={
-                        theme.dark
-                          ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
-                          : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK
-                      }
+                      buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
                       cornerRadius={R.input}
                       style={styles.appleBtn}
                       onPress={onAppleSignIn}
@@ -245,11 +243,11 @@ export default function LoginScreen({ navigation }: Props) {
 
             <View style={styles.links}>
               <Pressable onPress={() => !busy && navigation.navigate('ForgotPassword')}>
-                <Text style={{ fontSize: 13, color: T.textMuted }}>Forgot password?</Text>
+                <Text style={{ fontSize: 15, color: T.textSecondary }}>Forgot password?</Text>
               </Pressable>
               <Pressable onPress={() => !busy && navigation.navigate('SignUp')}>
-                <Text style={{ fontSize: 13, color: T.accent, fontWeight: '500' }}>
-                  Create account →
+                <Text style={{ fontSize: 15, color: T.accent, fontWeight: '600' }}>
+                  Create account
                 </Text>
               </Pressable>
             </View>

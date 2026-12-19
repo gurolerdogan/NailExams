@@ -1,8 +1,6 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import type { NavigatorScreenParams } from '@react-navigation/native';
-import { Ionicons } from '@expo/vector-icons';
 
 import HomeNavigator from './HomeNavigator';
 import type { HomeStackParamList } from './HomeNavigator';
@@ -11,7 +9,7 @@ import type { PracticeStackParamList } from './PracticeNavigator';
 import PlanScreen from '../screens/PlanScreen';
 import SettingsNavigator from './SettingsNavigator';
 import type { SettingsStackParamList } from './SettingsNavigator';
-import { useTheme } from '../context/ThemeContext';
+import TabBar from './TabBar';
 
 export type AppTabParamList = {
   Home: NavigatorScreenParams<HomeStackParamList> | undefined;
@@ -20,67 +18,19 @@ export type AppTabParamList = {
   Settings: NavigatorScreenParams<SettingsStackParamList> | undefined;
 };
 
-type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
-
-const TAB_ICONS: Record<keyof AppTabParamList, { focused: IoniconName; outline: IoniconName }> = {
-  Home: { focused: 'speedometer', outline: 'speedometer-outline' },
-  Practice: { focused: 'library', outline: 'library-outline' },
-  Plan: { focused: 'calendar', outline: 'calendar-outline' },
-  Settings: { focused: 'settings', outline: 'settings-outline' },
-};
-
 const Tab = createBottomTabNavigator<AppTabParamList>();
 
 export default function TabNavigator() {
-  const { theme } = useTheme();
-
   return (
-    <Tab.Navigator
-      screenOptions={({ route }) => ({
-        headerShown: true,
-        tabBarHideOnKeyboard: true,
-        tabBarActiveTintColor: theme.colors.tabBarActiveTint,
-        tabBarInactiveTintColor: theme.colors.tabBarInactiveTint,
-        tabBarStyle: {
-          backgroundColor: theme.colors.tabBarBg,
-          borderTopColor: theme.colors.tabBarBorderTop,
-          borderTopWidth: 0.5,
-        },
-        tabBarLabelStyle: {
-          fontSize: 10,
-          fontWeight: theme.fonts.bodyWeight,
-          fontFamily: theme.fonts.body,
-        },
-        tabBarIcon: ({ focused, color, size }) => {
-          const icons = TAB_ICONS[route.name as keyof AppTabParamList];
-          return (
-            <Ionicons name={focused ? icons.focused : icons.outline} size={size} color={color} />
-          );
-        },
-      })}
-    >
+    <Tab.Navigator tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
       {/* 2.0 tabs: Ready · Today · Subjects · Settings. Route names stay Home/Plan/Practice so every
           existing navigate() call and notification deep link keeps working; only labels change. */}
-      <Tab.Screen
-        name="Home"
-        component={HomeNavigator}
-        options={{ title: 'Ready', headerShown: false }}
-      />
+      <Tab.Screen name="Home" component={HomeNavigator} options={{ title: 'Ready' }} />
       <Tab.Screen name="Plan" component={PlanScreen} options={{ title: 'Today' }} />
       <Tab.Screen
         name="Practice"
         component={PracticeNavigator}
-        options={({ route }) => ({
-          title: 'Subjects',
-          tabBarStyle:
-            getFocusedRouteNameFromRoute(route) === 'Session'
-              ? { display: 'none' }
-              : {
-                  backgroundColor: theme.colors.tabBarBg,
-                  borderTopColor: theme.colors.tabBarBorderTop,
-                  borderTopWidth: 0.5,
-                },
-        })}
+        options={{ title: 'Subjects' }}
         listeners={({ navigation }) => ({
           tabPress: (e) => {
             e.preventDefault();

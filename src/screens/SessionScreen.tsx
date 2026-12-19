@@ -13,8 +13,6 @@ import {
   SafeAreaView,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -22,6 +20,10 @@ import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 
+import { Ionicons } from '@expo/vector-icons';
+
+import Glow from '../components/ui/Glow';
+import { Text, TextInput } from '../components/ui/Text';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import type { Topic } from '../types/models';
@@ -81,7 +83,7 @@ const CONF_BAR_COLORS = ['#E24B4A', '#EF9F27', '#FAC775', '#97C459', '#1D9E75'];
 
 // Height of each digit row in the rolling-column timer display.
 // Must match the lineHeight set on digit Text elements.
-const DIGIT_H = 34;
+const DIGIT_H = 66;
 
 type SessionRoute = RouteProp<PracticeStackParamList, 'Session'>;
 type SessionNav = NativeStackNavigationProp<PracticeStackParamList, 'Session'>;
@@ -89,53 +91,23 @@ type SessionNav = NativeStackNavigationProp<PracticeStackParamList, 'Session'>;
 function createStyles(theme: Theme) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: theme.colors.screenBg },
-    frame: {
-      flex: 1,
-      margin: 10,
-      borderRadius: 22,
-      overflow: 'hidden',
-      backgroundColor: theme.colors.cardBg,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
-    },
-    content: { padding: 20, paddingBottom: 40 },
+    frame: { flex: 1 },
+    content: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 40 },
 
-    sessionTile: {
-      backgroundColor: '#085041',
-      borderRadius: 20,
-      padding: 24,
-      marginBottom: 24,
-      alignItems: 'center' as const,
-      gap: 5,
-    },
-    sessionTileIconWrap: {
-      width: 72,
-      height: 72,
-      borderRadius: 36,
-      backgroundColor: 'rgba(255,255,255,0.12)',
-      alignItems: 'center' as const,
-      justifyContent: 'center' as const,
-      marginBottom: 10,
-    },
-    sessionTileTag: {
-      fontSize: 10,
-      color: 'rgba(255,255,255,0.45)',
-      fontWeight: '700' as const,
-      letterSpacing: 1.4,
-      textTransform: 'uppercase' as const,
-    },
+    sessionTile: { marginBottom: 22, gap: 3 },
+    sessionTileTag: { fontSize: 14, fontWeight: '700' as const, color: theme.colors.accent },
     sessionTileSubject: {
-      fontSize: 13,
-      color: 'rgba(255,255,255,0.6)',
+      fontSize: 15,
+      lineHeight: 20,
+      color: theme.colors.textSecondary,
       fontWeight: '500' as const,
     },
     sessionTileTopic: {
-      fontSize: 20,
-      color: '#FFFFFF',
+      fontSize: 26,
+      lineHeight: 32,
+      letterSpacing: -0.5,
+      color: theme.colors.textPrimary,
       fontWeight: '800' as const,
-      textAlign: 'center' as const,
-      lineHeight: 26,
-      marginTop: 2,
     },
     sessionTileProgressRow: {
       marginTop: 16,
@@ -165,20 +137,15 @@ function createStyles(theme: Theme) {
       marginBottom: 18,
       fontStyle: 'italic',
     },
-    label: { fontSize: 12, color: theme.colors.textSecondary, marginBottom: 8 },
-    timedBody: {
-      fontSize: 15,
-      lineHeight: 22,
-      color: theme.colors.textPrimary,
-      marginBottom: 16,
-    },
+    label: { fontSize: 15, fontWeight: '600', color: theme.colors.textSecondary, marginBottom: 8 },
+    timedBody: { fontSize: 16, lineHeight: 23, color: theme.colors.textPrimary, marginBottom: 18 },
 
     intentionInput: {
       borderWidth: 0.5,
       borderColor: theme.colors.inputBorder,
       borderRadius: theme.radii.input,
       padding: 12,
-      fontSize: 14,
+      fontSize: 16,
       color: theme.colors.inputText,
       backgroundColor: theme.colors.inputBg,
       marginBottom: 12,
@@ -188,11 +155,11 @@ function createStyles(theme: Theme) {
 
     startBtn: {
       backgroundColor: theme.colors.buttonPrimaryBg,
-      borderRadius: 14,
-      paddingVertical: 14,
+      borderRadius: theme.radii.button,
+      paddingVertical: 16,
       alignItems: 'center',
     },
-    startBtnText: { color: theme.colors.buttonPrimaryText, fontSize: 14, fontWeight: '600' },
+    startBtnText: { color: theme.colors.buttonPrimaryText, fontSize: 16, fontWeight: '700' },
 
     skipBtn: {
       marginTop: 10,
@@ -211,39 +178,51 @@ function createStyles(theme: Theme) {
     },
 
     timerBlock: {
-      backgroundColor: '#E1F5EE',
-      borderRadius: 12,
-      padding: 14,
-      marginBottom: 10,
-      flexDirection: 'row',
+      backgroundColor: 'rgba(255,255,255,0.7)',
+      borderRadius: 28,
+      paddingVertical: 24,
+      marginBottom: 14,
       alignItems: 'center',
-      justifyContent: 'space-between',
+      gap: 18,
     },
-    timerDigits: { flexDirection: 'row', alignItems: 'baseline' },
-    timerNumber: { fontFamily: 'monospace', fontSize: 28, fontWeight: '500', color: '#085041' },
-    timerStatus: { fontSize: 10, color: '#085041', opacity: 0.7 },
+    timerDigits: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+    timerNumber: {
+      fontFamily: theme.fonts.heading,
+      fontVariant: ['tabular-nums'],
+      fontSize: 58,
+      lineHeight: DIGIT_H,
+      fontWeight: '800',
+      textAlign: 'center',
+      color: theme.colors.textPrimary,
+    },
+    timerStatus: {
+      fontSize: 15,
+      fontWeight: '500',
+      textAlign: 'center',
+      color: theme.colors.textSecondary,
+    },
     timerPauseBtn: {
-      width: 36,
-      height: 36,
-      borderRadius: 10,
-      backgroundColor: '#1D9E75',
+      width: 64,
+      height: 64,
+      borderRadius: 32,
+      backgroundColor: theme.colors.buttonPrimaryBg,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    timerPauseBtnText: { color: '#FFF', fontSize: 14 },
 
     tipBlock: {
-      backgroundColor: '#FAEEDA',
-      borderRadius: 10,
-      padding: 12,
-      marginBottom: 12,
+      backgroundColor: '#FDF3DE',
+      borderRadius: 18,
+      padding: 14,
+      marginBottom: 14,
       flexDirection: 'row',
-      gap: 8,
+      gap: 10,
     },
-    tipText: { fontSize: 12, color: '#633806', lineHeight: 18, flex: 1 },
+    tipText: { fontSize: 14, color: theme.colors.textPrimary, lineHeight: 20, flex: 1 },
 
     bgHint: {
-      fontSize: 10,
+      fontSize: 13,
+      lineHeight: 18,
       color: theme.colors.textSecondary,
       textAlign: 'center',
       marginBottom: 8,
@@ -251,15 +230,15 @@ function createStyles(theme: Theme) {
 
     noAlert: { alignItems: 'center', gap: 6, marginBottom: 12 },
     noAlertText: {
-      fontSize: 12,
-      lineHeight: 17,
+      fontSize: 14,
+      lineHeight: 19,
       color: theme.colors.textSecondary,
       textAlign: 'center',
     },
 
-    finishLink: { alignItems: 'center', paddingVertical: 8 },
+    finishLink: { alignItems: 'center', paddingVertical: 11 },
     finishLinkText: {
-      fontSize: 12,
+      fontSize: 14,
       color: theme.colors.textSecondary,
       textDecorationLine: 'underline',
     },
@@ -267,22 +246,22 @@ function createStyles(theme: Theme) {
     confSelector: { flexDirection: 'row', gap: 8, marginBottom: 18 },
     confBtn: {
       flex: 1,
-      height: 42,
-      borderRadius: theme.radii.input,
-      borderWidth: 1.5,
-      borderColor: theme.colors.cardBorder,
+      height: 54,
+      borderRadius: 18,
+      borderWidth: 2,
+      borderColor: 'transparent',
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: theme.colors.cardBg,
+      backgroundColor: theme.colors.pillSwitcherBg,
     },
-    confBtnText: { fontSize: 15, fontWeight: '600', color: theme.colors.textPrimary },
+    confBtnText: { fontSize: 19, fontWeight: '700', color: theme.colors.textPrimary },
 
     noteInput: {
       borderWidth: 0.5,
       borderColor: theme.colors.inputBorder,
       borderRadius: theme.radii.input,
       padding: 10,
-      fontSize: 13,
+      fontSize: 16,
       color: theme.colors.inputText,
       minHeight: 70,
       textAlignVertical: 'top',
@@ -298,56 +277,61 @@ function createStyles(theme: Theme) {
       paddingVertical: 10,
       marginBottom: 8,
     },
-    pastPaperLinkText: { fontSize: 13, color: theme.colors.accent, fontWeight: '600' },
+    pastPaperLinkText: { fontSize: 15, color: theme.colors.accent, fontWeight: '600' },
 
     saveBtn: {
       backgroundColor: theme.colors.buttonPrimaryBg,
-      borderRadius: 14,
-      paddingVertical: 14,
+      borderRadius: theme.radii.button,
+      paddingVertical: 16,
       alignItems: 'center',
     },
-    saveBtnText: { color: theme.colors.buttonPrimaryText, fontSize: 14, fontWeight: '600' },
-    saveHint: { textAlign: 'center', fontSize: 11, color: theme.colors.textMuted, marginTop: 8 },
+    saveBtnText: { color: theme.colors.buttonPrimaryText, fontSize: 16, fontWeight: '700' },
+    saveHint: {
+      textAlign: 'center',
+      fontSize: 13,
+      color: theme.colors.textSecondary,
+      marginTop: 8,
+    },
 
     exitBtn: {
       marginTop: 10,
-      borderRadius: 14,
-      paddingVertical: 14,
+      borderRadius: theme.radii.button,
+      paddingVertical: 15,
       alignItems: 'center' as const,
-      backgroundColor: theme.colors.cardBg,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
+      backgroundColor: theme.colors.pillSwitcherBg,
     },
-    exitBtnText: { fontSize: 14, fontWeight: '500' as const, color: theme.colors.textSecondary },
+    exitBtnText: { fontSize: 16, fontWeight: '700' as const, color: theme.colors.textPrimary },
 
     // ── Prove it (blurt) ──
     proveHint: {
       textAlign: 'center',
-      fontSize: 11,
-      color: theme.colors.textMuted,
-      marginTop: 6,
+      fontSize: 13,
+      lineHeight: 18,
+      color: theme.colors.textSecondary,
+      marginTop: 8,
       marginBottom: 2,
     },
     tapPathBtn: { alignItems: 'center', paddingVertical: 12, marginTop: 6 },
     tapPathBtnText: {
-      fontSize: 13,
+      fontSize: 14,
       color: theme.colors.textSecondary,
       fontWeight: '600',
       textDecorationLine: 'underline',
     },
     stepTitle: {
-      fontSize: 17,
+      fontSize: 21,
+      lineHeight: 27,
       fontWeight: '800',
       color: theme.colors.textPrimary,
       marginBottom: 6,
     },
-    stepSub: { fontSize: 12, color: theme.colors.textSecondary, lineHeight: 18, marginBottom: 14 },
+    stepSub: { fontSize: 15, color: theme.colors.textSecondary, lineHeight: 21, marginBottom: 16 },
     blurtInput: {
       borderWidth: 0.5,
       borderColor: theme.colors.inputBorder,
       borderRadius: theme.radii.input,
       padding: 12,
-      fontSize: 14,
+      fontSize: 16,
       color: theme.colors.inputText,
       backgroundColor: theme.colors.inputBg,
       marginBottom: 12,
@@ -378,14 +362,12 @@ function createStyles(theme: Theme) {
     photoRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
     photoBtn: {
       flex: 1,
-      borderRadius: 12,
-      paddingVertical: 12,
+      borderRadius: 18,
+      paddingVertical: 14,
       alignItems: 'center',
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
-      backgroundColor: theme.colors.cardBg,
+      backgroundColor: theme.colors.pillSwitcherBg,
     },
-    photoBtnText: { fontSize: 13, fontWeight: '600', color: theme.colors.textPrimary },
+    photoBtnText: { fontSize: 14, fontWeight: '600', color: theme.colors.textPrimary },
     photoPreview: {
       width: '100%',
       height: 220,
@@ -394,27 +376,25 @@ function createStyles(theme: Theme) {
       backgroundColor: '#00000010',
     },
     photoActions: { flexDirection: 'row', justifyContent: 'center', gap: 24, marginBottom: 14 },
-    photoActionText: { fontSize: 12, color: theme.colors.accent, fontWeight: '600' },
+    photoActionText: { fontSize: 14, color: theme.colors.accent, fontWeight: '600' },
     markBtn: {
-      borderRadius: 14,
-      paddingVertical: 16,
+      borderRadius: 18,
+      paddingVertical: 18,
       alignItems: 'center',
       marginBottom: 10,
-      borderWidth: 1.5,
-      borderColor: theme.colors.cardBorder,
-      backgroundColor: theme.colors.cardBg,
+      backgroundColor: theme.colors.pillSwitcherBg,
     },
-    markBtnText: { fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary },
+    markBtnText: { fontSize: 17, fontWeight: '700', color: theme.colors.textPrimary },
     revealCard: {
-      backgroundColor: '#085041',
-      borderRadius: 18,
+      backgroundColor: theme.colors.profileCardBg,
+      borderRadius: 24,
       padding: 20,
       marginBottom: 18,
       gap: 6,
     },
     revealTitle: { fontSize: 20, fontWeight: '800', color: '#FFFFFF', lineHeight: 26 },
-    revealSub: { fontSize: 13, color: 'rgba(255,255,255,0.75)', lineHeight: 19 },
-    revealLastTime: { fontSize: 12, color: '#FAC775', fontWeight: '600', marginTop: 4 },
+    revealSub: { fontSize: 15, color: 'rgba(255,255,255,0.8)', lineHeight: 21 },
+    revealLastTime: { fontSize: 14, color: '#FAC775', fontWeight: '600', marginTop: 4 },
     revealPills: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4 },
     revealPillCol: { alignItems: 'center', gap: 4 },
     revealPill: {
@@ -425,41 +405,27 @@ function createStyles(theme: Theme) {
       alignItems: 'center',
     },
     revealPillNum: { fontSize: 20, fontWeight: '800', color: '#FFFFFF' },
-    revealPillLabel: {
-      fontSize: 10,
-      fontWeight: '700',
-      color: 'rgba(255,255,255,0.75)',
-      textTransform: 'uppercase',
-      letterSpacing: 0.6,
-    },
+    revealPillLabel: { fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.8)' },
     revealArrow: { fontSize: 18, color: 'rgba(255,255,255,0.75)', marginBottom: 16 },
     suggestHelper: {
-      fontSize: 12,
+      fontSize: 14,
+      lineHeight: 19,
       color: theme.colors.textSecondary,
       marginTop: -6,
       marginBottom: 14,
     },
     noteToggle: { paddingVertical: 8, marginBottom: 6 },
-    noteToggleText: { fontSize: 13, fontWeight: '600', color: theme.colors.accent },
+    noteToggleText: { fontSize: 15, fontWeight: '600', color: theme.colors.accent },
     compareRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
-    compareCol: {
-      flex: 1,
-      borderRadius: 12,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
-      padding: 8,
-      backgroundColor: theme.colors.cardBg,
-    },
+    compareCol: { flex: 1, borderRadius: 18, padding: 12, backgroundColor: theme.colors.cardBg },
     compareLabel: {
-      fontSize: 10,
+      fontSize: 14,
       fontWeight: '700',
-      color: theme.colors.textMuted,
-      textTransform: 'uppercase',
-      letterSpacing: 0.6,
+      color: theme.colors.textSecondary,
       marginBottom: 6,
     },
     compareImg: { width: '100%', height: 110, borderRadius: 8, backgroundColor: '#00000010' },
-    compareText: { fontSize: 11, color: theme.colors.textSecondary, lineHeight: 15 },
+    compareText: { fontSize: 13, color: theme.colors.textSecondary, lineHeight: 18 },
   });
 }
 
@@ -1349,6 +1315,7 @@ export default function SessionScreen() {
   return (
     <>
       <SafeAreaView style={styles.container} ref={screenRef}>
+        <Glow tone="ready" />
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={{ flex: 1 }}
@@ -1361,9 +1328,6 @@ export default function SessionScreen() {
             >
               {/* ── Session context tile ── */}
               <View style={styles.sessionTile}>
-                <View style={styles.sessionTileIconWrap}>
-                  <Text style={{ fontSize: 32 }}>🎯</Text>
-                </View>
                 <Text style={styles.sessionTileTag}>{tileTag}</Text>
                 {subject && !timed && (
                   <Text style={styles.sessionTileSubject} numberOfLines={1}>
@@ -1501,16 +1465,20 @@ export default function SessionScreen() {
                         }
                       }}
                       style={styles.timerPauseBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={phase === 'running' ? 'Pause the timer' : 'Carry on'}
                     >
-                      <Text style={styles.timerPauseBtnText}>
-                        {phase === 'running' ? '⏸' : '▶'}
-                      </Text>
+                      <Ionicons
+                        name={phase === 'running' ? 'pause' : 'play'}
+                        size={28}
+                        color="#FFFFFF"
+                      />
                     </Pressable>
                   </View>
 
                   {topic && (
                     <View style={styles.tipBlock}>
-                      <Text style={{ fontSize: 14, flexShrink: 0 }}>💡</Text>
+                      <Ionicons name="bulb-outline" size={20} color={theme.colors.textPrimary} />
                       <Text style={styles.tipText}>
                         {getTipForSession(
                           topic.confidence ?? 0,
@@ -1715,7 +1683,7 @@ export default function SessionScreen() {
                         onPress={() => void openPicker('camera')}
                         disabled={picking}
                       >
-                        <Text style={styles.photoBtnText}>📷 Photo of my page</Text>
+                        <Text style={styles.photoBtnText}>Photo of my page</Text>
                       </Pressable>
                       <Pressable
                         style={styles.photoBtn}
@@ -1758,7 +1726,7 @@ export default function SessionScreen() {
                     onPress={() => setPhase('mark')}
                     disabled={!blurtReady || picking}
                   >
-                    <Text style={styles.saveBtnText}>Check it against my notes →</Text>
+                    <Text style={styles.saveBtnText}>Check it against my notes</Text>
                   </Pressable>
                   <Text style={styles.saveHint}>Your page stays on your phone.</Text>
 
@@ -1952,7 +1920,7 @@ export default function SessionScreen() {
           <Pressable style={StyleSheet.absoluteFillObject} onPress={closeAndNavigate} />
           <Pressable
             style={{
-              backgroundColor: 'rgba(10,10,12,0.93)',
+              backgroundColor: 'rgba(20,32,27,0.96)',
               borderRadius: 28,
               paddingHorizontal: 32,
               paddingVertical: 28,
@@ -1977,7 +1945,7 @@ export default function SessionScreen() {
             <Text
               style={{
                 fontSize: 13,
-                color: 'rgba(255,255,255,0.55)',
+                color: 'rgba(255,255,255,0.8)',
                 textAlign: 'center',
                 lineHeight: 19,
               }}
@@ -2007,7 +1975,7 @@ export default function SessionScreen() {
                 </Text>
               </Pressable>
             )}
-            <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.2)', marginTop: 4 }}>
+            <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.7)', marginTop: 4 }}>
               tap to dismiss
             </Text>
 
@@ -2060,7 +2028,7 @@ export default function SessionScreen() {
           <Pressable style={StyleSheet.absoluteFillObject} onPress={navigateAway} />
           <Pressable
             style={{
-              backgroundColor: 'rgba(10,10,12,0.95)',
+              backgroundColor: 'rgba(20,32,27,0.96)',
               borderRadius: 28,
               paddingHorizontal: 32,
               paddingVertical: 28,
@@ -2090,14 +2058,14 @@ export default function SessionScreen() {
             <Text
               style={{
                 fontSize: 13,
-                color: 'rgba(255,255,255,0.55)',
+                color: 'rgba(255,255,255,0.8)',
                 textAlign: 'center',
                 lineHeight: 19,
               }}
             >
               {rhythmPopupCopy(rhythmPopup.days, rhythmPopup.target, rhythmPopup.rhythmDays).body}
             </Text>
-            <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.2)', marginTop: 4 }}>
+            <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.7)', marginTop: 4 }}>
               tap to dismiss
             </Text>
           </Pressable>

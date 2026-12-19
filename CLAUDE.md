@@ -26,6 +26,16 @@ are for each exam and win back the marks they dropped. Fully local storage — n
 Spec: `org/specs/2.0-beta/ux.md`. The main path is marks from past papers, not 1–5 ratings or 25-minute
 topic sessions. Sections below marked "(pre-beta)" describe code and data that are kept but not shown.
 
+- **New look (build 13)**: one light theme, font Figtree, ink `#14201B` on white, soft cards, a colour glow at the
+  top. Shared parts in `components/ui/`: `Text` / `TextInput` (always import these, never React Native's, or the
+  font is lost), `Glow` (`glowFor(percent)`), `StepBars` (five rising bars, 20% each; null = grey), `Screen`
+  (`Screen`, `ScreenTitle`, `TopBar`, `RowCard`, `GoIcon`). Sheets use `theme.colors.sheetBg`, cards `cardBg`.
+  Fonts are embedded by the `expo-font` plugin in `app.config.ts`; `react-native-svg` draws the glow (native:
+  an older dev client can't run this). Icons are Ionicons, no emoji on the main screens.
+- **Tab bar** (`navigation/TabBar.tsx`, sizes in `tabBarMetrics.ts`): Ready · Today · **+** · Subjects · Settings.
+  The + opens Log marks from any tab (on a paper's page, that paper) and replaces the old "+ Log marks" button.
+  Hidden on Session. Tabs draw their own titles; only Settings sub-screens keep the native header.
+- **Small phones**: check 375×667 and 320×568. Log marks always keeps one row of questions (`gridRoom`).
 - **One model.** `utils/marksReadiness.ts` `buildMarksModel()`, loaded by `services/marks/loadMarksModel.ts`.
   Screens read it through `components/readiness/useMarks.ts` (reloads on focus, foreground and
   `onMarksChanged()`). Old ratings never move a bar: a topic only shows them as a muted "felt 3/5".
@@ -63,19 +73,21 @@ topic sessions. Sections below marked "(pre-beta)" describe code and data that a
   `returnTo: 'Plan'`, rest → log sheet; fires `today_action_started`). Small line "1 of 3 today · about 25 min"
   (the item's time, `nextUpTime()`; "Next up · …" for a one-item list), title from `nextUpTitle()`
   ("Do Q1–5 of Maths P1 Oct 2025", no time, so large text can't cut the time off). Nothing to start → one
-  day line (rest / all done / exam day), never a second Log marks. "Redo list · n ready · n coming up"
-  under it once anything is logged (`openRedoList()`, whole list). No "Today: n things" line.
-- **Bars**: no % yet → "8 more" above the bar (`marksToShow`, never "x/20": reads as a score; topics
+  day line (rest / all done / exam day), never a second Log marks. "n questions to win back"
+  at the bottom once anything is logged (`openRedoList()`, whole list). No "Today: n things" line.
+- **Ready's top** (`ReadyHero.tsx`): the next exam's paper (else the first undated one), its % or "20 more marks".
+  Then Next up, then one card per paper (`ReadinessPane`), the redo row last ("3 questions to win back").
+- **Bars**: no % yet → "8 more marks" on the card (`marksToShow`, never "x/20": reads as a score; topics
   with too few marks say "few marks yet"), one pane line for the paper
   closest to a % ("8 more marks of P1 to see your %", empty: "Log 20 marks of P1 questions to see how
-  ready you are"), "›" by each bar. Exam detail's tile ("8 more" / "marks to see your %") and a11y labels say the same. The first % on Ready
+  ready you are"), an arrow on each card. Exam detail's tile ("8 more" / "marks to see your %") and a11y labels say the same. The first % on Ready
   gets one dismissible "62% = marks you got on …" line (`readyNotesStorage`, `NE_PERCENT_NOTE_SEEN_V1`).
 - **Walkthrough**: once, over the tabs after onboarding (not before sign-in), device key
   `NE_WALKTHROUGH_V2_DONE` (unscoped: sign-out and wipes keep it; old `NE_WALKTHROUGH_DONE` unread).
   Notification taps and the running-paper question wait for it. The build 9–10 "runs on marks" card and
   `marks_migration_card` are gone (`NE_MARKS_CARD_SEEN_V1` kept in STORAGE_KEYS only for wipes).
 - **Ready tour** (`components/readiness/ReadyTour.tsx`, build 12): after the walkthrough, dims Ready and lights one
-  control at a time: a bar ("Tap a bar…"), + Log marks, Next up (when there is one), the tab bar. Ready offers
+  control at a time: a paper card ("Tap a card…"), the +, Next up (when there is one), the tab bar. Ready offers
   its targets through `navigation/readyTour.ts` while focused; leaving Ready takes the offer back. Once per
   device (`NE_READY_TOUR_V1_DONE`, unscoped); Settings → "Show me around" replays it. No analytics event.
 - **Question picker** (build 12): `data/paperQuestions.ts` holds the marks of every question for the 828 sittings in
@@ -133,7 +145,6 @@ src/
     AnalyticsScreen.tsx
     PaywallScreen.tsx
     ChoosePlanScreen.tsx
-    ThemeSelectorScreen.tsx
     ExamDatesScreen.tsx     # 2.0: one row per exam paper, grouped by subject (unmapped subject = one row)
     ExamDetailScreen.tsx    # 2.0: one paper — readiness, "checked in x/y", topics weakest first, hide paper
   navigation/
@@ -143,7 +154,7 @@ src/
     TabNavigator.tsx        # 2.0 tabs: Ready · Plan · Subjects · Settings. Route names stay
                             # Home / Practice (labels only), so navigate() calls and deep links are unchanged
     HomeNavigator.tsx       # HomeMain (Ready) + ExamDetail; owns the header (tab header off)
-    SettingsNavigator.tsx   # SettingsHome, EditSubjects, PlanSettings, ThemeSelector,
+    SettingsNavigator.tsx   # SettingsHome, EditSubjects, PlanSettings,
                             # Paywall, ChoosePlan, Analytics, ExamDates, Logs
   services/
     auth/             # authService (Firebase + Google + Apple sign-in/up/out)
@@ -244,8 +255,7 @@ src/
       BadgeUnlockCard.tsx   # badge unlock branded share card
       WeeklyCard.tsx        # weekly "show someone" card (topics turned green); Home Sun/Mon + weekly notif tap
   themes/
-    index.ts          # THEME_REGISTRY: [default, softFocus, teenEnergy(Neon), darkTerminal]
-    default.ts / softFocus.ts / teenEnergy.ts / darkTerminal.ts / types.ts
+    index.ts / default.ts / types.ts   # one theme (defaultTheme), INK, FONT. No dark mode
   constants/
     palette.ts        # TILE_PALETTE (12 entries)
     readinessCopy.ts  # 2.0: all Ready / Exam detail / Exam dates strings (product's R2 copy)
@@ -305,7 +315,6 @@ RootNavigator
         ├── SettingsHome (headerShown: false)
         ├── EditSubjects
         ├── PlanSettings
-        ├── ThemeSelector
         ├── Paywall
         ├── ChoosePlan
         ├── Analytics
@@ -451,12 +460,10 @@ Device-level, outside STORAGE_KEYS: NE_WALKTHROUGH_V2_DONE (build 11), NE_READY_
 - Content `data` carries `{ type, topicId?, subjectId? }` — stays on device, never sent to analytics.
 - All use `SchedulableTriggerInputTypes` enum (no `as any` casts)
 
-### Themes (THEME_REGISTRY order)
+### Theme
 
-1. `default` — free, always available
-2. `soft-focus` — Plus only
-3. `teen-energy` (display name: "Neon") — Plus only
-4. `dark-terminal` — Plus only
+One theme only (founder, Dec 2026): Neon, Soft Focus and Dark Terminal were removed. An old saved choice
+(`NE_THEME_V1`) is ignored.
 
 ### Admin accounts
 
@@ -549,7 +556,6 @@ The single long-running native animation is the only mechanism that bypasses thi
 | Share cards (topic nailed, subject cleared, badge) | ✓            | ✓                 |
 | Plan duration                                      | 30 days      | 30 / 60 / 90 days |
 | Manual planning                                    | ✗            | ✓                 |
-| Themes                                             | Default only | All 4             |
 | Analytics screen (incl. progress image share)      | ✗            | ✓                 |
 
 Upgrade copy (Home promos, Paywall, Settings banner) must only claim the Plus-only rows above.

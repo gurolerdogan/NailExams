@@ -1,9 +1,13 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
+import { glowFor } from '../components/ui/Glow';
+import { RowCard, Screen, SectionHeader, TopBar } from '../components/ui/Screen';
+import StepBars from '../components/ui/StepBars';
+import { Text } from '../components/ui/Text';
 import { useTheme } from '../context/ThemeContext';
 import { useMarks } from '../components/readiness/useMarks';
 import { saveProfile } from '../services/storage/nailexamsStorage';
@@ -18,7 +22,7 @@ import { isInternationalSubject, subjectDisplayName } from '../utils/subjectDisp
 import { topicChipLabels } from '../utils/topicLabel';
 import { now } from '../utils/time';
 import { paperKey, paperShortLabel, WHOLE_SUBJECT_PAPER_ID } from '../data/paperMap';
-import { TILE_PALETTE } from '../constants/palette';
+import { STEP_COLORS } from '../constants/palette';
 import { EXAM_DETAIL_COPY as COPY, READY_COPY, durationLabel } from '../constants/readinessCopy';
 import type { MarkEntry } from '../types/marks';
 import type { AppTabParamList } from '../navigation/TabNavigator';
@@ -28,6 +32,14 @@ import type { Theme } from '../themes';
 const REASONS = ['didnt_know', 'careless', 'time', 'misread', 'untagged'] as const;
 const MAX_LEAKS = 5;
 const MAX_LOGS = 5;
+/** Why marks went: no reds or greens, because these are reasons, not good or bad. */
+const REASON_COLORS = {
+  didnt_know: '#14201B',
+  careless: '#4E8F78',
+  time: '#E9B44C',
+  misread: '#A9CDB9',
+  untagged: '#D5DCD0',
+} as const;
 
 /** "Jan 2024 whole", "Jun 2024 Q4–7", "Questions". */
 function logLabel(e: MarkEntry): string {
@@ -69,17 +81,12 @@ export default function ExamDetailScreen() {
     [model, subjectId, paperId],
   );
   const row = detail?.row;
-  const palette = TILE_PALETTE[(entry?.paletteIdx ?? 0) % TILE_PALETTE.length];
   const chipLabels = useMemo(() => topicChipLabels(row?.topics ?? []), [row]);
   const name = entry ? subjectDisplayName(entry.subject.name) : '';
   const short = row ? paperShortLabel(row.paper) : null;
   const isFallback = row?.paper.id === WHOLE_SUBJECT_PAPER_ID;
   const canHide = (entry?.rows.length ?? 0) > 1;
   const isUnit = entry ? isInternationalSubject(entry.subject.name) : false;
-
-  useLayoutEffect(() => {
-    stackNav.setOptions({ title: entry ? COPY.navTitle(name, short) : '' });
-  }, [stackNav, entry, name, short]);
 
   // exam_detail_opened once per paper visit, after data has loaded (no content: id + band only).
   const logged = useRef<string | null>(null);
@@ -92,8 +99,11 @@ export default function ExamDetailScreen() {
     });
   }, [loadCount, row]);
 
+  const goBack = () =>
+    stackNav.canGoBack() ? stackNav.goBack() : stackNav.navigate('HomeMain', undefined);
+
   if (!loaded || !entry || !detail || !row) {
-    return <View style={styles.container} />;
+    return <Screen glow="start" top={<TopBar title="" onBack={goBack} />} />;
   }
 
   const logMarks = () => openLogMarks({ entryPoint: 'exam_detail', subjectId, paperId });
@@ -150,44 +160,42 @@ export default function ExamDetailScreen() {
   const reasons = REASONS.map((key) => ({ key, marks: detail.reasons[key] })).filter(
     (r) => r.marks > 0,
   );
-  const mostMarks = Math.max(1, ...reasons.map((r) => r.marks));
   const leaks = detail.leaks.slice(0, MAX_LEAKS);
   const wonBack = detail.redo.wonBack.reduce((n, r) => n + wonBackFor(r), 0);
   const logs = allLogs ? detail.logs : detail.logs.slice(0, MAX_LOGS);
 
+  const shown = row.state === 'shown';
+  const editDate = () =>
+    tabNav.navigate('Settings', {
+      screen: 'ExamDates',
+      params: { subjectId, paperId, fromExamDetail: true, nonce: Date.now() },
+    });
+
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <Screen
+      glow={glowFor(shown ? row.percent : null)}
+      top={<TopBar title={COPY.navTitle(name, short)} onBack={goBack} />}
+    >
       <Text style={styles.title} numberOfLines={3}>
         {isFallback ? COPY.wholeSubject : row.paper.name}
       </Text>
       <Text style={styles.meta}>{meta}</Text>
       {isFallback && <Text style={styles.explainer}>{COPY.wholeSubjectExplainer(name)}</Text>}
-      {row.hidden && <Text style={styles.hiddenNote}>{COPY.hiddenNote}</Text>}
+      {row.hidden && <Text style={styles.explainer}>{COPY.hiddenNote}</Text>}
 
-      <View style={styles.tiles}>
-        <View style={[styles.tile, { backgroundColor: palette.bg }]}>
-          <Text
-            style={[
-              row.state === 'shown' ? styles.tileVal : styles.tileWord,
-              { color: palette.text },
-            ]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-          >
-            {row.state === 'shown' ? `${row.percent}%` : READY_COPY.progress(row)}
+      <View style={styles.hero}>
+        <StepBars percent={shown ? row.percent : null} width={142} height={84} />
+        <View style={styles.heroText}>
+          <Text style={shown ? styles.big : styles.bigWord} maxFontSizeMultiplier={1.3}>
+            {shown ? `${row.percent}%` : READY_COPY.progress(row)}
           </Text>
-          <Text style={[styles.tileLabel, { color: palette.text }]}>
-            {row.state === 'shown' ? COPY.ready : COPY.progressLabel}
-          </Text>
-        </View>
-        <View style={[styles.tile, { backgroundColor: palette.bg }]}>
-          <Text style={[styles.tileVal, { color: palette.text }]}>{detail.marksLogged}</Text>
-          <Text style={[styles.tileLabel, { color: palette.text }]}>
-            {COPY.marksLogged(detail.marksLogged)}
+          <Text style={styles.heroSub}>{shown ? COPY.ready : COPY.progressLabel}</Text>
+          <Text style={styles.heroSub}>
+            {detail.marksLogged} {COPY.marksLogged(detail.marksLogged)}
           </Text>
         </View>
       </View>
-      {row.state !== 'shown' && (
+      {!shown && (
         <Text style={styles.sub}>
           {row.state === 'early'
             ? COPY.earlySub(row.earned, row.available, row.marksToShow)
@@ -199,6 +207,30 @@ export default function ExamDetailScreen() {
           {COPY.coverage(detail.coverage.covered, detail.coverage.total)}
         </Text>
       )}
+
+      {!row.hidden && (
+        <View style={styles.actions}>
+          <Pressable
+            style={[styles.btn, styles.btnMain]}
+            onPress={logMarks}
+            accessibilityRole="button"
+            accessibilityLabel={COPY.logMarks(short)}
+          >
+            <Text style={styles.btnMainText} maxFontSizeMultiplier={1.4}>
+              {READY_COPY.logMarks}
+            </Text>
+          </Pressable>
+          <Pressable
+            style={[styles.btn, styles.btnSoft]}
+            onPress={startTimed}
+            accessibilityRole="button"
+          >
+            <Text style={styles.btnSoftText} maxFontSizeMultiplier={1.4}>
+              {COPY.timedPaper}
+            </Text>
+          </Pressable>
+        </View>
+      )}
       <Pressable
         onPress={() => setHowOpen(true)}
         hitSlop={6}
@@ -208,55 +240,18 @@ export default function ExamDetailScreen() {
         <Text style={styles.link}>{COPY.howLink}</Text>
       </Pressable>
 
-      {!row.hidden && (
-        <>
-          <Pressable style={styles.primaryBtn} onPress={logMarks} accessibilityRole="button">
-            <Text style={styles.primaryBtnText}>{COPY.logMarks(short)}</Text>
-          </Pressable>
-          <Pressable style={styles.secondaryBtn} onPress={startTimed} accessibilityRole="button">
-            <Text style={styles.secondaryBtnText}>{COPY.timedPaper}</Text>
-          </Pressable>
-        </>
-      )}
-
-      {reasons.length > 0 && (
-        <View style={styles.section}>
-          <Text style={styles.sectionHeader}>{COPY.reasonsHeader}</Text>
-          <View style={[styles.list, styles.pad]}>
-            {reasons.map((r) => (
-              <View
-                key={r.key}
-                style={styles.reasonRow}
-                accessible
-                accessibilityLabel={COPY.reasonA11y(COPY.reasons[r.key], r.marks)}
-              >
-                <Text style={styles.reasonName}>{COPY.reasons[r.key]}</Text>
-                <View style={styles.reasonTrack}>
-                  <View
-                    style={[
-                      styles.reasonFill,
-                      { width: `${Math.max(4, (100 * r.marks) / mostMarks)}%` },
-                    ]}
-                  />
-                </View>
-                <Text style={styles.reasonMarks}>{r.marks}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
-      )}
-
       {leaks.length > 0 && (
-        <View style={styles.section}>
-          <Text style={styles.sectionHeader}>{COPY.leaksHeader}</Text>
-          <View style={styles.list}>
-            {leaks.map(({ topic, score }, i) => {
+        <>
+          <SectionHeader title={COPY.leaksHeader} />
+          <View style={[styles.list, styles.pad]}>
+            {leaks.map(({ topic, score }) => {
               const label = chipLabels.get(topic.id) ?? topic.name;
               const dropped = Math.round(score.leak);
+              const percent = !score.sizeUnknown && score.state === 'shown' ? score.percent : null;
               return (
                 <View
                   key={topic.id}
-                  style={[styles.row, i === leaks.length - 1 && styles.rowLast]}
+                  style={styles.leak}
                   accessible
                   accessibilityLabel={COPY.leakA11y(
                     label,
@@ -265,35 +260,72 @@ export default function ExamDetailScreen() {
                     score.sizeUnknown,
                   )}
                 >
-                  <Text style={styles.rowName} numberOfLines={2}>
-                    {label}
-                  </Text>
-                  <Text style={styles.rowMeta}>
-                    {score.sizeUnknown
-                      ? ''
-                      : score.state === 'shown'
-                        ? `${score.percent}%`
-                        : COPY.early}
-                  </Text>
-                  <Text style={styles.leakMarks}>{dropped > 0 ? `−${dropped}` : ''}</Text>
+                  <View style={styles.leakTop}>
+                    <Text style={styles.leakName} numberOfLines={2}>
+                      {label}
+                    </Text>
+                    <Text style={styles.leakMarks}>{dropped > 0 ? COPY.dropped(dropped) : ''}</Text>
+                  </View>
+                  <View style={styles.leakTop}>
+                    <View style={styles.track}>
+                      {percent != null && (
+                        <View
+                          style={[
+                            styles.fill,
+                            {
+                              width: `${Math.max(3, percent)}%`,
+                              backgroundColor: STEP_COLORS[Math.min(4, Math.floor(percent / 20))],
+                            },
+                          ]}
+                        />
+                      )}
+                    </View>
+                    <Text style={styles.leakPct}>
+                      {score.sizeUnknown ? '' : percent != null ? `${percent}%` : COPY.early}
+                    </Text>
+                  </View>
                 </View>
               );
             })}
           </View>
-        </View>
+        </>
+      )}
+
+      {reasons.length > 0 && (
+        <>
+          <SectionHeader title={COPY.reasonsHeader} />
+          <View style={[styles.list, styles.pad]}>
+            <View style={styles.strip}>
+              {reasons.map((r) => (
+                <View
+                  key={r.key}
+                  style={{ flex: r.marks, backgroundColor: REASON_COLORS[r.key] }}
+                />
+              ))}
+            </View>
+            {reasons.map((r) => (
+              <View
+                key={r.key}
+                style={styles.reason}
+                accessible
+                accessibilityLabel={COPY.reasonA11y(COPY.reasons[r.key], r.marks)}
+              >
+                <View style={[styles.dot, { backgroundColor: REASON_COLORS[r.key] }]} />
+                <Text style={styles.rowName}>{COPY.reasons[r.key]}</Text>
+                <Text style={styles.reasonMarks}>{r.marks}</Text>
+              </View>
+            ))}
+          </View>
+        </>
       )}
 
       {(detail.redo.due.length > 0 || detail.redo.comingUp.length > 0 || wonBack > 0) && (
-        <View style={styles.section}>
-          <Text style={styles.sectionHeader}>{COPY.redoHeader}</Text>
-          <Pressable
-            style={[styles.list, styles.row, styles.rowLast]}
-            onPress={() => openRedoList({ subjectId, paperId })}
-            accessibilityRole="button"
-            accessibilityHint={COPY.openRedo}
-          >
-            <Text style={styles.rowName}>
-              {[
+        <>
+          <SectionHeader title={COPY.redoHeader} />
+          <View style={styles.redo}>
+            <RowCard
+              icon="refresh"
+              title={[
                 detail.redo.due.length > 0 ? COPY.redoDue(detail.redo.due.length) : null,
                 detail.redo.comingUp.length > 0
                   ? COPY.redoComing(detail.redo.comingUp.length)
@@ -302,14 +334,15 @@ export default function ExamDetailScreen() {
               ]
                 .filter(Boolean)
                 .join(' · ')}
-            </Text>
-            <Text style={styles.link}>›</Text>
-          </Pressable>
-        </View>
+              onPress={() => openRedoList({ subjectId, paperId })}
+              hint={COPY.openRedo}
+            />
+          </View>
+        </>
       )}
 
-      <View style={styles.section}>
-        <Text style={styles.sectionHeader}>{COPY.recentHeader}</Text>
+      <SectionHeader title={COPY.recentHeader} />
+      <View>
         {deleted && (
           <View style={[styles.list, styles.row, styles.rowLast, styles.undoRow]}>
             <Text style={styles.rowName}>{COPY.deleted}</Text>
@@ -373,19 +406,13 @@ export default function ExamDetailScreen() {
         )}
       </View>
 
-      <Pressable
-        style={styles.dateLink}
-        onPress={() =>
-          tabNav.navigate('Settings', {
-            screen: 'ExamDates',
-            params: { subjectId, paperId, fromExamDetail: true, nonce: Date.now() },
-          })
-        }
-        hitSlop={6}
-        accessibilityRole="button"
-      >
-        <Text style={styles.link}>{row.date ? COPY.editDate : COPY.addDate}</Text>
-      </Pressable>
+      <View style={styles.dateRow}>
+        <RowCard
+          icon="calendar-outline"
+          title={row.date ? COPY.editDate : COPY.addDate}
+          onPress={editDate}
+        />
+      </View>
 
       {canHide && (
         <Pressable
@@ -409,134 +436,129 @@ export default function ExamDetailScreen() {
           <Pressable style={styles.sheet} onPress={() => {}}>
             <Text style={styles.sheetBody}>{COPY.howBody}</Text>
             <Pressable
-              style={styles.primaryBtn}
+              style={[styles.btn, styles.btnMain, styles.sheetBtn]}
               onPress={() => setHowOpen(false)}
               accessibilityRole="button"
             >
-              <Text style={styles.primaryBtnText}>{COPY.howOk}</Text>
+              <Text style={styles.btnMainText}>{COPY.howOk}</Text>
             </Pressable>
           </Pressable>
         </Pressable>
       </Modal>
-    </ScrollView>
+    </Screen>
   );
 }
 
 function createStyles(theme: Theme) {
+  const c = theme.colors;
   return StyleSheet.create({
-    container: { flex: 1, backgroundColor: theme.colors.screenBg },
-    /** Room for the log toast. */
-    content: { padding: 16, paddingBottom: 96 },
-    title: {
-      fontSize: 20,
-      fontWeight: theme.fonts.headingWeight,
-      color: theme.colors.textPrimary,
-      fontFamily: theme.fonts.heading,
-      letterSpacing: theme.fonts.letterSpacingHeading,
-    },
-    meta: { fontSize: 13, color: theme.colors.textSecondary, marginTop: 4, marginBottom: 10 },
-    explainer: {
-      fontSize: 13,
-      color: theme.colors.textSecondary,
-      marginBottom: 12,
-      lineHeight: 18,
-    },
-    hiddenNote: {
-      fontSize: 12,
-      color: theme.colors.textSecondary,
-      fontStyle: 'italic',
-      marginBottom: 12,
-    },
-    tiles: { flexDirection: 'row', gap: 10, marginTop: 4 },
-    tile: { flex: 1, borderRadius: theme.radii.card, padding: 14, alignItems: 'center' },
-    tileVal: { fontSize: 26, fontWeight: '800' },
-    tileLabel: { fontSize: 12, fontWeight: '600', marginTop: 2, opacity: 0.8 },
-    tileWord: { fontSize: 17, fontWeight: '700', marginTop: 8 },
-    sub: { fontSize: 13, lineHeight: 18, color: theme.colors.textSecondary, marginTop: 10 },
-    howLink: { alignSelf: 'flex-start', marginVertical: 12 },
-    primaryBtn: {
-      backgroundColor: theme.colors.buttonPrimaryBg,
-      borderRadius: theme.radii.button,
-      paddingVertical: 15,
+    title: { fontSize: 22, lineHeight: 28, fontWeight: '800', color: c.textPrimary },
+    meta: { fontSize: 14, lineHeight: 19, color: c.textSecondary, marginTop: 3 },
+    explainer: { fontSize: 14, lineHeight: 19, color: c.textSecondary, marginTop: 8 },
+
+    hero: {
+      flexDirection: 'row',
       alignItems: 'center',
-      marginBottom: 12,
+      justifyContent: 'center',
+      gap: 22,
+      paddingVertical: 22,
     },
-    primaryBtnText: { color: theme.colors.buttonPrimaryText, fontSize: 15, fontWeight: '600' },
-    secondaryBtn: {
+    heroText: { flexShrink: 1 },
+    big: {
+      fontSize: 46,
+      lineHeight: 52,
+      fontWeight: '800',
+      letterSpacing: -1.2,
+      color: c.textPrimary,
+    },
+    bigWord: { fontSize: 30, lineHeight: 38, fontWeight: '800', color: c.textPrimary },
+    heroSub: { fontSize: 14, lineHeight: 19, fontWeight: '500', color: c.textSecondary },
+    sub: { fontSize: 14, lineHeight: 20, color: c.textSecondary, marginBottom: 6 },
+
+    actions: { flexDirection: 'row', gap: 10, marginTop: 8 },
+    btn: {
+      flex: 1,
+      minHeight: 52,
       borderRadius: theme.radii.button,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
-      backgroundColor: theme.colors.cardBg,
+      paddingHorizontal: 12,
       paddingVertical: 14,
       alignItems: 'center',
+      justifyContent: 'center',
     },
-    secondaryBtnText: { color: theme.colors.textPrimary, fontSize: 15, fontWeight: '600' },
-    section: { marginTop: 22 },
-    link: { fontSize: 13, fontWeight: '600', color: theme.colors.accent },
-    sectionHeader: {
-      fontSize: 12,
-      fontWeight: '700',
-      color: theme.colors.textSecondary,
-      textTransform: 'uppercase',
-      letterSpacing: 0.5,
-      marginBottom: 8,
+    btnMain: { backgroundColor: c.buttonPrimaryBg },
+    btnMainText: { fontSize: 16, fontWeight: '700', color: c.buttonPrimaryText },
+    btnSoft: { backgroundColor: c.pillSwitcherBg },
+    btnSoftText: { fontSize: 16, fontWeight: '700', color: c.textPrimary },
+    sheetBtn: { flex: 0 },
+    howLink: { alignSelf: 'flex-start', marginTop: 14, marginLeft: 2 },
+    link: { fontSize: 14, fontWeight: '600', color: c.accent },
+
+    list: { backgroundColor: c.cardBg, borderRadius: theme.radii.card, overflow: 'hidden' },
+    pad: { paddingHorizontal: 16, paddingVertical: 8 },
+
+    leak: { paddingVertical: 9, gap: 6 },
+    leakTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    leakName: {
+      flex: 1,
+      fontSize: 15,
+      lineHeight: 20,
+      fontWeight: '600',
+      color: c.textPrimary,
     },
-    empty: { fontSize: 13, color: theme.colors.textSecondary },
-    list: {
-      backgroundColor: theme.colors.cardBg,
-      borderRadius: theme.radii.card,
+    leakMarks: { fontSize: 14, color: c.textSecondary },
+    leakPct: { fontSize: 13, fontWeight: '600', color: c.textSecondary },
+    track: {
+      flex: 1,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: '#E1E6DC',
       overflow: 'hidden',
     },
-    pad: { paddingHorizontal: 14, paddingVertical: 8 },
-    reasonRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
-    reasonName: { width: 112, fontSize: 13, color: theme.colors.textPrimary },
-    reasonTrack: { flex: 1, height: 8 },
-    reasonFill: { height: 8, borderRadius: 4, backgroundColor: theme.colors.accent },
-    reasonMarks: {
-      minWidth: 24,
-      textAlign: 'right',
-      fontSize: 13,
-      fontWeight: '600',
-      color: theme.colors.textPrimary,
+    fill: { height: 8, borderRadius: 4 },
+
+    strip: {
+      flexDirection: 'row',
+      height: 16,
+      borderRadius: 8,
+      overflow: 'hidden',
+      gap: 2,
+      marginVertical: 8,
     },
+    reason: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
+    dot: { width: 11, height: 11, borderRadius: 6 },
+    reasonMarks: { fontSize: 15, fontWeight: '700', color: c.textPrimary },
+
+    redo: { marginTop: -10 },
+    empty: { fontSize: 14, color: c.textSecondary },
     row: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      borderBottomWidth: 0.5,
-      borderBottomColor: theme.colors.divider,
+      minHeight: 50,
+      paddingHorizontal: 16,
+      paddingVertical: 13,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: '#D5DCD0',
     },
     rowLast: { borderBottomWidth: 0 },
-    rowName: { flex: 1, fontSize: 14, color: theme.colors.textPrimary },
-    rowMeta: { fontSize: 13, fontWeight: '500', color: theme.colors.textSecondary },
-    leakMarks: {
-      minWidth: 28,
-      textAlign: 'right',
-      fontSize: 13,
-      fontWeight: '600',
-      color: theme.colors.textPrimary,
-    },
+    rowName: { flex: 1, fontSize: 15, color: c.textPrimary },
+    rowMeta: { fontSize: 14, fontWeight: '500', color: c.textSecondary },
     logMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
-    deleteText: { fontSize: 13, color: theme.colors.textSecondary },
+    deleteText: { fontSize: 14, color: c.textSecondary },
     undoRow: { marginBottom: 8 },
     showAll: { alignSelf: 'center', paddingVertical: 12 },
-    dateLink: { alignSelf: 'flex-start', marginTop: 22 },
-    hideBtn: { alignItems: 'center', paddingVertical: 14, marginTop: 18 },
-    hideBtnText: {
-      fontSize: 13,
-      color: theme.colors.textSecondary,
-      textDecorationLine: 'underline',
-    },
+    dateRow: { marginTop: 12 },
+    hideBtn: { alignItems: 'center', paddingVertical: 14, marginTop: 12 },
+    hideBtnText: { fontSize: 14, color: c.textSecondary, textDecorationLine: 'underline' },
+
     overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
     sheet: {
-      backgroundColor: theme.colors.cardBg,
-      borderTopLeftRadius: 24,
-      borderTopRightRadius: 24,
-      padding: 20,
+      backgroundColor: c.sheetBg,
+      borderTopLeftRadius: 28,
+      borderTopRightRadius: 28,
+      padding: 22,
       paddingBottom: 40,
     },
-    sheetBody: { fontSize: 14, lineHeight: 20, color: theme.colors.textPrimary, marginBottom: 16 },
+    sheetBody: { fontSize: 16, lineHeight: 23, color: c.textPrimary, marginBottom: 18 },
   });
 }

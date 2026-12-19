@@ -3,6 +3,8 @@ export type ThemeColors = {
   screenBg: string;
   cardBg: string;
   cardBorder: string;
+  /** Bottom sheets: lighter than the cards and chips that sit on them. */
+  sheetBg: string;
 
   // Text
   textPrimary: string;
@@ -67,29 +69,9 @@ export type ThemeRadii = {
   pill: number;
 };
 
-// ─── Subject panel display options ───────────────────────────────────────────
-
-/** How subjects are arranged on the Home screen */
-export type SubjectPanelType = 'tile' | 'list';
-
-/** How subject progress (confidence distribution) is visualised */
-export type ProgressChartType = 'barchart' | 'progressline' | 'colordots';
-
-/** How the checked-in count is displayed */
-export type CheckedInType = 'CtoT' | 'Percent';
-
 export type Theme = {
   id: string;
-  name: string;
-  description: string;
-  dark: boolean;
   colors: ThemeColors;
   fonts: ThemeFonts;
   radii: ThemeRadii;
-  // Preview swatches shown in the Theme Selector
-  previewSwatches: string[];
-  // Home screen subject display
-  subjectPanel: SubjectPanelType;
-  progressChart: ProgressChartType;
-  checkedIn: CheckedInType;
 };

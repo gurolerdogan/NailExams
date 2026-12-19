@@ -1,18 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  SafeAreaView,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, SafeAreaView, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { Ionicons } from '@expo/vector-icons';
 
+import Glow from '../../components/ui/Glow';
+import { Text, TextInput } from '../../components/ui/Text';
 import { signUp, signInWithGoogle, signInWithApple } from '../../services/auth/authService';
 import { useFirebaseError } from '../../hooks/useFirebaseError';
 import type { AuthStackParamList } from '../../navigation/AuthNavigator';
@@ -81,6 +74,7 @@ export default function SignUpScreen({ navigation }: Props) {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: T.screenBg }}>
+      <Glow tone="growing" height={360} />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -98,7 +92,7 @@ export default function SignUpScreen({ navigation }: Props) {
             >
               Create account
             </Text>
-            <Text style={{ fontSize: 14, color: T.textMuted, marginTop: 4 }}>
+            <Text style={{ fontSize: 16, color: T.textSecondary, marginTop: 4 }}>
               Join NailExams and start revising.
             </Text>
           </View>
@@ -107,22 +101,21 @@ export default function SignUpScreen({ navigation }: Props) {
             <View style={{ marginBottom: 14 }}>
               <Text
                 style={{
-                  fontSize: 11,
+                  fontSize: 15,
                   fontWeight: '600',
-                  color: T.textMuted,
-                  letterSpacing: 0.6,
-                  marginBottom: 6,
+                  color: T.textPrimary,
+                  marginBottom: 7,
                 }}
               >
-                EMAIL
+                Email
               </Text>
               <TextInput
                 style={{
                   backgroundColor: T.inputBg,
                   borderRadius: R.input,
                   paddingHorizontal: 16,
-                  paddingVertical: 14,
-                  fontSize: 15,
+                  paddingVertical: 15,
+                  fontSize: 16,
                   color: T.inputText,
                   borderWidth: 1,
                   borderColor: T.inputBorder,
@@ -141,22 +134,21 @@ export default function SignUpScreen({ navigation }: Props) {
             <View style={{ marginBottom: 14 }}>
               <Text
                 style={{
-                  fontSize: 11,
+                  fontSize: 15,
                   fontWeight: '600',
-                  color: T.textMuted,
-                  letterSpacing: 0.6,
-                  marginBottom: 6,
+                  color: T.textPrimary,
+                  marginBottom: 7,
                 }}
               >
-                PASSWORD
+                Password
               </Text>
               <TextInput
                 style={{
                   backgroundColor: T.inputBg,
                   borderRadius: R.input,
                   paddingHorizontal: 16,
-                  paddingVertical: 14,
-                  fontSize: 15,
+                  paddingVertical: 15,
+                  fontSize: 16,
                   color: T.inputText,
                   borderWidth: 1,
                   borderColor: T.inputBorder,
@@ -189,9 +181,8 @@ export default function SignUpScreen({ navigation }: Props) {
               <Text
                 style={{
                   color: T.buttonPrimaryText,
-                  fontSize: 15,
-                  fontWeight: '600',
-                  fontFamily: theme.fonts.body,
+                  fontSize: 16,
+                  fontWeight: '700',
                 }}
               >
                 {busy ? 'Creating account…' : 'Create account'}
@@ -235,11 +226,7 @@ export default function SignUpScreen({ navigation }: Props) {
                   {Platform.OS === 'ios' && (
                     <AppleAuthentication.AppleAuthenticationButton
                       buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
-                      buttonStyle={
-                        theme.dark
-                          ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
-                          : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK
-                      }
+                      buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
                       cornerRadius={R.input}
                       style={{ flex: 1, height: 50 }}
                       onPress={onAppleSignIn}
@@ -253,7 +240,7 @@ export default function SignUpScreen({ navigation }: Props) {
               style={{ alignItems: 'center', paddingVertical: 4 }}
               onPress={() => !busy && navigation.navigate('Login')}
             >
-              <Text style={{ fontSize: 13, color: T.textMuted }}>
+              <Text style={{ fontSize: 15, color: T.textSecondary }}>
                 ← Already have an account? Sign in
               </Text>
             </Pressable>

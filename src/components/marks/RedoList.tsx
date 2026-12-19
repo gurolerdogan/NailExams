@@ -268,7 +268,6 @@ function RedoCard({
         styles.card,
         {
           backgroundColor: theme.colors.cardBg,
-          borderColor: theme.colors.cardBorder,
           borderRadius: theme.radii.card,
         },
       ]}
@@ -405,9 +404,9 @@ const styles = StyleSheet.create({
   list: { paddingBottom: 90 },
   sub: { fontSize: 14, lineHeight: 20 },
   message: { paddingVertical: 20, lineHeight: 21 },
-  section: { fontSize: 16, marginTop: 18, marginBottom: 8 },
-  card: { borderWidth: 1, padding: 14, marginBottom: 10 },
-  cardTitle: { fontSize: 15, lineHeight: 20 },
+  section: { fontSize: 18, marginTop: 18, marginBottom: 8 },
+  card: { padding: 16, marginBottom: 10 },
+  cardTitle: { fontSize: 16, lineHeight: 21, marginBottom: 2 },
   cardLine: { fontSize: 14, lineHeight: 19, marginTop: 2 },
   actions: { flexDirection: 'row', gap: 8, marginTop: 12 },
   half: { flex: 1 },

@@ -372,13 +372,15 @@ describe('1.7.0 → 2.0: Ready renders from 1.7.0 data', () => {
     expect(t).toContain('Politics');
     expect(t).toContain('Physics'); // legacy unbranded subject: fallback "Whole subject" bar
     // AQA Biology is mapped: P1 / P2 / P3 bars, each carrying the old subject-wide date.
-    expect(t).toEqual(expect.arrayContaining(['P1 ›', 'P2 ›', 'P3 ›']));
+    expect(t).toEqual(expect.arrayContaining(['P1', 'P2', 'P3']));
     // Next exam = Politics, 21 May 2027 (the earliest old date), shown with a countdown.
-    expect(t.join(' | ')).toMatch(/Next exam: Politics/);
+    expect(t.join(' | ')).toMatch(
+      /20 more marks \| of Politics to see how ready you are\. Exam in 168 days\./,
+    );
     // 100% of Politics is rated 3 and Biology 4, yet no bar shows a %.
     expect(t.some((x) => /^\d+%$/.test(x))).toBe(false);
     expect(t).toContain('Log 20 marks of P1 questions to see how ready you are');
-    expect(t.some((x) => x.startsWith('Redo list'))).toBe(false); // nothing logged yet
+    expect(t.some((x) => x.includes('to win back'))).toBe(false); // nothing logged yet
     expect(t).toContain("New week. Log some marks when you're ready.");
 
     // Only today's list is written; every key from the old version is byte-for-byte the same.
@@ -402,7 +404,7 @@ describe('1.7.0 → 2.0: Ready renders from 1.7.0 data', () => {
     r.unmount();
   });
 
-  it('Next up starts the first Today item where it is; + Log marks opens the log', async () => {
+  it('Next up starts the first Today item where it is', async () => {
     await seed1_7_0();
     const openLog = jest.fn();
     const openRedo = jest.fn();
@@ -417,9 +419,6 @@ describe('1.7.0 → 2.0: Ready renders from 1.7.0 data', () => {
     expect(mockNavigate).not.toHaveBeenCalledWith('Plan');
     expect(openLog).toHaveBeenCalledWith(expect.objectContaining({ entryPoint: 'ready' }));
     expect(mockLog).toHaveBeenCalledWith('today_action_started', expect.any(Object));
-    openLog.mockClear();
-    await pressText(r, '+ Log marks');
-    expect(openLog).toHaveBeenCalledWith({ entryPoint: 'ready' });
     off();
     r.unmount();
   });
@@ -428,10 +427,11 @@ describe('1.7.0 → 2.0: Ready renders from 1.7.0 data', () => {
     await seed1_7_0();
     const r = await renderScreen(PlanScreen);
     const t = texts(r);
-    expect(t).toContain('Today · 45 min');
+    expect(t).toContain('Today');
+    expect(t.some((x) => /, about 45 minutes$/.test(x))).toBe(true);
     expect(t).toContain('Done? Log it');
-    expect(t.filter((x) => /days · /.test(x))).toHaveLength(5);
-    expect(t).toContain('Politics · 168 days · start with a first go');
+    expect(t.filter((x) => /days · start with a first go$/.test(x))).toHaveLength(5);
+    expect(t).toContain('168 days · start with a first go');
     expect((await loadPlan())!.sessions).toEqual(plan170().sessions); // old plan untouched
     r.unmount();
   });
