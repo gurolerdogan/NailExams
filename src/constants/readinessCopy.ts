@@ -18,6 +18,11 @@ function named(subject: string, short: string | null): string {
   return short ? `${subject} ${short}` : subject;
 }
 
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+
+const heroWhen = (days: number | null) =>
+  days == null || days < 0 ? '' : days === 1 ? ', tomorrow' : `, in ${days} days`;
+
 export const READY_COPY = {
   title: 'Ready to nail it?',
   /** Only goes up during the week; a new week starts with the kind zero line. */
@@ -25,21 +30,28 @@ export const READY_COPY = {
     marks > 0
       ? `${marks} mark${marks === 1 ? '' : 's'} banked this week`
       : "New week. Log some marks when you're ready.",
-  nextExam: (subject: string, short: string | null, days: number) =>
+  /** Hero, under the % of the next exam: "ready for Maths P1, in 26 days". */
+  heroReady: (subject: string, short: string | null, days: number | null) =>
+    days === 0
+      ? `ready for ${named(subject, short)}. It's today, you've got this.`
+      : `ready for ${named(subject, short)}${heroWhen(days)}`,
+  /** Hero with no % yet: "20 more marks" / "of Maths P1 to see how ready you are. …". */
+  heroMarks: (n: number) => `${n} more mark${n === 1 ? '' : 's'}`,
+  heroToSee: (subject: string, short: string | null, days: number | null) =>
     days === 0
       ? `${named(subject, short)} is today. You've got this.`
-      : days === 1
-        ? `Next exam: ${named(subject, short)} tomorrow`
-        : `Next exam: ${named(subject, short)} in ${days} days`,
+      : `of ${named(subject, short)} to see how ready you are.${
+          days == null || days < 0 ? '' : ` Exam ${days === 1 ? 'tomorrow' : `in ${days} days`}.`
+        }`,
 
-  topics: 'Topics ›',
+  topics: 'Topics',
   /** Pane caption for a subject added with "Not sure yet" (2.0-readiness-copy.md, pane table). */
   boardUnconfirmed: (board: string) => `${board} · board?`,
   boardUnconfirmedA11y: (subject: string, board: string) =>
     `${subject}: board ${board} not confirmed yet. Double tap to check it in Edit subjects.`,
   /** Line 2 under a bar. */
   barWhen: (days: number | null) =>
-    days == null ? 'no date' : days < 0 ? 'done' : days === 0 ? 'today' : `${days}d`,
+    days == null ? 'no date' : days < 0 ? 'done' : days === 0 ? 'today' : plural(days, 'day'),
   /** Above a bar with no % yet: marks still to log before it shows one, "8 more" (never "x/20",
    *  which reads like a score). */
   progress: (r: { marksToShow: number }) => `${r.marksToShow} more`,
@@ -88,17 +100,15 @@ export const READY_COPY = {
   nextUpOnly: (time: string) => `Next up · ${time}`,
   nextUpA11y: (title: string, small: string) => `${small}. ${title}. Double tap to start.`,
   logMarks: 'Log marks',
-  logMarksFab: '+ Log marks',
   /** Under Next up once anything is logged; zero parts are left out. */
   redoRow: (ready: number, comingUp: number) =>
-    [
-      'Redo list',
-      ready > 0 ? `${ready} ready` : null,
-      comingUp > 0 ? `${comingUp} coming up` : null,
-    ]
-      .filter(Boolean)
-      .join(' · ') + (ready + comingUp === 0 ? ' · nothing waiting' : ''),
-  redoRowBody: 'Questions you dropped marks on, back for another go.',
+    ready + comingUp > 0 ? `${plural(ready + comingUp, 'question')} to win back` : 'Redo list',
+  redoRowBody: (ready: number, comingUp: number) =>
+    ready > 0
+      ? `${ready} ready now`
+      : comingUp > 0
+        ? 'None ready today. They come back when it helps most.'
+        : 'Nothing waiting. Questions you drop marks on come back here.',
 
   addDatesTitle: 'Add your exam dates',
   addDatesBody: 'Mocks count. Swap in the real dates later.',
@@ -113,12 +123,12 @@ export const READY_COPY = {
 /** Ready's one-time tour, one lit control at a time (components/readiness/ReadyTour.tsx). */
 export const TOUR_COPY = {
   bar: {
-    title: 'Each bar is one exam paper',
-    body: 'Tap a bar to open that paper. Log your marks for it there, and see which topics cost you the most.',
+    title: 'Each card is one exam paper',
+    body: 'Tap a card to open that paper. Log your marks for it there, and see which topics cost you the most.',
   },
   log: {
     title: 'Done some questions?',
-    body: 'Tap here to log your marks for any paper. After 20 marks, its bar shows how ready you are.',
+    body: 'Tap + to log your marks, from any screen. After 20 marks, a paper shows how ready you are.',
   },
   next: {
     title: 'Not sure what to do?',
@@ -171,6 +181,7 @@ export const EXAM_DETAIL_COPY = {
   reasonA11y: (reason: string, marks: number) =>
     `${reason}: ${marks} mark${marks === 1 ? '' : 's'}`,
   leaksHeader: 'Where you drop the most',
+  dropped: (marks: number) => `dropped ${marks}`,
   leakA11y: (topic: string, percent: number | null, marks: number, sizeUnknown = false) =>
     `${topic}, ${sizeUnknown ? '' : percent == null ? 'few marks yet, ' : `${percent} percent, `}dropped about ${marks} mark${marks === 1 ? '' : 's'} recently`,
   recentHeader: 'Recent logs',

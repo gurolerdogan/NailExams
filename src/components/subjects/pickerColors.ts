@@ -1,6 +1,7 @@
+import { defaultTheme } from '../../themes';
 import type { Theme } from '../../themes';
 
-/** Colours the subject picker needs. Onboarding is always light (#FFFFFF); Edit subjects follows the theme. */
+/** Colours the subject picker needs (onboarding step 2 and Edit subjects). */
 export type PickerColors = {
   bg: string;
   surface: string;
@@ -13,25 +14,13 @@ export type PickerColors = {
   accentText: string;
 };
 
-export const ONBOARDING_PICKER_COLORS: PickerColors = {
-  bg: '#FFFFFF',
-  surface: '#FFFFFF',
-  text: '#1C1C1E',
-  muted: '#888888',
-  border: '#E5E5EA',
-  inputBg: '#F4F4F6',
-  inputText: '#1C1C1E',
-  accent: '#1C1C1E',
-  accentText: '#FFFFFF',
-};
-
 export function pickerColorsFromTheme(theme: Theme): PickerColors {
   const c = theme.colors;
   return {
     bg: c.screenBg,
-    surface: c.cardBg,
+    surface: c.sheetBg,
     text: c.textPrimary,
-    muted: c.textMuted,
+    muted: c.textSecondary,
     border: c.cardBorder,
     inputBg: c.inputBg,
     inputText: c.inputText,
@@ -39,3 +28,5 @@ export function pickerColorsFromTheme(theme: Theme): PickerColors {
     accentText: c.buttonPrimaryText,
   };
 }
+
+export const ONBOARDING_PICKER_COLORS = pickerColorsFromTheme(defaultTheme);

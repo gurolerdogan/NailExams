@@ -4,20 +4,22 @@ import {
   FlatList,
   Pressable,
   SafeAreaView,
+  ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Glow from '../components/ui/Glow';
+import StepBars from '../components/ui/StepBars';
+import { Text } from '../components/ui/Text';
 
-const { width: W } = Dimensions.get('window');
+const { width: W, height: H } = Dimensions.get('window');
+const SHORT = H < 700;
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
 type Slide = {
   icon: IoniconName;
-  iconBg: string;
-  iconColor: string;
   title: string;
   body: string;
 };
@@ -26,22 +28,16 @@ type Slide = {
 export const SLIDES: Slide[] = [
   {
     icon: 'create-outline',
-    iconBg: '#E6F1FB',
-    iconColor: '#0C447C',
     title: 'Do questions.\nLog your marks.',
-    body: 'Do some past-paper questions and mark them. Then tap + Log marks and put in what you got. Three questions or a whole paper, it all counts.',
+    body: 'Do some past-paper questions and mark them. Then tap the + at the bottom and put in what you got. Three questions or a whole paper, it all counts.',
   },
   {
     icon: 'bar-chart-outline',
-    iconBg: '#EAF3DE',
-    iconColor: '#27500A',
     title: 'Watch your\nbars fill',
-    body: 'Every exam paper gets a bar. Until you have logged 20 marks it shows how many more, like 8 more. Then it shows your %: the marks you got, out of what those questions were worth.',
+    body: 'Every exam paper gets five bars. Until you have logged 20 marks it shows how many to go, like 8 more marks. Then it shows your %: the marks you got, out of what those questions were worth.',
   },
   {
     icon: 'refresh-outline',
-    iconBg: '#FBEAF0',
-    iconColor: '#72243E',
     title: 'Win back the\nones you dropped',
     body: 'Questions you dropped marks on go on your redo list, right on Ready. They come back a few days later for another go.',
   },
@@ -67,11 +63,15 @@ export default function WalkthroughScreen({ onDone }: Props) {
   };
 
   const renderSlide = ({ item }: { item: Slide }) => (
-    <View style={styles.slide}>
+    <ScrollView style={styles.page} contentContainerStyle={styles.slide}>
       <View style={styles.illustrationArea}>
-        <View style={[styles.iconWrap, { backgroundColor: item.iconBg }]}>
-          <Ionicons name={item.icon} size={72} color={item.iconColor} />
-        </View>
+        {item.icon === 'bar-chart-outline' ? (
+          <StepBars percent={68} width={SHORT ? 130 : 210} height={SHORT ? 84 : 140} />
+        ) : (
+          <View style={styles.iconWrap}>
+            <Ionicons name={item.icon} size={SHORT ? 42 : 68} color="#FFFFFF" />
+          </View>
+        )}
       </View>
       <Text
         style={styles.title}
@@ -81,11 +81,12 @@ export default function WalkthroughScreen({ onDone }: Props) {
         {item.title}
       </Text>
       <Text style={styles.body}>{item.body}</Text>
-    </View>
+    </ScrollView>
   );
 
   return (
     <SafeAreaView style={styles.container}>
+      <Glow tone="growing" height={420} />
       {/* Wordmark */}
       <Text style={styles.wordmark}>NailExams</Text>
 
@@ -141,7 +142,7 @@ const styles = StyleSheet.create({
   wordmark: {
     fontSize: 17,
     fontWeight: '700',
-    color: '#1C1C1E',
+    color: '#14201B',
     textAlign: 'center',
     paddingTop: 16,
     paddingBottom: 4,
@@ -149,37 +150,33 @@ const styles = StyleSheet.create({
 
   list: { flex: 1 },
 
-  slide: {
-    width: W,
-    flex: 1,
-    paddingHorizontal: 32,
-    paddingTop: 24,
-  },
+  page: { width: W },
+  slide: { paddingHorizontal: 32, paddingTop: SHORT ? 8 : 24, paddingBottom: 16 },
 
   illustrationArea: {
-    alignItems: 'center',
-    marginBottom: 36,
-  },
-  iconWrap: {
-    width: 140,
-    height: 140,
-    borderRadius: 36,
+    height: SHORT ? 88 : 150,
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: SHORT ? 18 : 40,
+  },
+  iconWrap: {
+    width: SHORT ? 84 : 140,
+    height: SHORT ? 84 : 140,
+    borderRadius: SHORT ? 28 : 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#14201B',
   },
 
   title: {
-    fontSize: 26,
-    fontWeight: '700',
-    color: '#1C1C1E',
-    lineHeight: 34,
+    fontSize: 32,
+    lineHeight: 38,
+    fontWeight: '800',
+    letterSpacing: -0.7,
+    color: '#14201B',
     marginBottom: 14,
   },
-  body: {
-    fontSize: 15,
-    color: '#555',
-    lineHeight: 23,
-  },
+  body: { fontSize: 17, lineHeight: 25, color: '#45524B' },
 
   footer: {
     paddingHorizontal: 32,
@@ -197,33 +194,26 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
-    backgroundColor: '#E0E0E0',
+    backgroundColor: '#E1E6DC',
   },
   dotActive: {
-    backgroundColor: '#1C1C1E',
+    backgroundColor: '#14201B',
     width: 20,
   },
 
   btn: {
-    backgroundColor: '#1C1C1E',
-    borderRadius: 16,
-    paddingVertical: 15,
+    backgroundColor: '#14201B',
+    borderRadius: 18,
+    paddingVertical: 17,
     alignItems: 'center',
     width: '100%',
   },
-  btnText: {
-    color: '#FFF',
-    fontSize: 15,
-    fontWeight: '600',
-  },
+  btnText: { color: '#FFF', fontSize: 16, fontWeight: '700' },
 
   skipBtn: {
     paddingVertical: 4,
     height: 28,
     justifyContent: 'center',
   },
-  skipText: {
-    fontSize: 13,
-    color: '#AAA',
-  },
+  skipText: { fontSize: 15, color: '#45524B' },
 });

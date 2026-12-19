@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, SafeAreaView, StyleSheet, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 
+import { Text } from '../../components/ui/Text';
 import type { OnboardingStackParamList } from '../../navigation/OnboardingNavigator';
 import { useTheme } from '../../context/ThemeContext';
 import { WARN_SUBJECTS_GCSE } from '../../context/PlusContext';
@@ -112,12 +113,19 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#FFFFFF' },
 
   header: { marginBottom: 12 },
-  title: { fontSize: 22, fontWeight: '700', color: '#1C1C1E', marginBottom: 4 },
-  subtitle: { fontSize: 14, color: '#888', lineHeight: 19 },
+  title: {
+    fontSize: 29,
+    lineHeight: 35,
+    fontWeight: '800',
+    letterSpacing: -0.6,
+    color: '#14201B',
+    marginBottom: 6,
+  },
+  subtitle: { fontSize: 16, color: '#45524B', lineHeight: 22 },
 
   dots: { flexDirection: 'row', gap: 6, marginBottom: 8 },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#E0E0E0' },
-  dotActive: { width: 20, backgroundColor: '#1C1C1E', borderRadius: 3 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#E1E6DC' },
+  dotActive: { width: 20, backgroundColor: '#14201B', borderRadius: 3 },
 
   footer: {
     paddingHorizontal: 20,
@@ -127,9 +135,9 @@ const styles = StyleSheet.create({
     borderTopWidth: 0.5,
     borderTopColor: '#F0F0F0',
   },
-  count: { textAlign: 'center', fontSize: 12, color: '#888', marginBottom: 8 },
+  count: { textAlign: 'center', fontSize: 15, color: '#45524B', marginBottom: 8 },
   countWarn: { color: '#B26A00' },
   nextBtn: { paddingVertical: 16, alignItems: 'center' },
-  nextBtnText: { fontSize: 15, fontWeight: '600' },
+  nextBtnText: { fontSize: 16, fontWeight: '700' },
   disabled: { opacity: 0.4 },
 });

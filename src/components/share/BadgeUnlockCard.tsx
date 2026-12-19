@@ -1,11 +1,12 @@
 import React from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import ViewShot from 'react-native-view-shot';
+import { Text } from '../ui/Text';
 import type { BadgeDefinition } from '../../types/badges';
 
 const TIER_BG: Record<string, string> = {
   Bronze: '#EAF3DE',
-  Silver: '#F4F4F6',
+  Silver: '#F5F7F2',
   Gold: '#FAEEDA',
   Special: '#EEEDFE',
 };

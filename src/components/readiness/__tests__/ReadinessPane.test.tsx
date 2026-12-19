@@ -4,9 +4,18 @@ import { Text } from 'react-native';
 import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 
 import ReadinessPane from '../ReadinessPane';
+import { GoIcon } from '../../ui/Screen';
+import StepBars from '../../ui/StepBars';
 import { defaultTheme } from '../../../themes';
 import type { PaperMarks } from '../../../utils/marksReadiness';
 import type { Subject } from '../../../types/models';
+
+jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
+jest.mock('../../../context/ThemeContext', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { defaultTheme: theme } = require('../../../themes');
+  return { useTheme: () => ({ theme }) };
+});
 
 const subject: Subject = {
   id: 's1',
@@ -56,7 +65,6 @@ function render(
     r = TestRenderer.create(
       <ReadinessPane
         subject={s}
-        paletteIdx={0}
         rows={rows}
         theme={defaultTheme}
         onPressBar={onPressBar}
@@ -76,7 +84,7 @@ describe('ReadinessPane', () => {
     const { r } = render([row('p1', { daysUntil: 23, date: '2026-12-25' }), row('p2')]);
     const t = texts(r);
     expect(t).toEqual(
-      expect.arrayContaining(['Maths', 'AQA', '42%', 'P1 ›', '23d', 'P2 ›', 'no date']),
+      expect.arrayContaining(['Maths', 'AQA', '42%', 'P1', '23 days', 'P2', 'no date']),
     );
     expect(t).not.toContain('AQA Maths');
     expect(t.some((x) => x.includes('to see'))).toBe(false); // every bar has a %: no hint
@@ -105,24 +113,29 @@ describe('ReadinessPane', () => {
     available: 8,
     marksToShow: 12,
   };
-  const coloured = (r: ReactTestRenderer) =>
-    r.root.findAll((n) => {
-      const st = Object.assign({}, ...[n.props.style].flat());
-      return typeof n.type === 'string' && /^#/.test(st.backgroundColor ?? '') && st.height != null;
-    });
+  /** What each paper's five bars were given: null = all grey. */
+  const bars = (r: ReactTestRenderer) => r.root.findAllByType(StepBars).map((n) => n.props.percent);
 
-  it('no marks yet → "0/20", empty track, no colour; early → progress "8/20", no %', () => {
+  it('no marks yet or too few → marks to go, grey bars, no %', () => {
     const { r } = render([row('p1', empty as never), row('p2', early as never), row('p3')]);
     const t = texts(r);
     expect(t).toEqual(
-      expect.arrayContaining(['20 more', '12 more', '42%', '12 more marks of P2 to see your %']),
+      expect.arrayContaining([
+        '20 more marks',
+        '12 more marks',
+        '42%',
+        '12 more marks of P2 to see your %',
+      ]),
     );
     expect(t).not.toContain('early');
     expect(t.some((x) => /^\d+\/\d+$/.test(x))).toBe(false); // never x/20: it reads as a score
     expect(t).not.toContain('0%');
     expect(t).not.toContain('null%');
-    expect(coloured(r)).toHaveLength(1); // only p3's fill
-    expect(coloured(render([row('p1', empty as never), row('p2', early as never)]).r)).toEqual([]);
+    expect(bars(r)).toEqual([null, null, 42]);
+    expect(bars(render([row('p1', empty as never), row('p2', early as never)]).r)).toEqual([
+      null,
+      null,
+    ]);
     expect(
       r.root.findByProps({
         accessibilityLabel:
@@ -135,12 +148,12 @@ describe('ReadinessPane', () => {
     const none = texts(render([row('all', empty as never)]).r);
     expect(none).toEqual(
       expect.arrayContaining([
-        '20 more',
+        '20 more marks',
         'Log 20 marks of Maths questions to see how ready you are',
       ]),
     );
     const some = texts(render([row('all', early as never)]).r);
-    expect(some).toEqual(expect.arrayContaining(['12 more', '12 more marks to see your %']));
+    expect(some).toEqual(expect.arrayContaining(['12 more marks', '12 more marks to see your %']));
   });
 
   it('empty pane names the paper and the real number; the hint follows the paper closest to a %', () => {
@@ -162,30 +175,24 @@ describe('ReadinessPane', () => {
     expect(t4.some((x) => x.includes('to see'))).toBe(false);
   });
 
-  it('"20 more" over 6 bars wraps to two lines instead of truncating, capped at 1.3× (QA R2, R3)', () => {
+  it('"20 more marks" in six cards shrinks to fit one line, capped at 1.3× (QA R2, R3)', () => {
     const ial: Subject = { ...subject, name: 'Edexcel International Maths' };
     const { r } = render(
       ['P1', 'P2', 'P3', 'P4', 'M1', 'S1'].map((id) => row(id.toLowerCase(), empty as never)),
       ial,
     );
-    const labels = r.root.findAllByType(Text).filter((n) => n.props.children === '20 more');
+    const labels = r.root.findAllByType(Text).filter((n) => n.props.children === '20 more marks');
     expect(labels).toHaveLength(6);
     for (const l of labels) {
-      expect(l.props.numberOfLines).toBe(2);
+      expect(l.props.numberOfLines).toBe(1);
+      expect(l.props.adjustsFontSizeToFit).toBe(true);
       expect(l.props.maxFontSizeMultiplier).toBe(1.3);
-      expect(Object.assign({}, ...[l.props.style].flat()).opacity).toBe(0.9);
     }
-    const line = r.root
-      .findAllByType(Text)
-      .find((n) => n.props.children === 'Log 20 marks of P1 questions to see how ready you are')!;
-    expect(Object.assign({}, ...[line.props.style].flat()).opacity).toBe(0.9);
   });
 
-  it('every bar shows a "›" so it reads as tappable (compact: one at the end)', () => {
-    expect(texts(render([row('p1'), row('p2')]).r)).toEqual(
-      expect.arrayContaining(['P1 ›', 'P2 ›']),
-    );
-    expect(texts(render([row('all')]).r)).toContain('›');
+  it('every card has its own arrow, so it reads as tappable', () => {
+    expect(render([row('p1'), row('p2')]).r.root.findAllByType(GoIcon)).toHaveLength(2);
+    expect(render([row('all')]).r.root.findAllByType(GoIcon)).toHaveLength(1);
   });
 
   it('"62% = …" explains the % once, in the pane it is given, and "Got it" reports back', () => {
@@ -214,12 +221,12 @@ describe('ReadinessPane', () => {
 
   it('hidden papers are left out behind "n hidden · Show"', () => {
     const { r } = render([row('p1'), row('p2', { hidden: true })]);
-    expect(texts(r)).not.toContain('P2 ›');
+    expect(texts(r)).not.toContain('P2');
     expect(texts(r)).toContain('1 hidden · Show');
     act(() => {
       r.root.findByProps({ accessibilityLabel: 'Show 1 hidden papers' }).props.onPress();
     });
-    expect(texts(r)).toContain('P2 ›');
+    expect(texts(r)).toContain('P2');
   });
 
   it('every paper hidden → "All papers hidden · Show"', () => {
@@ -250,7 +257,7 @@ describe('ReadinessPane', () => {
     };
     const { r, onPressBar } = render([row('all', { daysUntil: 40 })], gcse);
     const t = texts(r);
-    expect(t).toEqual(expect.arrayContaining(['Food Prep and Nutrition', '42%', '40d']));
+    expect(t).toEqual(expect.arrayContaining(['Food Prep and Nutrition', '42%', '40 days']));
     expect(t).not.toContain('ALL');
     act(() => {
       r.root
@@ -270,7 +277,7 @@ describe('ReadinessPane', () => {
       ['FP1', 'FP2', 'FP3', 'M2', 'M3', 'S2'].map((id) => row(id, { daysUntil: 40 })),
       ial,
     );
-    const label = r.root.findAllByType(Text).find((n) => n.props.children === 'FP3 ›')!;
+    const label = r.root.findAllByType(Text).find((n) => n.props.children === 'FP3')!;
     expect(label.props.adjustsFontSizeToFit).toBe(true);
     expect(texts(r)).toEqual(expect.arrayContaining(['Further Maths', 'Edexcel Intl']));
   });
@@ -284,7 +291,6 @@ describe('QA R6-8: "board?" for a subject added with "Not sure yet"', () => {
       r = TestRenderer.create(
         <ReadinessPane
           subject={{ ...subject, boardUnconfirmed: true }}
-          paletteIdx={0}
           rows={[row('p1'), row('p2')]}
           theme={defaultTheme}
           onPressBar={jest.fn()}

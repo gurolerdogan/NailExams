@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { TextInput } from '../ui/Text';
 import { useTheme } from '../../context/ThemeContext';
 import { LOG_COPY as COPY } from '../../constants/marksCopy';
 import { MAX_AVAILABLE, MAX_Q_LEN } from '../../services/marks/marksService';

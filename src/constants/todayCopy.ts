@@ -43,7 +43,14 @@ export function redoDetail(redo: RedoItem, model: MarksModel): string {
 
 export const TODAY_COPY = {
   title: 'Today',
-  header: (mins: number) => `Today · ${mins} min`,
+  weekday: (iso: string) =>
+    new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'long' }),
+  /** Under the title: "Saturday, about 45 minutes". */
+  header: (iso: string, mins: number) => `${TODAY_COPY.weekday(iso)}, about ${mins} minutes`,
+  weekA11y: (days: number) => `You did some work on ${plural(days, 'day')} this week`,
+  weekHeader: 'This week',
+  weekBanked: (n: number) => (n === 1 ? 'mark banked' : 'marks banked'),
+  weekWonBack: (n: number) => (n === 1 ? 'mark won back' : 'marks won back'),
   change: 'Change',
   about: (mins: number) => `about ${mins} min`,
   doneLog: 'Done? Log it',
@@ -78,13 +85,11 @@ export const TODAY_COPY = {
   examsHeader: 'Your exams',
   examDays: (days: number) =>
     days === 0 ? 'today' : days === 1 ? 'tomorrow' : `${plural(days, 'day')}`,
-  examRow: (paper: string, when: string, percent: number, redos: number) =>
-    [paper, when, `ready ${percent}%`, redos > 0 ? `redo ${redos}` : null]
-      .filter(Boolean)
-      .join(' · '),
-  /** No % yet: "Maths P1 · 25 days · 15 more · start with a first go" ("N more" as on Ready). */
-  examRowEarly: (paper: string, when: string, marksToShow: number, started: boolean) =>
-    [paper, when, started ? `${marksToShow} more` : null, 'start with a first go']
+  examRow: (when: string, percent: number, redos: number) =>
+    [when, `ready ${percent}%`, redos > 0 ? `redo ${redos}` : null].filter(Boolean).join(' · '),
+  /** No % yet: "25 days · 15 more · start with a first go" ("N more" as on Ready). */
+  examRowEarly: (when: string, marksToShow: number, started: boolean) =>
+    [when, started ? `${marksToShow} more` : null, 'start with a first go']
       .filter(Boolean)
       .join(' · '),
   nextTimed: (day: string | null) => (day ? `next timed paper: ${day}` : 'next timed paper: today'),

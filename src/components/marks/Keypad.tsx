@@ -33,7 +33,7 @@ export default function Keypad({ onKey, onNext }: KeypadProps) {
   const { theme } = useTheme();
   const { height } = useWindowDimensions();
   const c = theme.colors;
-  const keyHeight = height < 700 ? 46 : 56;
+  const keyHeight = height < 600 ? 42 : height < 700 ? 46 : 56;
 
   return (
     <View style={styles.pad}>
@@ -56,9 +56,8 @@ export default function Keypad({ onKey, onNext }: KeypadProps) {
                     height: keyHeight,
                     borderRadius: theme.radii.input,
                     backgroundColor: special ? c.pillSwitcherBg : c.inputBg,
-                    borderColor: c.inputBorder,
                   },
-                  pressed && { backgroundColor: c.pillActiveBg, borderColor: c.textSecondary },
+                  pressed && { backgroundColor: c.inputBorder },
                 ]}
               >
                 <MText
@@ -100,7 +99,7 @@ export function NumberField({ value, caption, a11yLabel, active, onPress }: Fiel
         {
           borderRadius: theme.radii.input,
           backgroundColor: c.inputBg,
-          borderColor: active ? c.accent : c.inputBorder,
+          borderColor: active ? c.textPrimary : c.inputBorder,
         },
         active && styles.fieldActive,
       ]}
@@ -130,7 +129,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 6 },
   key: {
     flex: 1,
-    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -146,6 +144,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   fieldActive: { borderWidth: 2, margin: 0 },
-  fieldCaption: { fontSize: 12 },
-  fieldValue: { fontSize: 24 },
+  fieldCaption: { fontSize: 13 },
+  fieldValue: { fontSize: 26, lineHeight: 32 },
 });

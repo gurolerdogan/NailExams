@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, SafeAreaView, StyleSheet, Text } from 'react-native';
+import { Pressable, SafeAreaView, StyleSheet } from 'react-native';
+import { Text } from './ui/Text';
 
 type State = { hasError: boolean; error: Error | null };
 
@@ -37,19 +38,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 32,
-    backgroundColor: '#F2F2F7',
+    backgroundColor: '#F5F7F2',
   },
   emoji: { fontSize: 40, marginBottom: 16 },
   title: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#1C1C1E',
+    color: '#14201B',
     marginBottom: 8,
     textAlign: 'center',
   },
   body: { fontSize: 13, color: '#888', textAlign: 'center', lineHeight: 19, marginBottom: 28 },
   btn: {
-    backgroundColor: '#1C1C1E',
+    backgroundColor: '#14201B',
     borderRadius: 14,
     paddingVertical: 13,
     paddingHorizontal: 28,

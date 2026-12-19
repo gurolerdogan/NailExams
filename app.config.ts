@@ -100,6 +100,14 @@ function assertFirebaseEnv(appEnv: string, env: FirebaseEnv): void {
   }
 }
 
+const FONT_FILES = [
+  { path: './assets/fonts/Figtree-Regular.ttf', weight: 400 },
+  { path: './assets/fonts/Figtree-Medium.ttf', weight: 500 },
+  { path: './assets/fonts/Figtree-SemiBold.ttf', weight: 600 },
+  { path: './assets/fonts/Figtree-Bold.ttf', weight: 700 },
+  { path: './assets/fonts/Figtree-ExtraBold.ttf', weight: 800 },
+];
+
 export default (): ExpoConfig => {
   const appEnv = process.env.APP_ENV ?? 'development';
   const isStaging = appEnv === 'staging';
@@ -121,6 +129,14 @@ export default (): ExpoConfig => {
     userInterfaceStyle: 'light',
     newArchEnabled: true,
     plugins: [
+      // Figtree (SIL Open Font License, assets/fonts/OFL.txt). Built in, so no loading step.
+      [
+        'expo-font',
+        {
+          ios: { fonts: FONT_FILES.map((f) => f.path) },
+          android: { fonts: [{ fontFamily: 'Figtree', fontDefinitions: FONT_FILES }] },
+        },
+      ],
       'expo-web-browser',
       '@react-native-community/datetimepicker',
       [

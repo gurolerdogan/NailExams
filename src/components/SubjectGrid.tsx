@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { FlatList, Pressable, StyleSheet, Text } from 'react-native';
+import { FlatList, Pressable, StyleSheet } from 'react-native';
+import { Text } from './ui/Text';
 import type { Subject } from '../types/models';
 
 type Props = {

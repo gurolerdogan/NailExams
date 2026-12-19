@@ -7,7 +7,6 @@ import SettingsScreen from '../screens/SettingsScreen';
 import EditSubjectsScreen from '../screens/EditSubjectsScreen';
 import LogsScreen from '../screens/LogsScreen';
 import PlanSettingsScreen from '../screens/PlanSettingsScreen';
-import ThemeSelectorScreen from '../screens/ThemeSelectorScreen';
 import PaywallScreen from '../screens/PaywallScreen';
 import AnalyticsScreen from '../screens/AnalyticsScreen';
 import ExamDatesScreen from '../screens/ExamDatesScreen';
@@ -20,7 +19,6 @@ export type SettingsStackParamList = {
   EditSubjects: undefined;
   Logs: undefined;
   PlanSettings: undefined;
-  ThemeSelector: undefined;
   Paywall: undefined;
   Analytics: undefined;
   /** From Exam detail ("Edit exam date"): opens that paper's date picker straight away. */
@@ -51,9 +49,9 @@ export function BackButton({
 
 const styles = StyleSheet.create({
   backBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -84,8 +82,8 @@ export default function SettingsNavigator() {
           />
         ),
         headerTitleStyle: {
-          fontSize: 16,
-          fontWeight: '600',
+          fontSize: 18,
+          fontWeight: '700',
           color: theme.colors.headerText,
           fontFamily: theme.fonts.body,
         },
@@ -107,11 +105,6 @@ export default function SettingsNavigator() {
         name="PlanSettings"
         component={PlanSettingsScreen}
         options={{ title: 'Minutes and study days' }}
-      />
-      <Stack.Screen
-        name="ThemeSelector"
-        component={ThemeSelectorScreen}
-        options={{ title: 'Theme' }}
       />
       <Stack.Screen name="Logs" component={LogsScreen} options={{ title: 'Logs' }} />
       <Stack.Screen

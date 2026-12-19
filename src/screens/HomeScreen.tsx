@@ -1,43 +1,46 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Dimensions, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Dimensions, Pressable, StyleSheet, View, type ScrollView } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
+import { Ionicons } from '@expo/vector-icons';
+
+import { Text } from '../components/ui/Text';
 import { useTheme } from '../context/ThemeContext';
 import { logEvent } from '../services/logging/logEvent';
 import { markPercentNoteSeen, percentNoteSeen } from '../services/storage/readyNotesStorage';
 import { useMarks } from '../components/readiness/useMarks';
+import { glowFor } from '../components/ui/Glow';
+import { RowCard, Screen, ScreenTitle } from '../components/ui/Screen';
+import ReadyHero from '../components/readiness/ReadyHero';
 import ReadinessPane from '../components/readiness/ReadinessPane';
 import WeeklyCardSheet, { weeklyMarks } from '../components/share/WeeklyCardSheet';
 import EmptyState from '../components/EmptyState';
+import { todayIcon } from '../components/today/todayIcon';
 import { startTodayItem } from '../components/today/startTodayItem';
-import { openLogMarks, openRedoList } from '../navigation/marksLauncher';
+import { openRedoList } from '../navigation/marksLauncher';
 import { offerReadyTour, type TourRect, type TourStep } from '../navigation/readyTour';
 import { READY_COPY as COPY } from '../constants/readinessCopy';
 import { TODAY_COPY, nextUpTime, nextUpTitle, paperLabel } from '../constants/todayCopy';
-import { paperShortLabel } from '../data/paperMap';
 import { marksStats, redoList, type PaperMarks } from '../utils/marksReadiness';
 import { examsToday } from '../utils/buildToday';
-import { subjectDisplayName } from '../utils/subjectDisplay';
 import { isWeeklyCardDay, weekStartOf } from '../utils/weeklyCard';
 import type { AppTabParamList } from '../navigation/TabNavigator';
 import type { HomeStackParamList } from '../navigation/HomeNavigator';
-import type { Theme } from '../themes';
 
 /**
  * Ready (Home): "how ready am I to nail each exam", from marks on real past-paper questions.
- * Next up (starts the first open Today item), the redo list once anything is logged, one pane per
- * subject with one bar per paper, and + Log marks. Spec: org/specs/2.0-beta/ready-ux-eval.md.
- * Spec: org/specs/2.0-beta/ux.md §2, §5.
+ * The next exam big at the top, Next up (starts the first open Today item), then one card per paper
+ * under its subject, then the redo list. Log marks is the + in the tab bar (navigation/TabBar.tsx).
+ * Specs: org/specs/2.0-beta/ready-ux-eval.md, org/specs/ui-revamp/direction.html.
  */
 export default function HomeScreen() {
   const tabNav = useNavigation<BottomTabNavigationProp<AppTabParamList>>();
   const stackNav = useNavigation<NativeStackNavigationProp<HomeStackParamList, 'HomeMain'>>();
   const route = useRoute<RouteProp<HomeStackParamList, 'HomeMain'>>();
   const { theme } = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
   const { subjects, model, today, bySubject, loaded, loadCount } = useMarks({ withToday: true });
 
   const [weeklyOpen, setWeeklyOpen] = useState(false);
@@ -69,6 +72,12 @@ export default function HomeScreen() {
       }, null),
     [visible],
   );
+  /** The exam at the top; with no dates yet, the first paper on the screen. */
+  const hero = useMemo(() => {
+    if (next) return next;
+    const rows = bySubject.flatMap((s) => s.rows).filter((r) => !r.hidden);
+    return rows.find((r) => r.date == null) ?? null;
+  }, [next, bySubject]);
   /** "All your exams are done" only when every visible paper has a date and all are past. */
   const allExamsDone =
     visible.length > 0 && visible.every((r) => r.daysUntil != null && r.daysUntil < 0);
@@ -155,16 +164,15 @@ export default function HomeScreen() {
   const scroll = useRef<ScrollView>(null);
   const barRef = useRef<View>(null);
   const nextRef = useRef<View>(null);
-  const logRef = useRef<View>(null);
   /** The first pane with a paper the student sits. */
   const tourSubject = bySubject.find((s) => s.rows.some((r) => !r.hidden))?.subject.id;
   const canTour = focused && loaded && !!tourSubject && !weeklyOpen;
   const hasNext = !!nextTitle;
   useEffect(() => {
     if (!canTour) return;
-    const refs = { bar: barRef, log: logRef, next: nextRef };
+    const refs = { bar: barRef, next: nextRef };
     const measure = async (step: TourStep): Promise<TourRect | null> => {
-      const ref = step === 'tabs' ? null : refs[step];
+      const ref = step === 'bar' || step === 'next' ? refs[step] : null;
       scroll.current?.scrollTo?.({ y: 0, animated: false });
       const rect = await measured(ref);
       // Low on a small phone: bring it up, so there is room for the words.
@@ -182,25 +190,16 @@ export default function HomeScreen() {
 
   const openDates = () => tabNav.navigate('Settings', { screen: 'ExamDates' });
 
+  const openPaper = (r: PaperMarks) =>
+    stackNav.navigate('ExamDetail', { subjectId: r.subjectId, paperId: r.paper.id });
+  const c = theme.colors;
+
   return (
     <View style={styles.container}>
-      <ScrollView ref={scroll} contentContainerStyle={styles.content}>
-        <Text style={styles.title} accessibilityRole="header">
+      <Screen glow={glowFor(hero?.percent)} scrollRef={scroll}>
+        <ScreenTitle sub={banked != null && subjects.length > 0 ? COPY.banked(banked) : null}>
           {COPY.title}
-        </Text>
-        {banked != null && subjects.length > 0 && (
-          <Text style={styles.metaLine}>{COPY.banked(banked)}</Text>
-        )}
-        {next && (
-          <Text style={styles.metaLine} numberOfLines={2}>
-            {COPY.nextExam(
-              subjectDisplayName(next.subjectName),
-              paperShortLabel(next.paper),
-              next.daysUntil ?? 0,
-            )}
-          </Text>
-        )}
-        <View style={styles.metaSpacer} />
+        </ScreenTitle>
 
         {subjects.length === 0 ? (
           <EmptyState
@@ -211,97 +210,80 @@ export default function HomeScreen() {
             onCta={() => tabNav.navigate('Settings', { screen: 'EditSubjects' })}
           />
         ) : (
-          <>
-            {/* ── Next up: above the panes, so it is on first paint on an SE ── */}
-            {loaded && nextTitle && (
-              <Pressable
-                ref={nextRef}
-                style={styles.primaryBtn}
-                onPress={onNextUp}
-                accessibilityRole="button"
-                accessibilityLabel={COPY.nextUpA11y(nextTitle, nextSmall)}
-              >
-                <Text style={styles.primaryBtnText}>{nextSmall}</Text>
-                <Text style={styles.primaryBtnSub} numberOfLines={4}>
-                  {nextTitle}
-                </Text>
-              </Pressable>
-            )}
-            {loaded && dayLine && (
-              <Pressable
-                style={styles.row}
-                onPress={() => tabNav.navigate('Plan')}
-                accessibilityRole="button"
-              >
-                <Text style={[styles.todayText, styles.rowText]}>{dayLine}</Text>
-                <Text style={styles.chevron}>›</Text>
-              </Pressable>
-            )}
+          loaded && (
+            <>
+              {hero && <ReadyHero row={hero} onPress={() => openPaper(hero)} />}
 
-            {/* ── Redo list: the "win back" half of the loop, once anything is logged ── */}
-            {loaded && showRedoRow && redos && (
-              <Pressable
-                style={styles.row}
-                onPress={() => openRedoList()}
-                accessibilityRole="button"
-              >
-                <View style={styles.rowText}>
-                  <Text style={styles.rowTitle}>
-                    {COPY.redoRow(redos.due.length, redos.comingUp.length)}
-                  </Text>
-                  <Text style={styles.rowBody}>{COPY.redoRowBody}</Text>
-                </View>
-                <Text style={styles.chevron}>›</Text>
-              </Pressable>
-            )}
+              {/* ── Next up: above the papers, so it is on first paint on an SE ── */}
+              {nextTitle && nextItem && (
+                <Pressable
+                  ref={nextRef}
+                  style={({ pressed }) => [
+                    styles.next,
+                    { backgroundColor: c.buttonPrimaryBg },
+                    pressed && { opacity: 0.85 },
+                  ]}
+                  onPress={onNextUp}
+                  accessibilityRole="button"
+                  accessibilityLabel={COPY.nextUpA11y(nextTitle, nextSmall)}
+                >
+                  <View style={styles.nextIcon}>
+                    <Ionicons name={todayIcon(nextItem)} size={22} color={c.textPrimary} />
+                  </View>
+                  <View style={styles.nextText}>
+                    <Text style={[styles.nextSmall, { color: c.profileCardMeta }]}>
+                      {nextSmall}
+                    </Text>
+                    <Text
+                      style={[styles.nextTitle, { color: c.buttonPrimaryText }]}
+                      numberOfLines={4}
+                    >
+                      {nextTitle}
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={20} color={c.buttonPrimaryText} />
+                </Pressable>
+              )}
+              {dayLine && (
+                <RowCard
+                  icon="checkmark-circle-outline"
+                  title={dayLine}
+                  onPress={() => tabNav.navigate('Plan')}
+                />
+              )}
 
-            {/* ── Weekly card entry (Sunday + Monday) ── */}
-            {showWeekly && week && (
-              <Pressable
-                onPress={() => setWeeklyOpen(true)}
-                style={styles.row}
-                accessibilityRole="button"
-              >
-                <View style={styles.rowText}>
-                  <Text style={styles.rowTitle}>
-                    {nowDate.getDay() === 1 ? 'Last week' : 'Your week'} ·{' '}
-                    {week.banked > 0
+              {/* ── Weekly card entry (Sunday + Monday) ── */}
+              {showWeekly && week && (
+                <RowCard
+                  icon="sparkles-outline"
+                  title={`${nowDate.getDay() === 1 ? 'Last week' : 'Your week'}: ${
+                    week.banked > 0
                       ? `${week.banked} mark${week.banked === 1 ? '' : 's'} banked`
-                      : `${week.redone} question${week.redone === 1 ? '' : 's'} redone`}
-                  </Text>
-                  <Text style={styles.rowBody}>Show someone how it went</Text>
-                </View>
-                <Text style={styles.chevron}>›</Text>
-              </Pressable>
-            )}
+                      : `${week.redone} question${week.redone === 1 ? '' : 's'} redone`
+                  }`}
+                  body="Show someone how it went"
+                  onPress={() => setWeeklyOpen(true)}
+                />
+              )}
 
-            {/* ── No upcoming date: one nudge. Every paper sat: one card. ── */}
-            {loaded && !next && (
-              <Pressable style={styles.row} onPress={openDates} accessibilityRole="button">
-                <View style={styles.rowText}>
-                  <Text style={styles.rowTitle}>
-                    {allExamsDone ? COPY.allDoneTitle : COPY.addDatesTitle}
-                  </Text>
-                  <Text style={styles.rowBody}>
-                    {allExamsDone ? COPY.allDoneBody : COPY.addDatesBody}
-                  </Text>
-                </View>
-                <Text style={styles.chevron}>›</Text>
-              </Pressable>
-            )}
+              {/* ── No upcoming date: one nudge. Every paper sat: one card. ── */}
+              {!next && (
+                <RowCard
+                  icon="calendar-outline"
+                  title={allExamsDone ? COPY.allDoneTitle : COPY.addDatesTitle}
+                  body={allExamsDone ? COPY.allDoneBody : COPY.addDatesBody}
+                  onPress={openDates}
+                />
+              )}
 
-            {/* ── One pane per subject, one bar per paper ── */}
-            {loaded &&
-              bySubject.map((s) => (
+              {/* ── One group per subject, one card per paper ── */}
+              {bySubject.map((s) => (
                 <ReadinessPane
                   key={s.subject.id}
                   subject={s.subject}
-                  paletteIdx={s.paletteIdx}
                   rows={s.rows}
                   theme={theme}
-                  onPressBar={(r) =>
-                    stackNav.navigate('ExamDetail', { subjectId: r.subjectId, paperId: r.paper.id })
-                  }
+                  onPressBar={openPaper}
                   onPressBoard={() => tabNav.navigate('Settings', { screen: 'EditSubjects' })}
                   percentNoteFor={noteRow && noteRow.subjectId === s.subject.id ? noteRow : null}
                   onPercentNoteDone={dismissNote}
@@ -314,21 +296,22 @@ export default function HomeScreen() {
                   }
                 />
               ))}
-          </>
-        )}
-      </ScrollView>
 
-      {subjects.length > 0 && (
-        <Pressable
-          ref={logRef}
-          style={styles.fab}
-          onPress={() => openLogMarks({ entryPoint: 'ready' })}
-          accessibilityRole="button"
-          accessibilityLabel={COPY.logMarks}
-        >
-          <Text style={styles.fabText}>{COPY.logMarksFab}</Text>
-        </Pressable>
-      )}
+              {/* ── Redo list: the "win back" half of the loop, once anything is logged ── */}
+              {showRedoRow && redos && (
+                <View style={styles.redo}>
+                  <RowCard
+                    icon="refresh"
+                    title={COPY.redoRow(redos.due.length, redos.comingUp.length)}
+                    body={COPY.redoRowBody(redos.due.length, redos.comingUp.length)}
+                    onPress={() => openRedoList()}
+                  />
+                </View>
+              )}
+            </>
+          )
+        )}
+      </Screen>
 
       {week && model && (
         <WeeklyCardSheet
@@ -357,72 +340,25 @@ function measured(ref: React.RefObject<View | null> | null): Promise<TourRect | 
   });
 }
 
-function createStyles(theme: Theme) {
-  return StyleSheet.create({
-    container: { flex: 1, backgroundColor: theme.colors.screenBg },
-    /** Room under the last card for the floating button. */
-    content: { padding: 16, paddingBottom: 96 },
-
-    title: {
-      fontSize: 28,
-      fontWeight: theme.fonts.headingWeight,
-      color: theme.colors.textPrimary,
-      fontFamily: theme.fonts.heading,
-      letterSpacing: theme.fonts.letterSpacingHeading,
-    },
-    metaLine: { fontSize: 13, fontWeight: '500', color: theme.colors.textSecondary, marginTop: 4 },
-    metaSpacer: { height: 14 },
-
-    primaryBtn: {
-      backgroundColor: theme.colors.buttonPrimaryBg,
-      borderRadius: theme.radii.button,
-      paddingVertical: 13,
-      paddingHorizontal: 16,
-      alignItems: 'center',
-      marginBottom: 12,
-    },
-    primaryBtnText: { color: theme.colors.buttonPrimaryText, fontSize: 13, opacity: 0.85 },
-    primaryBtnSub: {
-      color: theme.colors.buttonPrimaryText,
-      fontSize: 16,
-      fontWeight: '600',
-      marginTop: 2,
-      textAlign: 'center',
-    },
-
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-      backgroundColor: theme.colors.cardBg,
-      borderRadius: 12,
-      padding: 12,
-      marginBottom: 12,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
-    },
-    rowText: { flex: 1 },
-    rowTitle: { fontSize: 13, fontWeight: '700', color: theme.colors.textPrimary },
-    rowBody: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 },
-    chevron: { fontSize: 16, color: theme.colors.textSecondary },
-    todayText: { fontSize: 14, fontWeight: '600', color: theme.colors.textPrimary },
-
-    fab: {
-      position: 'absolute',
-      right: 16,
-      bottom: 16,
-      backgroundColor: theme.colors.buttonPrimaryBg,
-      borderRadius: 26,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
-      paddingHorizontal: 18,
-      paddingVertical: 14,
-      shadowColor: '#000',
-      shadowOpacity: 0.25,
-      shadowRadius: 8,
-      shadowOffset: { width: 0, height: 3 },
-      elevation: 5,
-    },
-    fabText: { color: theme.colors.buttonPrimaryText, fontSize: 15, fontWeight: '700' },
-  });
-}
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  next: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 13,
+    borderRadius: 22,
+    padding: 14,
+  },
+  nextIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FAC775',
+  },
+  nextText: { flex: 1 },
+  nextSmall: { fontSize: 13, lineHeight: 18 },
+  nextTitle: { fontSize: 16, lineHeight: 21, fontWeight: '700' },
+  redo: { marginTop: 12 },
+});

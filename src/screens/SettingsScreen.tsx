@@ -7,15 +7,16 @@ import {
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useFocusEffect } from '@react-navigation/native';
 import Constants from 'expo-constants';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { Ionicons } from '@expo/vector-icons';
+import { Screen, ScreenTitle } from '../components/ui/Screen';
+import { Text } from '../components/ui/Text';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { wipeAll, loadTopics, loadSubjects } from '../services/storage/nailexamsStorage';
@@ -56,15 +57,16 @@ type Props = NativeStackScreenProps<SettingsStackParamList, 'SettingsHome'>;
 
 // Chevron icon
 function Chevron({ color }: { color: string }) {
-  return <Text style={{ fontSize: 18, color, fontWeight: '300' }}>›</Text>;
+  return <Ionicons name="chevron-forward" size={18} color={color} />;
 }
+
+type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
 // Single menu row
 const APP_VERSION = Constants.expoConfig?.version ?? '';
 
 function MenuRow({
   icon,
-  iconBg,
   label,
   destructive,
   muted,
@@ -73,8 +75,7 @@ function MenuRow({
   busy = false,
   styles,
 }: {
-  icon: string;
-  iconBg: string;
+  icon: IoniconName;
   label: string;
   destructive?: boolean;
   muted?: boolean;
@@ -91,8 +92,8 @@ function MenuRow({
       disabled={busy}
       accessibilityState={{ disabled: busy, busy }}
     >
-      <View style={[styles.menuIcon, { backgroundColor: iconBg }]}>
-        <Text style={styles.menuIconText}>{icon}</Text>
+      <View style={[styles.menuIcon, destructive && styles.menuIconDestructive]}>
+        <Ionicons name={icon} size={19} color={destructive ? '#B42318' : styles.iconColor} />
       </View>
       <Text
         style={[
@@ -112,18 +113,6 @@ function MenuRow({
 function createStyles(theme: Theme) {
   return {
     ...StyleSheet.create({
-      container: { flex: 1, backgroundColor: theme.colors.screenBg },
-      content: { padding: 16, paddingBottom: 40 },
-
-      screenTitle: {
-        fontSize: 22,
-        fontWeight: theme.fonts.headingWeight as any,
-        color: theme.colors.textPrimary,
-        marginBottom: 16,
-        fontFamily: theme.fonts.heading,
-        letterSpacing: theme.fonts.letterSpacingHeading,
-      },
-
       // Merged profile + stats card (identical to HomeScreen)
       profileCard: {
         backgroundColor: theme.colors.profileCardBg,
@@ -141,7 +130,7 @@ function createStyles(theme: Theme) {
         width: 46,
         height: 46,
         borderRadius: 23,
-        backgroundColor: '#333',
+        backgroundColor: theme.colors.profileBadgeBg,
         alignItems: 'center' as const,
         justifyContent: 'center' as const,
         flexShrink: 0,
@@ -149,8 +138,8 @@ function createStyles(theme: Theme) {
       avatarText: { fontSize: 18, fontWeight: '600' as const, color: theme.colors.profileCardText },
       profileInfo: { flex: 1, minWidth: 0 },
       profileEmail: {
-        fontSize: 13,
-        fontWeight: '500' as const,
+        fontSize: 15,
+        fontWeight: '600' as const,
         color: theme.colors.profileCardText,
       },
       levelBadge: {
@@ -163,32 +152,32 @@ function createStyles(theme: Theme) {
         gap: 3,
       },
       levelBadgeText: {
-        fontSize: 11,
-        fontWeight: '600' as const,
+        fontSize: 14,
+        fontWeight: '700' as const,
         color: theme.colors.profileBadgeText,
         textAlign: 'center' as const,
       },
       levelBadgeMeta: {
-        fontSize: 10,
+        fontSize: 13,
         color: theme.colors.profileCardMeta,
         textAlign: 'center' as const,
       },
       statsGrid: { flexDirection: 'row' as const, gap: 8 },
       statCell: {
         flex: 1,
-        backgroundColor: 'rgba(255,255,255,0.15)',
-        borderRadius: 10,
-        padding: 10,
+        backgroundColor: 'rgba(255,255,255,0.1)',
+        borderRadius: 16,
+        padding: 12,
         alignItems: 'center' as const,
       },
       statVal: {
-        fontSize: 18,
-        fontWeight: '700' as const,
+        fontSize: 26,
+        fontWeight: '800' as const,
         color: theme.colors.profileCardText,
         textAlign: 'center' as const,
       },
       statLabel: {
-        fontSize: 10,
+        fontSize: 13,
         color: theme.colors.profileCardMeta,
         marginTop: 2,
         textAlign: 'center' as const,
@@ -196,53 +185,53 @@ function createStyles(theme: Theme) {
 
       // Section label
       sectionLabel: {
-        fontSize: 11,
-        fontWeight: '500' as const,
-        textTransform: 'uppercase' as const,
-        letterSpacing: 0.6,
-        color: theme.colors.sectionLabel,
-        marginBottom: 6,
-        marginLeft: 4,
+        fontSize: 17,
+        fontWeight: '700' as const,
+        color: theme.colors.textPrimary,
+        marginBottom: 8,
+        marginLeft: 2,
       },
 
       // Menu group
       menuGroup: {
         backgroundColor: theme.colors.cardBg,
-        borderRadius: 16,
+        borderRadius: theme.radii.card,
         overflow: 'hidden' as const,
-        marginBottom: 20,
+        marginBottom: 22,
       },
       menuDivider: {
         height: 0.5,
         backgroundColor: theme.colors.divider,
-        marginLeft: 56,
+        marginLeft: 66,
       },
       menuRow: {
         flexDirection: 'row' as const,
         alignItems: 'center' as const,
         paddingHorizontal: 14,
-        paddingVertical: 11,
-        gap: 12,
+        paddingVertical: 10,
+        minHeight: 58,
+        gap: 14,
       },
       menuRowPressed: { backgroundColor: theme.colors.divider },
       menuIcon: {
-        width: 30,
-        height: 30,
-        borderRadius: 8,
+        width: 38,
+        height: 38,
+        borderRadius: 13,
+        backgroundColor: '#E6ECDF',
         alignItems: 'center' as const,
         justifyContent: 'center' as const,
         flexShrink: 0,
       },
-      menuIconText: { fontSize: 15 },
+      menuIconDestructive: { backgroundColor: '#FBE9E7' },
       menuLabel: {
         flex: 1,
-        fontSize: 14,
-        fontWeight: theme.fonts.bodyWeight as any,
+        fontSize: 16,
+        fontWeight: '600' as const,
         color: theme.colors.textPrimary,
         fontFamily: theme.fonts.body,
       },
-      menuLabelDestructive: { color: '#E24B4A' },
-      menuLabelMuted: { fontSize: 13, fontWeight: '400' as const },
+      menuLabelDestructive: { color: '#B42318' },
+      menuLabelMuted: { fontWeight: '500' as const },
 
       versionText: {
         textAlign: 'center' as const,
@@ -252,6 +241,7 @@ function createStyles(theme: Theme) {
       },
     }),
     chevronColor: theme.colors.textMuted,
+    iconColor: theme.colors.textPrimary,
   };
 }
 
@@ -461,8 +451,8 @@ export default function SettingsScreen({ navigation }: Props) {
 
   return (
     <>
-      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-        <Text style={styles.screenTitle}>Settings</Text>
+      <Screen glow="start">
+        <ScreenTitle>Settings</ScreenTitle>
 
         {/* ── Profile + stats card ── */}
         <View style={styles.profileCard}>
@@ -476,7 +466,9 @@ export default function SettingsScreen({ navigation }: Props) {
               </Text>
             </View>
             <View style={styles.levelBadge}>
-              <Text style={styles.levelBadgeText}>{profile?.examLevel ?? '—'}</Text>
+              <Text style={styles.levelBadgeText}>
+                {profile ? (profile.examLevel === 'A_LEVEL' ? 'A Level' : 'GCSE') : '—'}
+              </Text>
               <Text style={styles.levelBadgeMeta}>
                 {subjects.length} subj · {topicCount} topics
               </Text>
@@ -540,7 +532,7 @@ export default function SettingsScreen({ navigation }: Props) {
           <Pressable
             onPress={() => navigation.navigate('Paywall')}
             style={{
-              backgroundColor: '#1C1C1E',
+              backgroundColor: '#14201B',
               borderRadius: 14,
               padding: 16,
               flexDirection: 'row',
@@ -555,7 +547,7 @@ export default function SettingsScreen({ navigation }: Props) {
                 Upgrade to Plus
               </Text>
               <Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', marginTop: 2 }}>
-                Longer plans · all themes · analytics
+                Longer plans · manual planning · analytics
               </Text>
             </View>
             <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 18 }}>›</Text>
@@ -566,8 +558,7 @@ export default function SettingsScreen({ navigation }: Props) {
         <Text style={styles.sectionLabel}>Study</Text>
         <View style={styles.menuGroup}>
           <MenuRow
-            icon="👋"
-            iconBg="#EEEDFE"
+            icon="compass-outline"
             label="Show me around"
             onPress={() => {
               replayReadyTour();
@@ -577,16 +568,14 @@ export default function SettingsScreen({ navigation }: Props) {
           />
           <View style={styles.menuDivider} />
           <MenuRow
-            icon="📚"
-            iconBg="#EAF3DE"
+            icon="library-outline"
             label="Edit subjects"
             onPress={() => navigation.navigate('EditSubjects')}
             styles={styles}
           />
           <View style={styles.menuDivider} />
           <MenuRow
-            icon="📅"
-            iconBg="#E6F1FB"
+            icon="time-outline"
             label="Minutes and study days"
             onPress={() => navigation.navigate('PlanSettings')}
             styles={styles}
@@ -600,20 +589,20 @@ export default function SettingsScreen({ navigation }: Props) {
             accessibilityState={{ checked: reminderRow.on }}
             accessibilityHint={reminderRow.hint}
           >
-            <View style={[styles.menuIcon, { backgroundColor: '#FEF9C3' }]}>
-              <Text style={styles.menuIconText}>🔔</Text>
+            <View style={styles.menuIcon}>
+              <Ionicons name="notifications-outline" size={19} color={styles.iconColor} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.menuLabel, { flex: 0 }]}>{reminderRow.label}</Text>
-              <Text style={{ fontSize: 11, color: theme.colors.textMuted, marginTop: 2 }}>
+              <Text style={{ fontSize: 13, color: theme.colors.textSecondary, marginTop: 2 }}>
                 {reminderRow.hint}
               </Text>
             </View>
             <Text
               style={{
-                fontSize: 12,
+                fontSize: 14,
                 fontWeight: '600',
-                color: reminderRow.on ? '#1D9E75' : theme.colors.textMuted,
+                color: reminderRow.on ? theme.colors.accent : theme.colors.textMuted,
               }}
             >
               {reminderRow.status}
@@ -622,8 +611,7 @@ export default function SettingsScreen({ navigation }: Props) {
           <View style={styles.menuDivider} />
           {/* Extra reminder — user-controlled */}
           <MenuRow
-            icon="🔔"
-            iconBg="#EAF3DE"
+            icon="notifications-outline"
             label={
               notifSettings.extraEnabled
                 ? `Extra reminder · ${formatTime(notifSettings.extraHour, notifSettings.extraMinute)}`
@@ -636,8 +624,8 @@ export default function SettingsScreen({ navigation }: Props) {
             <>
               <View style={styles.menuDivider} />
               <Pressable style={[styles.menuRow]} onPress={toggleExtra}>
-                <View style={{ width: 30 }} />
-                <Text style={[styles.menuLabel, { color: '#E24B4A', fontSize: 13 }]}>
+                <View style={{ width: 38 }} />
+                <Text style={[styles.menuLabel, { color: '#B42318', fontSize: 15 }]}>
                   Remove extra reminder
                 </Text>
               </Pressable>
@@ -645,8 +633,7 @@ export default function SettingsScreen({ navigation }: Props) {
           )}
           <View style={styles.menuDivider} />
           <MenuRow
-            icon="📆"
-            iconBg="#FAEEDA"
+            icon="calendar-outline"
             label="Exam dates"
             onPress={() => navigation.navigate('ExamDates')}
             styles={styles}
@@ -655,22 +642,13 @@ export default function SettingsScreen({ navigation }: Props) {
             <>
               <View style={styles.menuDivider} />
               <MenuRow
-                icon="📊"
-                iconBg="#E6F1FB"
+                icon="stats-chart-outline"
                 label={isPlus ? 'Analytics' : 'Analytics ✦'}
                 onPress={() => navigation.navigate('Analytics')}
                 styles={styles}
               />
             </>
           )}
-          <View style={styles.menuDivider} />
-          <MenuRow
-            icon="🎨"
-            iconBg="#F3E8FF"
-            label="Theme"
-            onPress={() => navigation.navigate('ThemeSelector')}
-            styles={styles}
-          />
         </View>
 
         {/* ── Badges and Plus: hidden in the beta (constants/beta.ts) ── */}
@@ -680,8 +658,7 @@ export default function SettingsScreen({ navigation }: Props) {
             <Text style={styles.sectionLabel}>Achievements</Text>
             <View style={styles.menuGroup}>
               <MenuRow
-                icon="🏅"
-                iconBg="#EEEDFE"
+                icon="ribbon-outline"
                 label="Your badges"
                 onPress={() => navigation.navigate('Badges')}
                 styles={styles}
@@ -692,8 +669,7 @@ export default function SettingsScreen({ navigation }: Props) {
             <Text style={styles.sectionLabel}>Subscription</Text>
             <View style={styles.menuGroup}>
               <MenuRow
-                icon="⭐"
-                iconBg="#FEF9C3"
+                icon="star-outline"
                 label={isPlus ? 'Manage plan' : 'Choose a Plan'}
                 onPress={() => navigation.navigate('ChoosePlan')}
                 styles={styles}
@@ -706,8 +682,7 @@ export default function SettingsScreen({ navigation }: Props) {
         <Text style={styles.sectionLabel}>Legal</Text>
         <View style={styles.menuGroup}>
           <MenuRow
-            icon="📄"
-            iconBg="#F4F4F6"
+            icon="document-text-outline"
             label="Terms of Use"
             onPress={() =>
               void Linking.openURL(
@@ -718,8 +693,7 @@ export default function SettingsScreen({ navigation }: Props) {
           />
           <View style={styles.menuDivider} />
           <MenuRow
-            icon="🔒"
-            iconBg="#F4F4F6"
+            icon="lock-closed-outline"
             label="Privacy Policy"
             onPress={() => void Linking.openURL('https://gurolerdogan.github.io/NailExams/privacy')}
             styles={styles}
@@ -732,8 +706,7 @@ export default function SettingsScreen({ navigation }: Props) {
           {isAdmin && (
             <>
               <MenuRow
-                icon="🪵"
-                iconBg="#F5F5F5"
+                icon="list-outline"
                 label="View logs"
                 muted
                 onPress={() => navigation.navigate('Logs')}
@@ -743,8 +716,7 @@ export default function SettingsScreen({ navigation }: Props) {
             </>
           )}
           <MenuRow
-            icon="⚠️"
-            iconBg="#FCEBEB"
+            icon="refresh-outline"
             label="Reset onboarding"
             destructive
             muted
@@ -754,8 +726,7 @@ export default function SettingsScreen({ navigation }: Props) {
           />
           <View style={styles.menuDivider} />
           <MenuRow
-            icon="🚪"
-            iconBg="#FBEAF0"
+            icon="log-out-outline"
             label="Log out"
             destructive
             showChevron={false}
@@ -764,8 +735,7 @@ export default function SettingsScreen({ navigation }: Props) {
           />
           <View style={styles.menuDivider} />
           <MenuRow
-            icon="🗑️"
-            iconBg="#FCEBEB"
+            icon="trash-outline"
             label={deleting ? 'Deleting account…' : 'Delete account'}
             destructive
             showChevron={false}
@@ -778,7 +748,7 @@ export default function SettingsScreen({ navigation }: Props) {
         <Text style={styles.versionText}>
           {APP_VERSION ? `NailExams · v${APP_VERSION}` : 'NailExams'}
         </Text>
-      </ScrollView>
+      </Screen>
 
       {/* ── Reminder time picker modal ── */}
       <Modal
@@ -793,9 +763,9 @@ export default function SettingsScreen({ navigation }: Props) {
         >
           <Pressable
             style={{
-              backgroundColor: theme.colors.cardBg,
-              borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
+              backgroundColor: theme.colors.sheetBg,
+              borderTopLeftRadius: 28,
+              borderTopRightRadius: 28,
               paddingTop: 20,
               paddingHorizontal: 20,
               paddingBottom: 40,

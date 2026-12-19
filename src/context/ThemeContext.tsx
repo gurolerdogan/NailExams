@@ -1,46 +1,20 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getThemeById, THEME_REGISTRY, defaultTheme } from '../themes';
+import React, { createContext, useContext, useMemo } from 'react';
+import { defaultTheme } from '../themes';
 import type { Theme } from '../themes';
 
-// Stored outside STORAGE_KEYS so wipeAll() never clears it —
-// theme preference is a device setting, not user data.
-const THEME_KEY = 'NE_THEME_V1';
+/**
+ * One look since build 13. The old choice (NE_THEME_V1 on the device) is no longer read, so a phone
+ * that had Neon or Dark Terminal simply opens in the new look.
+ */
+const ThemeContext = createContext<{ theme: Theme } | undefined>(undefined);
 
-type ThemeCtx = {
-  theme: Theme;
-  setThemeId: (id: string) => Promise<void>;
-  themes: Theme[];
-};
-
-const ThemeContext = createContext<ThemeCtx | undefined>(undefined);
-
-export function useTheme(): ThemeCtx {
+export function useTheme(): { theme: Theme } {
   const ctx = useContext(ThemeContext);
   if (!ctx) throw new Error('useTheme must be used inside ThemeProvider');
   return ctx;
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [themeId, setThemeIdState] = useState(defaultTheme.id);
-
-  useEffect(() => {
-    AsyncStorage.getItem(THEME_KEY).then((id) => {
-      if (id && getThemeById(id).id === id) setThemeIdState(id);
-    });
-  }, []);
-
-  const setThemeId = useCallback(async (id: string) => {
-    await AsyncStorage.setItem(THEME_KEY, id);
-    setThemeIdState(id);
-  }, []);
-
-  const theme = useMemo(() => getThemeById(themeId), [themeId]);
-
-  const value = useMemo<ThemeCtx>(
-    () => ({ theme, setThemeId, themes: THEME_REGISTRY }),
-    [theme, setThemeId],
-  );
-
+  const value = useMemo(() => ({ theme: defaultTheme }), []);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

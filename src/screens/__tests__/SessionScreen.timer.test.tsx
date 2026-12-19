@@ -26,6 +26,7 @@ const mockNav = {
   goBack: jest.fn(),
   getParent: jest.fn(() => ({ navigate: mockParentNavigate })),
 };
+jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => mockNav,
   useRoute: () => ({ params: mockParams }),
@@ -224,11 +225,14 @@ async function press(root: ReactTestInstance, label: string): Promise<void> {
     while (p && typeof p.props.onPress !== 'function') p = p.parent;
     return p;
   };
-  const n = root
-    .findAllByType(Text)
-    .filter((t) => textOf(t).includes(label))
-    .map(pressableOf)
-    .find(Boolean);
+  const n =
+    root
+      .findAllByType(Text)
+      .filter((t) => textOf(t).includes(label))
+      .map(pressableOf)
+      .find(Boolean) ??
+    // An icon button has no text, only a spoken label.
+    root.findAll((x) => x.props.accessibilityLabel === label && x.props.onPress)[0];
   if (!n) throw new Error(`Nothing pressable says "${label}"`);
   await act(async () => {
     n.props.onPress();
@@ -268,9 +272,9 @@ describe('SessionScreen timer (architecture unchanged by 2.0)', () => {
     await press(root, 'Time it');
     expect(timerStarts).toEqual([START]);
     await runFor(100);
-    await press(root, '⏸');
+    await press(root, 'Pause the timer');
     await runFor(50); // paused: time must not move
-    await press(root, '▶');
+    await press(root, 'Carry on');
     expect(lastStart()).toBe(START - 100);
   });
 
@@ -279,10 +283,10 @@ describe('SessionScreen timer (architecture unchanged by 2.0)', () => {
     await press(root, 'Time it');
     await runFor(100);
     const before = snaps.length;
-    await press(root, '⏸');
+    await press(root, 'Pause the timer');
     expect(snaps.slice(before)).toEqual([START - 100]);
     expect(timerStarts).toEqual([START]); // pause starts no animation
-    await press(root, '▶');
+    await press(root, 'Carry on');
     expect(lastStart()).toBe(START - 100);
   });
 
@@ -301,13 +305,13 @@ describe('SessionScreen timer (architecture unchanged by 2.0)', () => {
     const root = await render();
     await press(root, 'Time it');
     await runFor(20);
-    await press(root, '⏸');
+    await press(root, 'Pause the timer');
     const before = timerStarts.length;
     await appState('background');
     suspendFor(300);
     await appState('active');
     expect(timerStarts.length).toBe(before);
-    await press(root, '▶');
+    await press(root, 'Carry on');
     expect(lastStart()).toBe(START - 20);
   });
 
@@ -648,7 +652,7 @@ function digits(root: ReactTestInstance): string {
     (n.props.style as { transform?: { translateY?: Node }[] } | undefined)?.transform?.[0]
       ?.translateY;
   const cols = root.findAll((n) => typeof yOf(n)?.__getValue === 'function', { deep: false });
-  const vals = cols.map((c) => Math.round(Math.abs(yOf(c)!.__getValue!() / 34)));
+  const vals = cols.map((c) => Math.round(Math.abs(yOf(c)!.__getValue!() / 66)));
   return `${vals.slice(0, -2).join('')}:${vals.slice(-2).join('')}`;
 }
 
@@ -743,15 +747,15 @@ describe('timed paper', () => {
         series: '2024-06',
         endsAt: Date.now() + (120 * 60 - 1) * 1000,
       });
-      await press(root, '⏸');
+      await press(root, 'Pause the timer');
       expect(mockSaveRunning).toHaveBeenLastCalledWith(
         expect.objectContaining({ paperId: '7357-1', pausedLeft: 120 * 60 - 1 }),
       );
       expect(hasText(root, "You'll get a notification when time's up")).toBe(false);
-      await press(root, '▶');
+      await press(root, 'Carry on');
       expect(hasText(root, "You'll get a notification when time's up")).toBe(true);
       expect(mockSaveRunning.mock.lastCall![0]).not.toHaveProperty('pausedLeft');
-      await press(root, '⏸');
+      await press(root, 'Pause the timer');
       mockClearRunning.mockClear();
       await press(root, "Stop, don't log it"); // left while paused
       act(() => mounted!.unmount());
@@ -763,9 +767,9 @@ describe('timed paper', () => {
       const root = await render();
       expect(timerStarts).toEqual([42 * 60]);
       await runFor(60);
-      await press(root, '⏸');
+      await press(root, 'Pause the timer');
       await runFor(60);
-      await press(root, '▶');
+      await press(root, 'Carry on');
       expect(lastStart()).toBe(41 * 60);
       await runFor(41 * 60);
       expect(hasText(root, 'Mark it with the mark scheme')).toBe(true);
@@ -798,10 +802,10 @@ describe('timed paper', () => {
       expect(endOf(0)).toBe(120 * MIN - 1000);
       expect(hasText(root, "You'll get a notification when time's up")).toBe(true);
       await runFor(10 * 60);
-      await press(root, '⏸');
+      await press(root, 'Pause the timer');
       expect(mockCancelAlarm).toHaveBeenCalledTimes(1);
       await runFor(5 * 60);
-      await press(root, '▶');
+      await press(root, 'Carry on');
       expect(endOf(1)).toBe(110 * MIN - 1000);
     });
 
