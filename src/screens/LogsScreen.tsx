@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, StyleSheet, View } from 'react-native';
 
+import { Text } from '../components/ui/Text';
 import { useTheme } from '../context/ThemeContext';
 import PrimaryButton from '../components/PrimaryButton';
 import { clearLogs, getLogs } from '../services/logging/logEvent';

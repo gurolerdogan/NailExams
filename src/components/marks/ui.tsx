@@ -2,7 +2,6 @@ import React from 'react';
 import {
   Pressable,
   StyleSheet,
-  Text,
   View,
   type PressableProps,
   type StyleProp,
@@ -11,13 +10,15 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { Ionicons } from '@expo/vector-icons';
+
+import { Text } from '../ui/Text';
 import { useTheme } from '../../context/ThemeContext';
-import type { Theme } from '../../themes';
 
 /** Controls in a fixed footer can't grow without limit on a small phone; the rest of the text can. */
 export const FIXED_SCALE = 1.3;
 
-export const errorColor = (theme: Theme) => (theme.dark ? '#FF8A80' : '#B42318');
+export const ERROR_COLOR = '#B42318';
 
 type Tone = 'primary' | 'secondary' | 'error';
 
@@ -31,7 +32,7 @@ export function MText({
   const { theme } = useTheme();
   const color =
     tone === 'error'
-      ? errorColor(theme)
+      ? ERROR_COLOR
       : tone === 'secondary'
         ? theme.colors.textSecondary
         : theme.colors.textPrimary;
@@ -70,7 +71,7 @@ export function Button({
     kind === 'primary'
       ? { backgroundColor: c.buttonPrimaryBg, borderColor: c.buttonPrimaryBg }
       : kind === 'outline'
-        ? { backgroundColor: 'transparent', borderColor: c.textSecondary }
+        ? { backgroundColor: c.pillSwitcherBg, borderColor: c.pillSwitcherBg }
         : { borderColor: 'transparent' };
   return (
     <Pressable
@@ -94,7 +95,11 @@ export function Button({
         maxFontSizeMultiplier={FIXED_SCALE}
         style={[
           styles.buttonText,
-          { color: kind === 'primary' ? c.buttonPrimaryText : c.textPrimary },
+          kind === 'text' && styles.buttonLink,
+          {
+            color:
+              kind === 'primary' ? c.buttonPrimaryText : kind === 'text' ? c.accent : c.textPrimary,
+          },
         ]}
       >
         {label}
@@ -169,19 +174,19 @@ export function Header({
   closeLabel?: string;
   children?: React.ReactNode;
 }) {
+  const { theme } = useTheme();
+  const round = [styles.headerIcon, { backgroundColor: theme.colors.headerBackBg }];
   return (
     <View style={styles.header}>
       {onBack && (
         <Pressable
           onPress={onBack}
           hitSlop={6}
-          style={styles.headerIcon}
+          style={round}
           accessibilityRole="button"
           accessibilityLabel={backLabel}
         >
-          <MText bold maxFontSizeMultiplier={FIXED_SCALE} style={styles.headerGlyph}>
-            ‹
-          </MText>
+          <Ionicons name="chevron-back" size={22} color={theme.colors.textPrimary} />
         </Pressable>
       )}
       <MText
@@ -198,13 +203,11 @@ export function Header({
         <Pressable
           onPress={onClose}
           hitSlop={6}
-          style={styles.headerIcon}
+          style={round}
           accessibilityRole="button"
           accessibilityLabel={closeLabel}
         >
-          <MText maxFontSizeMultiplier={FIXED_SCALE} style={styles.headerClose}>
-            ✕
-          </MText>
+          <Ionicons name="close" size={22} color={theme.colors.textPrimary} />
         </Pressable>
       )}
     </View>
@@ -221,6 +224,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   buttonText: { fontSize: 16 },
+  buttonLink: { fontSize: 14, fontWeight: '600' },
   chip: {
     minHeight: 44,
     minWidth: 44,
@@ -231,9 +235,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   chipText: { fontSize: 14 },
-  header: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 6 },
-  headerIcon: { minWidth: 36, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  headerGlyph: { fontSize: 28, lineHeight: 32 },
-  headerClose: { fontSize: 18 },
-  headerTitle: { flex: 1, fontSize: 18 },
+  header: { flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 10 },
+  headerIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitle: { flex: 1, fontSize: 20, lineHeight: 26 },
 });

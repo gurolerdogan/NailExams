@@ -14,6 +14,13 @@ import { MATHS, TODAY, TOPICS, at, entry } from '../../../utils/__tests__/marksF
 import type { MarkEntry } from '../../../types/marks';
 import type { Subject } from '../../../types/models';
 
+jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
+jest.mock('../../../context/ThemeContext', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { defaultTheme: theme } = require('../../../themes');
+  return { useTheme: () => ({ theme }) };
+});
+
 jest.mock('@react-native-async-storage/async-storage', () =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -48,7 +55,6 @@ function pane(
     r = TestRenderer.create(
       <ReadinessPane
         subject={subject}
-        paletteIdx={0}
         rows={rows}
         theme={defaultTheme}
         onPressBar={() => {}}
@@ -71,7 +77,7 @@ const hints = (t: string[]) => t.filter((x) => x.includes('to see'));
 describe('Deniz: IAL Maths, 6 units, logging P1', () => {
   it('0 marks: every unit says 20 more; one line asks for 20 marks of P1 (the first unit)', () => {
     const t = pane(rowsOf(IAL([])));
-    expect(t.filter((x) => x === '20 more')).toHaveLength(6);
+    expect(t.filter((x) => x === '20 more marks')).toHaveLength(6);
     expect(hints(t)).toEqual(['Log 20 marks of P1 questions to see how ready you are']);
   });
 
@@ -82,7 +88,7 @@ describe('Deniz: IAL Maths, 6 units, logging P1', () => {
       [3, 12],
     ]) {
       const t = pane(rowsOf(IAL([p1(earned, available)])));
-      expect(t).toContain(`${20 - available} more`);
+      expect(t).toContain(`${20 - available} more marks`);
       expect(hints(t)).toEqual([`${20 - available} more marks of P1 to see your %`]);
       expect(t.some((x) => /^\d+%$/.test(x))).toBe(false);
     }
@@ -90,19 +96,19 @@ describe('Deniz: IAL Maths, 6 units, logging P1', () => {
 
   it('19 marks: "1 more" and "1 more mark" (singular); 20 marks: a %, and the line moves on', () => {
     const t19 = pane(rowsOf(IAL([p1(10, 12), p1(5, 7, { ts: at(1) })])));
-    expect(t19).toContain('1 more');
+    expect(t19).toContain('1 more mark');
     expect(hints(t19)).toEqual(['1 more mark of P1 to see your %']);
 
     const t20 = pane(rowsOf(IAL([p1(10, 12), p1(5, 8, { ts: at(1) })])));
     expect(t20).toContain('75%');
-    expect(t20).not.toContain('0 more');
+    expect(t20).not.toContain('0 more marks');
     expect(hints(t20)).toEqual(['Log 20 marks of P2 questions to see its %']);
   });
 
   it('old logs: "N more" never grows back with age (only the % weighs recent work more)', () => {
     const fresh = rowsOf(IAL([p1(5, 12)]));
     const old = rowsOf(IAL([p1(5, 12, { ts: at(200) })]));
-    expect(pane(old)).toContain('8 more');
+    expect(pane(old)).toContain('8 more marks');
     expect(old[0].marksToShow).toBe(fresh[0].marksToShow);
     const shown = rowsOf(IAL([p1(18, 20, { ts: at(200) }), p1(0, 10)]));
     expect(shown[0].state).toBe('shown');
@@ -114,14 +120,14 @@ describe('Deniz: IAL Maths, 6 units, logging P1', () => {
     const b = p1(2, 5, { ts: at(1) });
     expect(pane(rowsOf(IAL([a, b])))).toContain('68%');
     const t = pane(rowsOf(IAL([b])));
-    expect(t).toContain('15 more');
+    expect(t).toContain('15 more marks');
     expect(t.some((x) => /^\d+%$/.test(x))).toBe(false);
   });
 
   it('hidden units: not drawn, never named in the line; all hidden → no line at all', () => {
     const units = rowsOf(IAL([])).map((r) => r.paper.id);
     const t = pane(rowsOf(IAL([], ['maths:wma11', 'maths:wma12'])));
-    expect(t.filter((x) => x === '20 more')).toHaveLength(4);
+    expect(t.filter((x) => x === '20 more marks')).toHaveLength(4);
     expect(hints(t)).toEqual(['Log 20 marks of P3 questions to see how ready you are']);
     const none = pane(
       rowsOf(

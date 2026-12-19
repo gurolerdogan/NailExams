@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Pressable, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PLUS_LIFT, TAB_BAR_HEIGHT } from '../../navigation/tabBarMetrics';
 import { useTheme } from '../../context/ThemeContext';
 import { TOAST_COPY } from '../../constants/marksCopy';
 import { FIXED_SCALE, MText } from './ui';
@@ -15,7 +16,6 @@ export type ToastMessage = {
 const SHOW_MS = 4000;
 const SHOW_WITH_UNDO_MS = 7000;
 const FADE_MS = 180;
-const TAB_BAR = 49;
 
 type Props = {
   toast: ToastMessage;
@@ -73,7 +73,10 @@ export default function Toast({ toast, aboveTabBar, onReplace }: Props) {
   return (
     <Animated.View
       pointerEvents="box-none"
-      style={[styles.place, { opacity, bottom: insets.bottom + 12 + (aboveTabBar ? TAB_BAR : 0) }]}
+      style={[
+        styles.place,
+        { opacity, bottom: insets.bottom + 12 + (aboveTabBar ? TAB_BAR_HEIGHT + PLUS_LIFT : 0) },
+      ]}
     >
       <Animated.View
         accessibilityLiveRegion="polite"

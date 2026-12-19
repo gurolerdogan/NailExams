@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { TILE_PALETTE } from '../../constants/palette';
+import { GoIcon, SectionHeader } from '../ui/Screen';
+import StepBars from '../ui/StepBars';
+import { Text } from '../ui/Text';
 import { READY_COPY as COPY } from '../../constants/readinessCopy';
 import { paperShortLabel } from '../../data/paperMap';
 import { boardShort, subjectDisplayName } from '../../utils/subjectDisplay';
@@ -9,15 +11,11 @@ import type { PaperMarks } from '../../utils/marksReadiness';
 import type { Subject } from '../../types/models';
 import type { Theme } from '../../themes';
 
-const BAR_HEIGHT = 76;
-const BAR_WIDTH = 28;
-const HATCH_GAP = 8;
 /** Dynamic Type cap for the "%" / "N more" labels above and beside the bars. */
 export const MAX_LABEL_SCALE = 1.3;
 
 type Props = {
   subject: Subject;
-  paletteIdx: number;
   rows: PaperMarks[];
   theme: Theme;
   onPressBar: (row: PaperMarks) => void;
@@ -31,37 +29,16 @@ type Props = {
   firstBarRef?: React.Ref<View>;
 };
 
-/** Grey diagonal stripes: there are marks, but too few for an honest %. */
-function Hatch({ width, height }: { width: number; height: number }) {
-  const spill = height; // the lines lean, so start and end well outside the bar
-  return (
-    <View style={hatch.wrap}>
-      {Array.from({ length: Math.ceil((width + 2 * spill) / HATCH_GAP) }, (_, i) => (
-        <View
-          key={i}
-          style={[
-            hatch.line,
-            { left: i * HATCH_GAP - spill, top: -height / 2, height: height * 2 },
-          ]}
-        />
-      ))}
-    </View>
-  );
-}
-
 /**
- * One subject pane on Ready (org/specs/2.0-beta/ux.md §2.2, §5).
- * - Subjects with papers: one vertical bar per paper, "%" above, two lines below ("P1" / "23d").
- * - Whole-subject (fallback) subjects render compact: one horizontal bar, to keep GCSE scroll short.
- * - Three states: % with a coloured bar · marks still to go ("8 more") with a hatched grey bar ·
- *   "20 more" with an empty grey track. Never red for something the student hasn't tried.
- * - One line under the bars for the paper closest to a %: "8 more marks of P1 to see your %".
- * - A "›" by each bar: bars open Exam detail.
+ * One subject on Ready: its name with a Topics link, then one card per paper.
+ * - A card: the paper with an arrow, the five bars, the % (or marks still to go, "8 more marks"), the days.
+ * - Bars stay grey until there is an honest %. Never red for something the student hasn't tried.
+ * - One-paper / whole-subject subjects get one wide card, to keep GCSE scroll short.
+ * - One line under the cards for the paper closest to a %: "8 more marks of P1 to see your %".
  * - Hidden papers sit behind "n hidden · Show"; if every paper is hidden: "All papers hidden · Show".
  */
 export default function ReadinessPane({
   subject,
-  paletteIdx,
   rows,
   theme,
   onPressBar,
@@ -71,7 +48,6 @@ export default function ReadinessPane({
   onPercentNoteDone,
   firstBarRef,
 }: Props) {
-  const palette = TILE_PALETTE[paletteIdx % TILE_PALETTE.length];
   const styles = useMemo(() => createStyles(theme), [theme]);
   const [showHidden, setShowHidden] = useState(false);
 
@@ -104,41 +80,105 @@ export default function ReadinessPane({
   const a11y = (r: PaperMarks) =>
     COPY.barA11y(name, r.paper.name, COPY.barStateA11y(r), r.daysUntil);
 
-  const header = (
-    <View style={styles.header}>
-      <Pressable
-        style={styles.headerMain}
-        onPress={onPressHeader}
-        accessibilityRole="button"
-        accessibilityLabel={`${name} topics`}
-      >
-        <View style={styles.headerText}>
-          <Text style={[styles.subjectName, { color: palette.text }]} numberOfLines={1}>
-            {name}
+  /** Two papers share the row, four make two rows of two, anything else goes three in a row. */
+  const perRow = shown.length === 2 || shown.length === 4 ? 2 : 3;
+  const basis = { flexBasis: perRow === 2 ? ('46%' as const) : ('30%' as const) };
+
+  return (
+    <View>
+      <SectionHeader title={name}>
+        <Pressable
+          onPress={onPressHeader}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel={`${name} topics`}
+        >
+          <Text style={styles.topics}>{COPY.topics}</Text>
+        </Pressable>
+      </SectionHeader>
+      {board && !subject.boardUnconfirmed && <Text style={styles.board}>{board}</Text>}
+      {board && subject.boardUnconfirmed && (
+        <Pressable
+          onPress={onPressBoard}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel={COPY.boardUnconfirmedA11y(name, board)}
+        >
+          <Text style={[styles.board, styles.boardUnconfirmed]}>
+            {COPY.boardUnconfirmed(board)}
           </Text>
-          {board && !subject.boardUnconfirmed && (
-            <Text style={[styles.board, { color: palette.text }]}>{board}</Text>
-          )}
-          {board && subject.boardUnconfirmed && (
+        </Pressable>
+      )}
+
+      {compact && shown[0] && (
+        <Pressable
+          ref={firstBarRef}
+          style={({ pressed }) => [
+            styles.wide,
+            shown[0].hidden && styles.hidden,
+            pressed && styles.pressed,
+          ]}
+          onPress={() => onPressBar(shown[0])}
+          accessibilityRole="button"
+          accessibilityLabel={a11y(shown[0])}
+        >
+          <StepBars percent={percentOf(shown[0])} width={78} height={44} />
+          <View style={styles.wideText}>
+            <PaperState row={shown[0]} styles={styles} />
+            <Text style={styles.when}>{COPY.barWhen(shown[0].daysUntil)}</Text>
+          </View>
+          <GoIcon />
+        </Pressable>
+      )}
+
+      {!compact && shown.length > 0 && (
+        <View style={styles.cards}>
+          {shown.map((r, i) => (
             <Pressable
-              onPress={onPressBoard}
-              hitSlop={6}
+              key={r.paper.id}
+              ref={i === 0 ? firstBarRef : undefined}
+              style={({ pressed }) => [
+                styles.card,
+                basis,
+                r.hidden && styles.hidden,
+                pressed && styles.pressed,
+              ]}
+              onPress={() => onPressBar(r)}
               accessibilityRole="button"
-              accessibilityLabel={COPY.boardUnconfirmedA11y(name, board)}
+              accessibilityLabel={a11y(r)}
             >
-              <Text style={[styles.board, styles.boardUnconfirmed, { color: palette.text }]}>
-                {COPY.boardUnconfirmed(board)}
+              <View style={styles.cardTop}>
+                <Text
+                  style={styles.label}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                  maxFontSizeMultiplier={MAX_LABEL_SCALE}
+                >
+                  {r.paper.short}
+                </Text>
+                <GoIcon size={16} />
+              </View>
+              <StepBars percent={percentOf(r)} width={74} height={42} />
+              <PaperState row={r} styles={styles} />
+              <Text
+                style={styles.when}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}
+                maxFontSizeMultiplier={MAX_LABEL_SCALE}
+              >
+                {COPY.barWhen(r.daysUntil)}
               </Text>
             </Pressable>
-          )}
+          ))}
+          {/* Keeps a last row of one or two cards the same width as the rows above. */}
+          {Array.from({ length: (perRow - (shown.length % perRow)) % perRow }, (_, i) => (
+            <View key={`gap${i}`} style={[styles.spacer, basis]} />
+          ))}
         </View>
-        <Text style={[styles.topicsLink, { color: palette.text }]}>{COPY.topics}</Text>
-      </Pressable>
-    </View>
-  );
+      )}
 
-  const footer = (
-    <>
       {hiddenCount > 0 && (
         <Pressable
           onPress={() => setShowHidden((v) => !v)}
@@ -148,7 +188,7 @@ export default function ReadinessPane({
             showHidden ? 'Hide papers you do not sit' : `Show ${hiddenCount} hidden papers`
           }
         >
-          <Text style={[styles.footer, { color: palette.text }]}>
+          <Text style={styles.footer}>
             {showHidden
               ? COPY.hiddenChipShowing
               : allHidden
@@ -157,193 +197,117 @@ export default function ReadinessPane({
           </Text>
         </Pressable>
       )}
-      {hint && <Text style={[styles.footer, { color: palette.text }]}>{hint}</Text>}
+      {hint && <Text style={styles.footer}>{hint}</Text>}
       {note && (
         <View style={styles.note}>
-          <Text style={[styles.noteText, { color: palette.text }]}>{note}</Text>
+          <Text style={styles.noteText}>{note}</Text>
           <Pressable
             onPress={onPercentNoteDone}
             hitSlop={10}
             accessibilityRole="button"
             accessibilityLabel={COPY.percentNoteOkA11y}
           >
-            <Text style={[styles.noteOk, { color: palette.text }]}>{COPY.percentNoteOk}</Text>
+            <Text style={styles.noteOk}>{COPY.percentNoteOk}</Text>
           </Pressable>
         </View>
       )}
-    </>
-  );
-
-  if (compact) {
-    const r = rows[0];
-    const visible = !r.hidden || showHidden;
-    return (
-      <View style={[styles.pane, styles.paneCompact, { backgroundColor: palette.bg }]}>
-        {header}
-        {visible && (
-          <Pressable
-            ref={firstBarRef}
-            style={[styles.hRow, r.hidden && { opacity: 0.35 }]}
-            onPress={() => onPressBar(r)}
-            accessibilityRole="button"
-            accessibilityLabel={a11y(r)}
-          >
-            <View style={styles.hTrack}>
-              {r.state === 'early' && <Hatch width={360} height={10} />}
-              {r.state === 'shown' && (
-                <View
-                  style={[
-                    styles.hFill,
-                    { width: `${Math.max(r.percent ?? 0, 3)}%`, backgroundColor: r.color ?? '' },
-                  ]}
-                />
-              )}
-            </View>
-            <Text
-              style={[r.state === 'shown' ? styles.hPct : styles.hState, { color: palette.text }]}
-              maxFontSizeMultiplier={MAX_LABEL_SCALE}
-            >
-              {r.state === 'shown' ? `${r.percent}%` : COPY.progress(r)}
-            </Text>
-            <Text style={[styles.hWhen, { color: palette.text }]}>{COPY.barWhen(r.daysUntil)}</Text>
-            <Text style={[styles.chevron, { color: palette.text }]}>›</Text>
-          </Pressable>
-        )}
-        {footer}
-      </View>
-    );
-  }
-
-  return (
-    <View style={[styles.pane, { backgroundColor: palette.bg }]}>
-      {header}
-      {shown.length > 0 && (
-        <View style={styles.bars}>
-          {shown.map((r, i) => (
-            <Pressable
-              key={r.paper.id}
-              ref={i === 0 ? firstBarRef : undefined}
-              style={[styles.barCol, r.hidden && { opacity: 0.35 }]}
-              onPress={() => onPressBar(r)}
-              accessibilityRole="button"
-              accessibilityLabel={a11y(r)}
-            >
-              {/* "20 more" may wrap to "20" over "more" (6 IAL units at 320 pt or large text):
-                  never truncated, and capped at 1.3× so the two lines still fit the column. */}
-              <Text
-                style={[r.state === 'shown' ? styles.pct : styles.state, { color: palette.text }]}
-                numberOfLines={r.state === 'shown' ? 1 : 2}
-                adjustsFontSizeToFit
-                minimumFontScale={0.85}
-                maxFontSizeMultiplier={MAX_LABEL_SCALE}
-              >
-                {r.state === 'shown' ? `${r.percent}%` : COPY.progress(r)}
-              </Text>
-              <View style={styles.track}>
-                {r.state === 'early' && <Hatch width={BAR_WIDTH} height={BAR_HEIGHT} />}
-                {r.state === 'shown' && (
-                  <View
-                    style={[
-                      styles.fill,
-                      { height: `${Math.max(r.percent ?? 0, 4)}%`, backgroundColor: r.color ?? '' },
-                    ]}
-                  />
-                )}
-              </View>
-              <Text
-                style={[styles.label, { color: palette.text }]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.85}
-              >
-                {`${r.paper.short} ›`}
-              </Text>
-              <Text
-                style={[styles.sub, { color: palette.text }]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.85}
-              >
-                {COPY.barWhen(r.daysUntil)}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-      )}
-      {footer}
     </View>
   );
 }
 
-const hatch = StyleSheet.create({
-  wrap: { ...StyleSheet.absoluteFillObject, overflow: 'hidden' },
-  line: {
-    position: 'absolute',
-    width: 2,
-    backgroundColor: 'rgba(0,0,0,0.2)',
-    transform: [{ rotate: '35deg' }],
-  },
-});
+const percentOf = (r: PaperMarks) => (r.state === 'shown' ? r.percent : null);
+
+function PaperState({ row, styles }: { row: PaperMarks; styles: Styles }) {
+  const shown = row.state === 'shown';
+  return (
+    <Text
+      style={shown ? styles.pct : styles.state}
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      minimumFontScale={0.7}
+      maxFontSizeMultiplier={MAX_LABEL_SCALE}
+    >
+      {shown ? `${row.percent}%` : COPY.heroMarks(row.marksToShow)}
+    </Text>
+  );
+}
+
+type Styles = ReturnType<typeof createStyles>;
 
 function createStyles(theme: Theme) {
+  const c = theme.colors;
   return StyleSheet.create({
-    pane: { borderRadius: theme.radii.tile, padding: 14, marginBottom: 12 },
-    paneCompact: { paddingVertical: 12 },
-    header: { flexDirection: 'row', alignItems: 'center', marginBottom: 10, gap: 8 },
-    headerMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0 },
-    headerText: { flex: 1, minWidth: 0 },
-    subjectName: { fontSize: 15, fontWeight: '700', fontFamily: theme.fonts.body },
-    board: { fontSize: 11, fontWeight: '600', opacity: 0.65, marginTop: 1 },
-    boardUnconfirmed: { opacity: 0.9, textDecorationLine: 'underline' },
-    topicsLink: { fontSize: 12, fontWeight: '600', opacity: 0.75, flexShrink: 0 },
+    topics: { fontSize: 15, fontWeight: '600', color: c.accent },
+    board: { fontSize: 13, color: c.textSecondary, marginTop: -8, marginBottom: 10, marginLeft: 2 },
+    boardUnconfirmed: { textDecorationLine: 'underline' },
 
-    bars: { flexDirection: 'row', gap: 8, alignItems: 'flex-end' },
-    barCol: { flex: 1, alignItems: 'center', minWidth: 0, maxWidth: 80 },
-    pct: { fontSize: 13, lineHeight: 17, fontWeight: '700', marginBottom: 4 },
+    cards: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    card: {
+      flexGrow: 1,
+      flexShrink: 1,
+      minWidth: 0,
+      alignItems: 'center',
+      backgroundColor: c.cardBg,
+      borderRadius: theme.radii.card,
+      paddingHorizontal: 6,
+      paddingTop: 11,
+      paddingBottom: 12,
+    },
+    spacer: { flexGrow: 1, flexShrink: 1, paddingHorizontal: 6 },
+    hidden: { opacity: 0.45 },
+    pressed: { opacity: 0.7 },
+    cardTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      alignSelf: 'stretch',
+      paddingLeft: 5,
+      marginBottom: 6,
+    },
+    label: { flexShrink: 1, fontSize: 15, fontWeight: '700', color: c.textPrimary },
+    pct: {
+      fontSize: 19,
+      lineHeight: 24,
+      fontWeight: '800',
+      letterSpacing: -0.4,
+      color: c.textPrimary,
+      marginTop: 8,
+    },
     state: {
-      fontSize: 12,
-      lineHeight: 15,
-      fontWeight: '600',
-      marginBottom: 4,
-      opacity: 0.9,
-      textAlign: 'center',
+      fontSize: 14,
+      lineHeight: 24,
+      fontWeight: '700',
+      color: c.textPrimary,
+      marginTop: 8,
     },
-    track: {
-      width: BAR_WIDTH,
-      height: BAR_HEIGHT,
-      borderRadius: 6,
-      backgroundColor: 'rgba(0,0,0,0.07)',
-      justifyContent: 'flex-end',
-      overflow: 'hidden',
+    when: { fontSize: 13, lineHeight: 17, color: c.textSecondary },
+
+    wide: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 16,
+      backgroundColor: c.cardBg,
+      borderRadius: theme.radii.card,
+      paddingHorizontal: 16,
+      paddingVertical: 12,
     },
-    fill: { width: '100%', borderRadius: 6 },
-    label: { fontSize: 11, fontWeight: '700', marginTop: 5, opacity: 0.9 },
-    sub: { fontSize: 11, opacity: 0.7, marginTop: 1 },
+    wideText: { flex: 1, marginTop: -8 },
 
-    hRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    hTrack: {
-      flex: 1,
-      height: 10,
-      borderRadius: 5,
-      backgroundColor: 'rgba(0,0,0,0.07)',
-      overflow: 'hidden',
+    footer: {
+      fontSize: 13,
+      lineHeight: 18,
+      color: c.textSecondary,
+      marginTop: 10,
+      marginHorizontal: 2,
     },
-    hFill: { height: '100%', borderRadius: 5 },
-    hPct: { fontSize: 13, fontWeight: '700', minWidth: 38, textAlign: 'right' },
-    hState: { fontSize: 12, fontWeight: '600', opacity: 0.9, textAlign: 'right' },
-    hWhen: { fontSize: 12, opacity: 0.75, minWidth: 48, textAlign: 'right' },
-
-    chevron: { fontSize: 16, fontWeight: '600', opacity: 0.6, marginLeft: -2 },
-
-    footer: { fontSize: 12, marginTop: 10, opacity: 0.9 },
     note: {
       marginTop: 10,
-      paddingTop: 10,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: 'rgba(0,0,0,0.15)',
-      gap: 6,
+      padding: 14,
+      borderRadius: theme.radii.card,
+      backgroundColor: '#EAF5EE',
+      gap: 8,
     },
-    noteText: { fontSize: 13, lineHeight: 18 },
-    noteOk: { fontSize: 13, fontWeight: '700', textDecorationLine: 'underline' },
+    noteText: { fontSize: 14, lineHeight: 20, color: c.textPrimary },
+    noteOk: { fontSize: 14, fontWeight: '700', color: c.accent },
   });
 }

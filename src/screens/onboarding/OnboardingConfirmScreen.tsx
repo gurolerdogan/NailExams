@@ -1,7 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, SafeAreaView, ScrollView, StyleSheet, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 
+import { Ionicons } from '@expo/vector-icons';
+
+import Glow from '../../components/ui/Glow';
+import { Text } from '../../components/ui/Text';
 import { useAuth } from '../../context/AuthContext';
 import {
   saveProfile,
@@ -15,6 +19,7 @@ import { uuid } from '../../utils/id';
 import { logEvent } from '../../services/logging/logEvent';
 import { preloadTopicsForSubjects } from '../../services/seed/preloadGcseTopics';
 import { TILE_PALETTE } from '../../constants/palette';
+import { subjectDisplayName } from '../../utils/subjectDisplay';
 
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'OnboardingConfirm'>;
 
@@ -56,6 +61,7 @@ export default function OnboardingConfirmScreen({ route, navigation }: Props) {
 
   return (
     <SafeAreaView style={styles.safe}>
+      <Glow tone="growing" />
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         {/* Header */}
         <View style={styles.header}>
@@ -77,13 +83,16 @@ export default function OnboardingConfirmScreen({ route, navigation }: Props) {
           {subjectNames.map((name, idx) => {
             const palette = TILE_PALETTE[idx % TILE_PALETTE.length];
             return (
-              <View key={name} style={[styles.tile, { backgroundColor: palette.bg }]}>
-                <View style={styles.checkCircle}>
-                  <Text style={styles.checkMark}>✓</Text>
+              <View key={name} style={styles.row}>
+                <View style={[styles.tile, { backgroundColor: palette.bg }]}>
+                  <Text style={[styles.tileText, { color: palette.text }]}>
+                    {subjectDisplayName(name).charAt(0)}
+                  </Text>
                 </View>
-                <Text style={[styles.tileName, { color: palette.text }]} numberOfLines={2}>
+                <Text style={styles.rowName} numberOfLines={2}>
                   {name}
                 </Text>
+                <Ionicons name="checkmark-circle" size={24} color="#1D9E75" />
               </View>
             );
           })}
@@ -106,10 +115,10 @@ export default function OnboardingConfirmScreen({ route, navigation }: Props) {
           onPress={onFinish}
           disabled={busy}
         >
-          <Text style={styles.finishBtnText}>{busy ? 'Setting up…' : 'Start NailExams →'}</Text>
+          <Text style={styles.finishBtnText}>{busy ? 'Setting up…' : 'Start NailExams'}</Text>
         </Pressable>
         <Pressable onPress={() => navigation.goBack()} style={styles.backLink}>
-          <Text style={styles.backLinkText}>← Change subjects</Text>
+          <Text style={styles.backLinkText}>Change subjects</Text>
         </Pressable>
       </View>
     </SafeAreaView>
@@ -122,43 +131,36 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 16 },
 
   header: { marginBottom: 16 },
-  title: { fontSize: 24, fontWeight: '700', color: '#1C1C1E', marginBottom: 4 },
-  subtitle: { fontSize: 13, color: '#888' },
+  title: {
+    fontSize: 29,
+    lineHeight: 35,
+    fontWeight: '800',
+    letterSpacing: -0.6,
+    color: '#14201B',
+    marginBottom: 6,
+  },
+  subtitle: { fontSize: 16, color: '#45524B', lineHeight: 22 },
 
   dots: { flexDirection: 'row', gap: 6, marginBottom: 24 },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#E0E0E0' },
-  dotActive: { width: 20, backgroundColor: '#1C1C1E', borderRadius: 3 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#E1E6DC' },
+  dotActive: { width: 20, backgroundColor: '#14201B', borderRadius: 3 },
 
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 20 },
-  tile: {
-    width: '30.5%',
-    borderRadius: 16,
-    padding: 10,
-    paddingBottom: 12,
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: '#1C1C1E',
-    minHeight: 80,
-    justifyContent: 'flex-start',
-    gap: 6,
-  },
-  checkCircle: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: '#1C1C1E',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkMark: { fontSize: 10, color: '#FFF', fontWeight: '700' },
-  tileName: { fontSize: 11, fontWeight: '600', textAlign: 'center', lineHeight: 15 },
+  grid: { gap: 8, marginBottom: 18 },
+  tile: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
 
-  infoBox: {
-    backgroundColor: '#F8F8F8',
-    borderRadius: 14,
-    padding: 14,
+  tileText: { fontSize: 19, fontWeight: '800' },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: 12,
+    borderRadius: 20,
+    backgroundColor: '#F5F7F2',
   },
-  infoText: { fontSize: 12, color: '#888', lineHeight: 18, textAlign: 'center' },
+  rowName: { flex: 1, fontSize: 16, lineHeight: 21, fontWeight: '700', color: '#14201B' },
+
+  infoBox: { backgroundColor: '#FDF3DE', borderRadius: 20, padding: 16 },
+  infoText: { fontSize: 15, color: '#14201B', lineHeight: 21 },
 
   footer: {
     paddingHorizontal: 20,
@@ -170,12 +172,12 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   finishBtn: {
-    backgroundColor: '#1C1C1E',
-    borderRadius: 16,
-    paddingVertical: 16,
+    backgroundColor: '#14201B',
+    borderRadius: 18,
+    paddingVertical: 17,
     alignItems: 'center',
   },
-  finishBtnText: { color: '#FFF', fontSize: 15, fontWeight: '600' },
+  finishBtnText: { color: '#FFF', fontSize: 16, fontWeight: '700' },
   backLink: { alignItems: 'center', paddingVertical: 4 },
-  backLinkText: { fontSize: 13, color: '#888' },
+  backLinkText: { fontSize: 15, fontWeight: '600', color: '#0E6B4E' },
 });

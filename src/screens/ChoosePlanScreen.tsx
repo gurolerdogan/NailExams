@@ -6,13 +6,13 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { PACKAGE_TYPE } from 'react-native-purchases';
 import type { PurchasesPackage } from 'react-native-purchases';
 
+import { Text } from '../components/ui/Text';
 import { useTheme } from '../context/ThemeContext';
 import { usePlus } from '../context/PlusContext';
 import {

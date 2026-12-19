@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
+import { Text } from '../ui/Text';
 import { useTheme } from '../../context/ThemeContext';
 import { paperLabel } from '../../constants/todayCopy';
 import { shareCardImage } from './shareCard';

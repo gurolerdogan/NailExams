@@ -33,15 +33,25 @@ describe('subject display names', () => {
 });
 
 describe('R2 copy', () => {
-  it('next exam: in N days / tomorrow / today; fallback has no short label', () => {
-    expect(READY_COPY.nextExam('Chemistry', 'P2', 23)).toBe('Next exam: Chemistry P2 in 23 days');
-    expect(READY_COPY.nextExam('Chemistry', 'P2', 1)).toBe('Next exam: Chemistry P2 tomorrow');
-    expect(READY_COPY.nextExam('Chemistry', 'P2', 0)).toBe(
-      "Chemistry P2 is today. You've got this.",
+  it('hero with a %: in N days / tomorrow / today; fallback has no short label, no date says nothing', () => {
+    expect(READY_COPY.heroReady('Chemistry', 'P2', 23)).toBe('ready for Chemistry P2, in 23 days');
+    expect(READY_COPY.heroReady('Chemistry', 'P2', 1)).toBe('ready for Chemistry P2, tomorrow');
+    expect(READY_COPY.heroReady('Chemistry', 'P2', 0)).toBe(
+      "ready for Chemistry P2. It's today, you've got this.",
     );
-    expect(READY_COPY.nextExam('Biology', paperShortLabel(WHOLE_SUBJECT_PAPER), 5)).toBe(
-      'Next exam: Biology in 5 days',
+    expect(READY_COPY.heroReady('Biology', paperShortLabel(WHOLE_SUBJECT_PAPER), 5)).toBe(
+      'ready for Biology, in 5 days',
     );
+    expect(READY_COPY.heroReady('Biology', null, null)).toBe('ready for Biology');
+  });
+
+  it('hero with no % yet: marks to go, then the exam', () => {
+    expect(READY_COPY.heroMarks(1)).toBe('1 more mark');
+    expect(READY_COPY.heroMarks(20)).toBe('20 more marks');
+    expect(READY_COPY.heroToSee('Maths', 'P1', 26)).toBe(
+      'of Maths P1 to see how ready you are. Exam in 26 days.',
+    );
+    expect(READY_COPY.heroToSee('Maths', 'P1', null)).toBe('of Maths P1 to see how ready you are.');
   });
 
   it('marks banked this week; a new week is kind, never a zero', () => {

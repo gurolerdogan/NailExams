@@ -1,8 +1,9 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
+import { Text } from '../components/ui/Text';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { loadTopics, saveProfile } from '../services/storage/nailexamsStorage';
@@ -59,7 +60,7 @@ function createStyles(theme: Theme) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: theme.colors.screenBg },
     content: { padding: 16, paddingBottom: 40 },
-    hint: { fontSize: 13, color: theme.colors.textMuted, marginBottom: 6, lineHeight: 19 },
+    hint: { fontSize: 15, color: theme.colors.textSecondary, marginBottom: 6, lineHeight: 21 },
     hintLast: { marginBottom: 20 },
 
     dot: {
@@ -71,13 +72,13 @@ function createStyles(theme: Theme) {
       flexShrink: 0,
     },
     dotInner: { width: 9, height: 9, borderRadius: 4 },
-    dateLabel: { fontSize: 13, color: theme.colors.textMuted },
+    dateLabel: { fontSize: 15, fontWeight: '600', color: theme.colors.accent },
     // Countdown is information, not pressure: one neutral colour (copy spec, R2).
-    dateLabelSet: { fontSize: 13, color: theme.colors.textPrimary, fontWeight: '600' },
+    dateLabelSet: { fontSize: 15, color: theme.colors.textPrimary, fontWeight: '600' },
     clearBtn: { padding: 4 },
-    clearBtnText: { fontSize: 16, color: theme.colors.textMuted },
+    clearBtnText: { fontSize: 20, color: theme.colors.textMuted },
 
-    group: { marginBottom: 10 },
+    group: { marginBottom: 16 },
     groupHeader: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -85,37 +86,33 @@ function createStyles(theme: Theme) {
       marginTop: 4,
       marginBottom: 8,
     },
-    groupName: { flex: 1, fontSize: 14, fontWeight: '700', color: theme.colors.textPrimary },
-    legacyNote: {
-      fontSize: 12,
-      color: theme.colors.textMuted,
-      marginBottom: 6,
-      fontStyle: 'italic',
-    },
+    groupName: { flex: 1, fontSize: 18, fontWeight: '700', color: theme.colors.textPrimary },
+    legacyNote: { fontSize: 13, color: theme.colors.textSecondary, marginBottom: 6 },
     paperRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
+      minHeight: 52,
       backgroundColor: theme.colors.cardBg,
-      borderRadius: 12,
-      paddingVertical: 12,
-      paddingHorizontal: 14,
+      borderRadius: 18,
+      paddingVertical: 14,
+      paddingHorizontal: 16,
       marginBottom: 6,
     },
-    paperName: { flex: 1, fontSize: 13, color: theme.colors.textPrimary },
+    paperName: { flex: 1, fontSize: 15, color: theme.colors.textPrimary },
 
     // Picker modal
     overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
     picker: {
-      backgroundColor: theme.colors.cardBg,
-      borderTopLeftRadius: 24,
-      borderTopRightRadius: 24,
-      padding: 20,
+      backgroundColor: theme.colors.sheetBg,
+      borderTopLeftRadius: 28,
+      borderTopRightRadius: 28,
+      padding: 22,
       paddingBottom: 40,
     },
     pickerTitle: {
-      fontSize: 16,
-      fontWeight: '600',
+      fontSize: 20,
+      fontWeight: '800',
       color: theme.colors.textPrimary,
       marginBottom: 16,
     },
@@ -126,15 +123,15 @@ function createStyles(theme: Theme) {
       marginBottom: 10,
     },
     monthNav: { padding: 6 },
-    monthNavText: { fontSize: 22, color: '#185FA5', fontWeight: '300' },
-    monthLabel: { fontSize: 14, fontWeight: '600', color: theme.colors.textPrimary },
+    monthNavText: { fontSize: 28, lineHeight: 30, color: theme.colors.accent, fontWeight: '500' },
+    monthLabel: { fontSize: 16, fontWeight: '700', color: theme.colors.textPrimary },
     calGrid: { flexDirection: 'row', flexWrap: 'wrap' },
     dayHeader: {
       width: '14.28%',
       textAlign: 'center',
-      fontSize: 10,
-      fontWeight: '500',
-      color: theme.colors.textMuted,
+      fontSize: 13,
+      fontWeight: '600',
+      color: theme.colors.textSecondary,
       paddingBottom: 6,
     },
     dayCell: {
@@ -142,21 +139,21 @@ function createStyles(theme: Theme) {
       aspectRatio: 1,
       alignItems: 'center',
       justifyContent: 'center',
-      borderRadius: 8,
+      borderRadius: 16,
     },
     dayCellToday: { backgroundColor: theme.colors.divider },
     dayCellSelected: { backgroundColor: theme.colors.buttonPrimaryBg },
-    dayCellPast: { opacity: 0.25 },
-    dayText: { fontSize: 12, fontWeight: '500', color: theme.colors.textPrimary },
+    dayCellPast: { opacity: 0.4 },
+    dayText: { fontSize: 16, fontWeight: '500', color: theme.colors.textPrimary },
     dayTextSelected: { color: theme.colors.buttonPrimaryText },
     doneBtn: {
       backgroundColor: theme.colors.buttonPrimaryBg,
-      borderRadius: 14,
-      paddingVertical: 14,
+      borderRadius: theme.radii.button,
+      paddingVertical: 16,
       alignItems: 'center',
       marginTop: 16,
     },
-    doneBtnText: { fontSize: 15, fontWeight: '600', color: theme.colors.buttonPrimaryText },
+    doneBtnText: { fontSize: 16, fontWeight: '700', color: theme.colors.buttonPrimaryText },
   });
 }
 

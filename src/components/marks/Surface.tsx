@@ -16,6 +16,8 @@ import { useTheme } from '../../context/ThemeContext';
 import { LOG_COPY } from '../../constants/marksCopy';
 
 const SLIDE_MS = 180;
+/** Small phones: the questions need the room more than the screen behind does. */
+const MAX_SHEET_SHORT = 0.97;
 const MAX_SHEET = 0.92;
 const TALL_SHEET = 0.85;
 
@@ -79,13 +81,16 @@ export default function Surface({ size, onClose, children }: Props) {
           style={[
             styles.sheet,
             {
-              backgroundColor: full ? theme.colors.screenBg : theme.colors.cardBg,
+              backgroundColor: theme.colors.sheetBg,
               paddingBottom: Math.max(insets.bottom, 12),
               transform: [{ translateY: slide }],
             },
             full
               ? { flex: 1, paddingTop: insets.top + 4 }
-              : [styles.rounded, { maxHeight: room * MAX_SHEET }],
+              : [
+                  styles.rounded,
+                  { maxHeight: room * (height < 700 ? MAX_SHEET_SHORT : MAX_SHEET) },
+                ],
             size === 'tall' && { height: room * TALL_SHEET },
           ]}
         >
@@ -99,6 +104,6 @@ export default function Surface({ size, onClose, children }: Props) {
 const styles = StyleSheet.create({
   backdrop: { backgroundColor: 'rgba(0,0,0,0.45)' },
   avoid: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { paddingHorizontal: 16, paddingTop: 8, flexShrink: 1 },
-  rounded: { borderTopLeftRadius: 20, borderTopRightRadius: 20 },
+  sheet: { paddingHorizontal: 18, paddingTop: 12, flexShrink: 1 },
+  rounded: { borderTopLeftRadius: 28, borderTopRightRadius: 28 },
 });

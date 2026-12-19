@@ -5,8 +5,9 @@
  * Controlled: the screen owns `picks` and decides what to do with them (navigate / save).
  */
 import React, { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { Text, TextInput } from '../ui/Text';
 import type { ExamLevel } from '../../types/models';
 import {
   getSubjectIndex,
@@ -289,48 +290,41 @@ export default function SubjectBoardPicker({
 
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
-  content: { paddingHorizontal: 16, paddingTop: 20 },
+  content: { paddingHorizontal: 18, paddingTop: 16 },
 
   searchWrap: { paddingVertical: 8 },
-  search: { borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11, fontSize: 15 },
+  search: { borderRadius: 18, paddingHorizontal: 16, paddingVertical: 14, fontSize: 16 },
 
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 6, paddingBottom: 4 },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     maxWidth: '100%',
-    borderRadius: 16,
+    borderRadius: 20,
     borderWidth: 1.5,
     borderColor: 'transparent',
-    paddingLeft: 12,
-    paddingRight: 4,
-    minHeight: 32,
+    paddingLeft: 14,
+    paddingRight: 5,
+    minHeight: 40,
   },
   chipBody: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, paddingVertical: 6 },
-  chipSubject: { fontSize: 13, fontWeight: '600', flexShrink: 1 },
-  chipBoard: { fontSize: 13, fontWeight: '600', flexShrink: 0 },
+  chipSubject: { fontSize: 14, fontWeight: '600', flexShrink: 1 },
+  chipBoard: { fontSize: 14, fontWeight: '600', flexShrink: 0 },
   chipX: { paddingHorizontal: 8, paddingVertical: 4 },
   chipXText: { fontSize: 17, fontWeight: '600', lineHeight: 20 },
 
-  sectionLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginTop: 18,
-    marginBottom: 2,
-  },
+  sectionLabel: { fontSize: 18, fontWeight: '700', marginTop: 22, marginBottom: 4 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    minHeight: 48,
-    paddingVertical: 12,
+    minHeight: 54,
+    paddingVertical: 13,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   dimmed: { opacity: 0.4 },
   dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 1.5 },
-  rowName: { flex: 1, fontSize: 16 },
+  rowName: { flex: 1, fontSize: 17, fontWeight: '500' },
   check: {
     width: 22,
     height: 22,
@@ -341,7 +335,7 @@ const styles = StyleSheet.create({
   checkMark: { fontSize: 12, fontWeight: '700' },
 
   noResult: { paddingTop: 24, gap: 6 },
-  noResultTitle: { fontSize: 15, fontWeight: '600' },
-  noResultBody: { fontSize: 13, lineHeight: 18 },
-  empty: { paddingTop: 24, fontSize: 14, textAlign: 'center' },
+  noResultTitle: { fontSize: 17, fontWeight: '700' },
+  noResultBody: { fontSize: 15, lineHeight: 21 },
+  empty: { paddingTop: 24, fontSize: 15, textAlign: 'center' },
 });

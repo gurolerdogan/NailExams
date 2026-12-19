@@ -255,13 +255,13 @@ describe('Ready (build 11: the loop from one screen)', () => {
 
   it('the redo list shows up under Next up once anything is logged, and opens the whole list', async () => {
     const before = await render(HomeScreen);
-    expect(allText(before).some((x) => x.startsWith('Redo list'))).toBe(false);
+    expect(allText(before).some((x) => x.includes('to win back'))).toBe(false);
     act(() => before.unmount());
 
     await log(12, 25);
     const r = await render(HomeScreen);
-    expect(allText(r)).toContain('Redo list · 1 coming up');
-    await press(r, 'Redo list · 1 coming up');
+    expect(allText(r)).toContain('None ready today. They come back when it helps most.');
+    await press(r, '1 question to win back');
     expect(openRedo).toHaveBeenCalledWith({}); // no subject or paper: the whole list
     act(() => r.unmount());
   });
@@ -290,7 +290,7 @@ describe('Ready (build 11: the loop from one screen)', () => {
 describe('Subjects', () => {
   it('a topic shows its marks, and the old rating only as a muted "felt 3/5"', async () => {
     const r = await render(PracticeScreen);
-    expect(allText(r)).toContain('AQA · Marks on 0/2 topics');
+    expect(allText(r)).toEqual(expect.arrayContaining(['AQA', 'Marks on 0/2 topics']));
     await press(r, 'Maths');
     expect(allText(r).filter((t) => t === 'no marks yet')).toHaveLength(2);
     expect(allText(r)).toContain('felt 3/5');
@@ -551,7 +551,7 @@ describe('Today', () => {
   it('an exam row with no % yet says "N more", as Ready does, never "early" (QA R1)', async () => {
     await log(1, 5);
     const r = await render(PlanScreen);
-    const row = allText(r).find((t) => /^Maths · .* · start with a first go$/.test(t));
+    const row = allText(r).find((t) => / · start with a first go$/.test(t));
     expect(row).toMatch(/ · 15 more · /);
     expect(allText(r).join(' ')).not.toMatch(/\bearly\b/);
     act(() => r.unmount());

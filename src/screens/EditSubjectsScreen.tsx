@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, SafeAreaView, StyleSheet, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 
+import { Text } from '../components/ui/Text';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { loadTopics, saveProfile, saveSubjects } from '../services/storage/nailexamsStorage';
@@ -60,7 +61,7 @@ function confirmAsync(
 function createStyles(theme: Theme) {
   return StyleSheet.create({
     safe: { flex: 1, backgroundColor: theme.colors.screenBg },
-    hint: { fontSize: 13, color: theme.colors.sectionLabel, fontWeight: '500', lineHeight: 18 },
+    hint: { fontSize: 15, color: theme.colors.textSecondary, lineHeight: 21 },
     footer: {
       padding: 16,
       paddingBottom: 24,
@@ -74,7 +75,7 @@ function createStyles(theme: Theme) {
       paddingVertical: 15,
       alignItems: 'center',
     },
-    saveBtnText: { color: theme.colors.buttonPrimaryText, fontSize: 15, fontWeight: '600' },
+    saveBtnText: { color: theme.colors.buttonPrimaryText, fontSize: 16, fontWeight: '600' },
     disabled: { opacity: 0.5 },
     emptyText: { flex: 1, textAlign: 'center', marginTop: 40, color: theme.colors.textMuted },
     container: { flex: 1, padding: 16 },

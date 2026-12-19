@@ -14,3 +14,6 @@ export const TILE_PALETTE = [
   { bg: '#F0FDF4', text: '#166534' }, // 10
   { bg: '#FFF7ED', text: '#9A3412' }, // 11
 ] as const;
+
+/** The app icon's five rising bars, red to green; 20% each (components/ui/StepBars.tsx). */
+export const STEP_COLORS = ['#E24B4A', '#EF9F27', '#FAC775', '#97C459', '#1D9E75'] as const;

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { Text } from '../components/ui/Text';
 import { useTheme } from '../context/ThemeContext';
 import { loadPlanConfig, savePlanConfig } from '../services/storage/planStorage';
 import { rescheduleAll } from '../services/notifications/notificationService';
@@ -106,33 +107,28 @@ const createStyles = (theme: Theme) =>
     container: { flex: 1, backgroundColor: theme.colors.screenBg },
     content: { padding: 16, paddingBottom: 48 },
     label: {
-      fontSize: 15,
+      fontSize: 18,
       fontWeight: '700',
       color: theme.colors.textPrimary,
-      marginTop: 12,
-      marginBottom: 10,
+      marginTop: 14,
+      marginBottom: 12,
     },
     row: { flexDirection: 'row', gap: 8 },
     chip: {
       flex: 1,
-      minHeight: 46,
+      minHeight: 52,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: theme.colors.cardBg,
+      backgroundColor: theme.colors.pillSwitcherBg,
       borderRadius: theme.radii.button,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
     },
     day: { borderRadius: 12 },
-    chipOn: {
-      backgroundColor: theme.colors.buttonPrimaryBg,
-      borderColor: theme.colors.buttonPrimaryBg,
-    },
-    chipText: { fontSize: 15, fontWeight: '600', color: theme.colors.textPrimary },
+    chipOn: { backgroundColor: theme.colors.buttonPrimaryBg },
+    chipText: { fontSize: 16, fontWeight: '700', color: theme.colors.textPrimary },
     chipTextOn: { color: theme.colors.buttonPrimaryText },
     hint: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 14,
+      lineHeight: 20,
       color: theme.colors.textSecondary,
       marginTop: 10,
       marginBottom: 14,

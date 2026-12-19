@@ -7,13 +7,13 @@ import {
   SafeAreaView,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
+import { Text } from '../components/ui/Text';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { loadTopics } from '../services/storage/nailexamsStorage';
@@ -74,19 +74,19 @@ function createStyles(theme: Theme) {
       paddingBottom: 8,
     },
     backBtn: { width: 60 },
-    backText: { fontSize: 14, fontWeight: '500', color: '#185FA5' },
+    backText: { fontSize: 15, fontWeight: '600', color: theme.colors.accent },
     headerTitle: {
       flex: 1,
       textAlign: 'center',
-      fontSize: 15,
-      fontWeight: '600',
+      fontSize: 18,
+      fontWeight: '700',
       color: theme.colors.textPrimary,
     },
     content: { paddingHorizontal: 16, paddingBottom: 32 },
-    intro: { fontSize: 12, color: theme.colors.textSecondary, lineHeight: 18, marginBottom: 14 },
+    intro: { fontSize: 14, color: theme.colors.textSecondary, lineHeight: 20, marginBottom: 14 },
     card: {
       backgroundColor: theme.colors.cardBg,
-      borderRadius: 14,
+      borderRadius: theme.radii.card,
       overflow: 'hidden',
       marginBottom: 12,
     },
@@ -100,25 +100,23 @@ function createStyles(theme: Theme) {
     },
     rowLast: { borderBottomWidth: 0 },
     dot: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-    rowTitle: { fontSize: 14, fontWeight: '600', color: theme.colors.textPrimary },
-    rowMeta: { fontSize: 11, color: theme.colors.textMuted, marginTop: 2 },
-    count: { fontSize: 12, fontWeight: '700', color: theme.colors.accent },
+    rowTitle: { fontSize: 16, fontWeight: '700', color: theme.colors.textPrimary },
+    rowMeta: { fontSize: 13, color: theme.colors.textSecondary, marginTop: 2 },
+    count: { fontSize: 14, fontWeight: '700', color: theme.colors.accent },
     domain: {
-      fontSize: 11,
-      fontWeight: '700',
-      textTransform: 'uppercase',
-      letterSpacing: 0.6,
-      color: theme.colors.sectionLabel,
-      marginTop: 6,
-      marginBottom: 6,
-      paddingHorizontal: 4,
-    },
-    topicTitle: {
-      fontSize: 13,
+      fontSize: 17,
       fontWeight: '700',
       color: theme.colors.textPrimary,
-      padding: 12,
-      paddingBottom: 4,
+      marginTop: 10,
+      marginBottom: 8,
+      paddingHorizontal: 2,
+    },
+    topicTitle: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: theme.colors.textPrimary,
+      padding: 14,
+      paddingBottom: 6,
     },
     strip: { paddingHorizontal: 12, paddingBottom: 12, gap: 8 },
     page: {
@@ -130,7 +128,7 @@ function createStyles(theme: Theme) {
       overflow: 'hidden',
     },
     pageImg: { width: '100%', height: 90, backgroundColor: '#00000010' },
-    pageText: { fontSize: 10, color: theme.colors.textSecondary, padding: 6, height: 90 },
+    pageText: { fontSize: 12, color: theme.colors.textSecondary, padding: 8, height: 90 },
     pageFoot: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -139,18 +137,18 @@ function createStyles(theme: Theme) {
       paddingVertical: 5,
     },
     markDot: { width: 7, height: 7, borderRadius: 4 },
-    pageFootText: { fontSize: 10, color: theme.colors.textMuted },
+    pageFootText: { fontSize: 12, color: theme.colors.textSecondary },
     historyItem: {
       padding: 12,
       borderBottomWidth: 0.5,
       borderBottomColor: theme.colors.cardBorder,
     },
     historyHead: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
-    historyHeadText: { fontSize: 12, fontWeight: '600', color: theme.colors.textPrimary },
-    historyCmp: { fontSize: 11, color: theme.colors.textMuted, fontStyle: 'italic' },
+    historyHeadText: { fontSize: 14, fontWeight: '600', color: theme.colors.textPrimary },
+    historyCmp: { fontSize: 13, color: theme.colors.textSecondary },
     historyImg: { width: '100%', height: 200, borderRadius: 10, backgroundColor: '#00000010' },
-    historyText: { fontSize: 13, color: theme.colors.textSecondary, lineHeight: 19 },
-    footer: { fontSize: 11, color: theme.colors.textMuted, textAlign: 'center', marginTop: 8 },
+    historyText: { fontSize: 15, color: theme.colors.textSecondary, lineHeight: 21 },
+    footer: { fontSize: 13, color: theme.colors.textSecondary, textAlign: 'center', marginTop: 8 },
     modalBg: { flex: 1, backgroundColor: 'rgba(10,10,12,0.96)' },
     modalBar: { flexDirection: 'row', justifyContent: 'space-between', padding: 16 },
     modalBtn: { fontSize: 15, fontWeight: '600', color: '#FFFFFF' },

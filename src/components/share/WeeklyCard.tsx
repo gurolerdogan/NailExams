@@ -1,6 +1,7 @@
 import React from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import ViewShot from 'react-native-view-shot';
+import { Text } from '../ui/Text';
 
 export type WeeklyCardBar = { key: string; label: string; percent: number; color: string };
 
