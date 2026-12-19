@@ -166,6 +166,26 @@ describe('quick log', () => {
     expect(texts()).toEqual(['Log removed.']);
   });
 
+  it('ticking questions fills "out of": two ticks, the marks, save', async () => {
+    await seed([A, { ...B, createdAt: at(0) }]);
+    await open();
+    expect(r.root.findAllByType(TextInput)).toHaveLength(0); // nothing to type
+    expect(texts()).toContain('Tap the questions you did');
+    tap('Question 4, 9 marks', 'Question 5, 10 marks');
+    expect(texts()).toContain('2 questions · 19 marks');
+    tap('1', '2', 'Next field'); // straight to the topics: "out of" is known
+    expect(texts()).toContain('7 marks dropped. Where?');
+    tap('Save · 12/19');
+    await settle();
+    expect((await loadMarks())[2]).toMatchObject({
+      questions: 'Q4–5',
+      earned: 12,
+      available: 19,
+      series: '2024-06',
+    });
+    expect((await loadRedoItems())[0].label).toBe('Q4–5');
+  });
+
   it('can be saved straight after the marks, and a double tap saves once', async () => {
     await seed([A, { ...B, createdAt: at(0) }]);
     await open();
@@ -280,8 +300,9 @@ describe('whole paper', () => {
     await open({ subjectId: 'maths', paperId: 'wma13', series: '2024-01', kind: 'paper' });
     expect(onScreen('Out of: 75')).toBe(true);
     tap('5', '2');
-    tap('Question 6', '7', 'Next field', '9', 'Next', full(CHAIN), "Didn't know");
-    expect(texts()).toContain(`Q6 lost 7 of 9 · ${CHAIN_CHIP} · Didn't know`);
+    // Jan 2024, Q6 is worth 7: already filled in.
+    tap('Question 6', '7', 'Next field', full(CHAIN), "Didn't know");
+    expect(texts()).toContain(`Q6 lost 7 of 7 · ${CHAIN_CHIP} · Didn't know`);
     expect(texts()).toContain('7 of 23 dropped marks placed');
     expect(onScreen('Question 6, added')).toBe(true);
     tap('Question 9', '6', 'Next', 'Ran out of time');
@@ -304,8 +325,8 @@ describe('whole paper', () => {
     });
     expect(saved.lostQuestions.map((q) => [q.q, q.lost, q.outOf, q.reason])).toEqual([
       ['3b', 2, undefined, undefined],
-      ['6', 7, 9, 'didnt_know'],
-      ['9', 6, undefined, 'time'],
+      ['6', 7, 7, 'didnt_know'],
+      ['9', 6, 8, 'time'],
     ]);
     expect((await loadRedoItems()).map((i) => i.label)).toEqual(['Q3b', 'Q6']);
     expect(texts()[0]).toBe('Banked 52 marks. 2 questions on your redo list.');

@@ -9,6 +9,7 @@ import type { Subject, Topic } from '../../types/models';
 import type { TodayItem } from '../../types/today';
 import type { LogMarksParams } from '../../navigation/marksLauncher';
 import { paperShortLabel } from '../../data/paperMap';
+import { questionMarks } from '../../data/paperQuestions';
 import { SOURCE_LABEL } from '../../constants/marksCopy';
 import { validateMarks, type MarksError } from '../../services/marks/marksService';
 import { paperRowFor, type MarksModel, type PaperMarks } from '../../utils/marksReadiness';
@@ -178,11 +179,84 @@ function defaultSource(ctx: LogContext, row: PaperMarks): Pick<LogDraft, 'source
   return last.kind === 'paper' ? suggested : { source: last.source, series: undefined };
 }
 
+/** Marks for Q1, Q2 … of the draft's paper, when it is a sitting we have. */
+export function draftQuestionMarks(
+  d: Pick<LogDraft, 'source' | 'paperId' | 'series'>,
+): number[] | undefined {
+  return d.source === 'past_paper' ? questionMarks(d.paperId, d.series) : undefined;
+}
+
+/** [4, 5, 6, 9] → "Q4–6, 9". */
+export function formatQuestions(picked: readonly number[]): string {
+  const runs: [number, number][] = [];
+  for (const q of [...new Set(picked)].sort((a, b) => a - b)) {
+    const last = runs[runs.length - 1];
+    if (last && q === last[1] + 1) last[1] = q;
+    else runs.push([q, q]);
+  }
+  const text = runs.map(([a, b]) => (a === b ? `${a}` : `${a}–${b}`)).join(', ');
+  return text && `Q${text}`;
+}
+
+/** "Q4–6, 9" → [4, 5, 6, 9]. Null when it isn't only question numbers on this paper ("6b"). */
+export function parseQuestions(text: string, count: number): number[] | null {
+  const out = new Set<number>();
+  const clean = text.replace(/[\sq.]/gi, '').replace(/[–—]/g, '-');
+  if (!clean) return [];
+  for (const part of clean.split(',')) {
+    const m = /^(\d{1,2})(?:-(\d{1,2}))?$/.exec(part);
+    if (!m) return null;
+    const [from, to] = [Number(m[1]), Number(m[2] ?? m[1])];
+    if (from < 1 || to < from || to > count) return null;
+    for (let q = from; q <= to; q++) out.add(q);
+  }
+  return [...out].sort((a, b) => a - b);
+}
+
+/**
+ * The questions ticked on the paper's own list. Null when we don't have the paper, or when the log
+ * says something a tick can't ("6b" typed in an older log): the text box is shown instead.
+ */
+export function pickedQuestions(d: LogDraft): number[] | null {
+  const worth = d.kind === 'quick' ? draftQuestionMarks(d) : undefined;
+  return worth ? parseQuestions(d.questions, worth.length) : null;
+}
+
+/** Ticks or unticks a question; "out of" follows, even if it was typed before. */
+export function toggleQuestion(ctx: LogContext, d: LogDraft, q: number): LogDraft {
+  const picked = pickedQuestions(d) ?? [];
+  const next = picked.includes(q) ? picked.filter((x) => x !== q) : [...picked, q];
+  return withOutOf(ctx, { ...d, questions: formatQuestions(next), outOfTyped: false });
+}
+
+/**
+ * After a move: ticks stay when only the year changed (the student did those questions, just picked
+ * the wrong year first), cut to what that sitting has. On another paper they go.
+ */
+function moveTicks(before: LogDraft, after: LogDraft): LogDraft {
+  const had = draftQuestionMarks(before);
+  const ticked = had && parseQuestions(before.questions, had.length);
+  if (!ticked?.length) return after;
+  if (before.paperId !== after.paperId) return { ...after, questions: '', outOfTyped: false };
+  const count = draftQuestionMarks(after)?.length ?? Infinity;
+  return { ...after, questions: formatQuestions(ticked.filter((q) => q <= count)) };
+}
+
+/** Moves the draft to another year or kind of paper. */
+export function setSource(
+  ctx: LogContext,
+  d: LogDraft,
+  source: EvidenceSource,
+  series?: string,
+): LogDraft {
+  return withOutOf(ctx, moveTicks(d, { ...d, source, series }));
+}
+
 const normQuestions = (q: string) => q.toLowerCase().replace(/[\s.]/g, '').replace(/[–—]/g, '-');
 
 /**
  * Fills "out of" unless the student typed it. Whole paper: the paper's total. Quick log: what the
- * same chunk (paper, series, questions) was out of last time.
+ * ticked questions are worth, or (a paper whose questions we don't have) what the same chunk (paper, series, questions) was out of last time.
  */
 export function withOutOf(ctx: LogContext, d: LogDraft): LogDraft {
   if (d.outOfTyped || !d.subjectId || !d.paperId) return d;
@@ -190,6 +264,9 @@ export function withOutOf(ctx: LogContext, d: LogDraft): LogDraft {
   let outOf: number | undefined;
   if (d.kind === 'paper') {
     outOf = rowOf(ctx, d)?.paper.totalMarks ?? logs[0]?.available;
+  } else if (pickedQuestions(d)?.length) {
+    const worth = draftQuestionMarks(d)!;
+    outOf = pickedQuestions(d)!.reduce((n, q) => n + worth[q - 1], 0);
   } else if (d.questions.trim()) {
     const q = normQuestions(d.questions);
     outOf = logs.find(
@@ -205,7 +282,7 @@ export function setPaper(ctx: LogContext, d: LogDraft, row: PaperMarks): LogDraf
   if (d.subjectId === row.subjectId && d.paperId === row.paper.id) return d;
   const ids = new Set(row.topics.map((t) => t.id));
   const tags = d.tags.filter((t) => ids.has(t.topicId));
-  return withOutOf(ctx, {
+  const moved: LogDraft = {
     ...d,
     subjectId: row.subjectId,
     paperId: row.paper.id,
@@ -217,7 +294,8 @@ export function setPaper(ctx: LogContext, d: LogDraft, row: PaperMarks): LogDraf
       const { topicId: _gone, ...rest } = r;
       return rest;
     }),
-  });
+  };
+  return withOutOf(ctx, moveTicks(d, moved));
 }
 
 /** Which paper to start on when only the subject (or a topic in it) is known. */
@@ -257,7 +335,7 @@ export function newDraft(
   params: LogMarksParams,
   opts: { now: number; today?: TodayItem | null },
 ): LogDraft {
-  const { subjectId, paperId, topicId, series } = params;
+  const { subjectId, paperId, topicId, series, questions } = params;
   const row = subjectId
     ? (paperId &&
         ctx.model.papers.find((p) => p.subjectId === subjectId && p.paper.id === paperId)) ||
@@ -274,6 +352,7 @@ export function newDraft(
   if (!row) return start;
   let d = setPaper(ctx, { ...start, subjectId: null }, row);
   if (series) d = { ...d, source: 'past_paper', series };
+  if (questions) d = { ...d, questions };
   if (topicId && ctx.topics.some((t) => t.id === topicId && t.subjectId === row.subjectId)) {
     d = { ...d, tags: [{ topicId }] };
   }
@@ -384,9 +463,13 @@ export function sortRows(rows: LostQuestion[]): LostQuestion[] {
 
 const DEFAULT_QUESTIONS = 12;
 
-/** "1" … "N" plus any sub-parts the student added. */
-export function questionPills(row: PaperMarks | null, rows: LostQuestion[]): string[] {
-  const count = row?.paper.questionCount ?? DEFAULT_QUESTIONS;
+/** "1" … "N" plus any sub-parts the student added. `known`: the sitting's real questions. */
+export function questionPills(
+  row: PaperMarks | null,
+  rows: LostQuestion[],
+  known?: readonly number[],
+): string[] {
+  const count = known?.length ?? row?.paper.questionCount ?? DEFAULT_QUESTIONS;
   const base = Array.from({ length: count }, (_, i) => String(i + 1));
   const extra = sortRows(rows)
     .map((r) => r.q)

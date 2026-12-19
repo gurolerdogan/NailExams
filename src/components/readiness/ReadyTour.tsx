@@ -1,0 +1,206 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  AccessibilityInfo,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { useTheme } from '../../context/ThemeContext';
+import { TOUR_COPY as COPY } from '../../constants/readinessCopy';
+import {
+  endReplay,
+  onReadyTourChanged,
+  READY_TOUR_KEY,
+  readyTourState,
+  type TourOffer,
+  type TourRect,
+} from '../../navigation/readyTour';
+
+const DIM = 'rgba(0,0,0,0.72)';
+const PAD = 6;
+/** iOS tab bar, without the home indicator. */
+const TAB_BAR = 49;
+
+/**
+ * Ready's one-time tour: dims the screen, leaves one control lit and says what it does. Mounted once
+ * over the tabs, after the walkthrough. Shows itself when Ready offers it (navigation/readyTour.ts).
+ */
+export default function ReadyTour() {
+  const [seen, setSeen] = useState<boolean | null>(null);
+  const [state, setState] = useState(readyTourState);
+
+  useEffect(() => {
+    let live = true;
+    AsyncStorage.getItem(READY_TOUR_KEY)
+      .then((v) => live && setSeen(v === 'true'))
+      .catch(() => live && setSeen(true));
+    const sync = () => setState(readyTourState());
+    sync();
+    const off = onReadyTourChanged(sync);
+    return () => {
+      live = false;
+      off();
+    };
+  }, []);
+
+  const { offer, replay } = state;
+  const done = useCallback(() => {
+    endReplay();
+    setSeen(true);
+    setState(readyTourState());
+    void AsyncStorage.setItem(READY_TOUR_KEY, 'true').catch(() => {});
+    offer?.onDone();
+  }, [offer]);
+
+  if (!offer || seen === null || (seen && !replay)) return null;
+  return <Tour offer={offer} onDone={done} />;
+}
+
+function Tour({ offer, onDone }: { offer: TourOffer; onDone: () => void }) {
+  const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { width: W, height: H } = useWindowDimensions();
+  const [index, setIndex] = useState(0);
+  /** undefined while measuring; null when there is nothing to light up (the text still helps). */
+  const [found, setFound] = useState<{ step: string; rect: TourRect | null } | undefined>();
+
+  // Ready can reload under the tour and lose a step (Next up done): stay inside the list.
+  const at = Math.min(index, offer.steps.length - 1);
+  const step = offer.steps[at];
+  const last = at === offer.steps.length - 1;
+
+  useEffect(() => {
+    let live = true;
+    const tabs = TAB_BAR + insets.bottom;
+    void (
+      step === 'tabs'
+        ? Promise.resolve({ x: PAD, y: H - tabs, width: W - 2 * PAD, height: TAB_BAR })
+        : offer.measure(step).catch(() => null)
+    ).then((rect) => {
+      if (!live) return;
+      setFound({ step, rect });
+      AccessibilityInfo.announceForAccessibility(`${COPY[step].title}. ${COPY[step].body}`);
+    });
+    return () => {
+      live = false;
+    };
+  }, [offer, step, H, W, insets.bottom]);
+
+  const rect = found?.step === step ? found.rect : null;
+  if (!found) return null;
+
+  const hole = rect && {
+    left: Math.max(0, rect.x - PAD),
+    top: Math.max(0, rect.y - PAD),
+    right: Math.min(W, rect.x + rect.width + PAD),
+    bottom: Math.min(H, rect.y + rect.height + PAD),
+  };
+  // The words go on the side with more room.
+  const below = !!hole && hole.top + hole.bottom < H;
+  const place = !hole
+    ? { top: H * 0.35 }
+    : below
+      ? { top: hole.bottom + 14 }
+      : { bottom: H - hole.top + 14 };
+  const advance = () => (last ? onDone() : setIndex(at + 1));
+  const c = theme.colors;
+
+  return (
+    <View
+      style={StyleSheet.absoluteFill}
+      accessibilityViewIsModal
+      onAccessibilityEscape={onDone}
+      testID="ready-tour"
+    >
+      {hole ? (
+        <>
+          <View style={[styles.dim, { top: 0, left: 0, right: 0, height: hole.top }]} />
+          <View style={[styles.dim, { top: hole.bottom, left: 0, right: 0, bottom: 0 }]} />
+          <View
+            style={[
+              styles.dim,
+              { top: hole.top, left: 0, width: hole.left, height: hole.bottom - hole.top },
+            ]}
+          />
+          <View
+            style={[
+              styles.dim,
+              { top: hole.top, left: hole.right, right: 0, height: hole.bottom - hole.top },
+            ]}
+          />
+          {/* Tapping the lit control is the natural thing to do: it moves the tour on. */}
+          <Pressable
+            onPress={advance}
+            accessible={false}
+            testID="ready-tour-target"
+            style={[
+              styles.ring,
+              {
+                top: hole.top,
+                left: hole.left,
+                width: hole.right - hole.left,
+                height: hole.bottom - hole.top,
+              },
+            ]}
+          />
+        </>
+      ) : (
+        <View style={[styles.dim, StyleSheet.absoluteFill]} />
+      )}
+
+      <View style={[styles.card, { backgroundColor: c.cardBg }, place]}>
+        <Text
+          style={[styles.title, { color: c.textPrimary, fontFamily: theme.fonts.heading }]}
+          accessibilityRole="header"
+        >
+          {COPY[step].title}
+        </Text>
+        <Text style={[styles.body, { color: c.textPrimary, fontFamily: theme.fonts.body }]}>
+          {COPY[step].body}
+        </Text>
+        <View style={styles.actions}>
+          <Text style={[styles.count, { color: c.textSecondary }]}>
+            {COPY.count(at + 1, offer.steps.length)}
+          </Text>
+          {!last && (
+            <Pressable onPress={onDone} hitSlop={10} accessibilityRole="button" style={styles.skip}>
+              <Text style={[styles.skipText, { color: c.textSecondary }]}>{COPY.skip}</Text>
+            </Pressable>
+          )}
+          <Pressable
+            onPress={advance}
+            accessibilityRole="button"
+            accessibilityLabel={last ? COPY.done : COPY.nextStep}
+            style={[
+              styles.next,
+              { backgroundColor: c.buttonPrimaryBg, borderRadius: theme.radii.button },
+            ]}
+          >
+            <Text style={[styles.nextText, { color: c.buttonPrimaryText }]}>
+              {last ? COPY.done : COPY.nextStep}
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  dim: { position: 'absolute', backgroundColor: DIM },
+  ring: { position: 'absolute', borderWidth: 3, borderColor: '#FFFFFF', borderRadius: 14 },
+  card: { position: 'absolute', left: 20, right: 20, borderRadius: 18, padding: 18 },
+  title: { fontSize: 18, fontWeight: '700' },
+  body: { fontSize: 15, lineHeight: 21, marginTop: 6 },
+  actions: { flexDirection: 'row', alignItems: 'center', marginTop: 14, gap: 14 },
+  count: { flex: 1, fontSize: 13 },
+  skip: { minHeight: 44, justifyContent: 'center' },
+  skipText: { fontSize: 15, fontWeight: '600' },
+  next: { minHeight: 44, paddingHorizontal: 22, justifyContent: 'center' },
+  nextText: { fontSize: 15, fontWeight: '700' },
+});

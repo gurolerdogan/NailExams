@@ -14,6 +14,7 @@ import { offerRunningPaper } from './offerRunningPaper';
 import { useAuth } from '../context/AuthContext';
 import LoadingScreen from '../components/LoadingScreen';
 import MarksHost, { type MarksHostHandle } from '../components/marks/MarksHost';
+import ReadyTour from '../components/readiness/ReadyTour';
 import WalkthroughScreen from '../screens/WalkthroughScreen';
 import { loadSubjects, loadTopics } from '../services/storage/nailexamsStorage';
 import { clearRunningPaper } from '../services/storage/runningPaperStorage';
@@ -151,6 +152,8 @@ export default function RootNavigator() {
           <TabNavigator />
         )}
       </NavigationContainer>
+      {/* Ready's one-time tour. Under the log sheet, so a sheet that opens covers it. */}
+      {tabsMounted && introCleared && <ReadyTour />}
       {/* Log marks + redo list, drawn over the tabs. Opened through marksLauncher. */}
       {tabsMounted && <MarksHost key={user?.uid} ref={marksHost} />}
       {showWalkthrough && (

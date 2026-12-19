@@ -74,6 +74,16 @@ topic sessions. Sections below marked "(pre-beta)" describe code and data that a
   `NE_WALKTHROUGH_V2_DONE` (unscoped: sign-out and wipes keep it; old `NE_WALKTHROUGH_DONE` unread).
   Notification taps and the running-paper question wait for it. The build 9–10 "runs on marks" card and
   `marks_migration_card` are gone (`NE_MARKS_CARD_SEEN_V1` kept in STORAGE_KEYS only for wipes).
+- **Ready tour** (`components/readiness/ReadyTour.tsx`, build 12): after the walkthrough, dims Ready and lights one
+  control at a time: a bar ("Tap a bar…"), + Log marks, Next up (when there is one), the tab bar. Ready offers
+  its targets through `navigation/readyTour.ts` while focused; leaving Ready takes the offer back. Once per
+  device (`NE_READY_TOUR_V1_DONE`, unscoped); Settings → "Show me around" replays it. No analytics event.
+- **Question picker** (build 12): `data/paperQuestions.ts` holds the marks of every question for the 828 sittings in
+  `paperPdfs.ts` (read from the question papers, each checked against the printed total). Quick log: tick
+  Q1, Q2 … (`QuestionGrid`), "out of" fills itself (`toggleQuestion`); whole paper: the real question numbers,
+  "of" prefilled. Papers we don't have (AQA, OCR, GCSE, mocks, specimen, before 2020) keep the text box.
+  Adding a sitting to `paperPdfs.ts` means adding its questions too (guarded by a test). Today's half paper
+  ("Q1–5") uses the sitting's real count and opens the log with those ticked.
 - **Subjects**: "felt n/5" and the blurt line only on topics with no marks; topic sheet = Log marks,
   with Blurt it + Rate how it feels behind one "More" link.
 - **Plain words**: "Practise · X", "First go · P1", "Where you drop the most", "which year?". Keep "Banked".
@@ -402,7 +412,7 @@ NE_ATTEMPTS_V1      NE_PLAN_V1          NE_PLAN_SETTINGS_V1
 NE_NOTIF_SETTINGS_V1   NE_REVIEW_PROMPTED   NE_WEEKLY_GOAL_V1 (deprecated — no longer written)
 NE_BADGES_SEEN_V1   NE_PROGRESS_SHARED   NE_REMINDER_STATE_V1 (1.8: reminder fire times for back-off)
 NE_BLURTS_V1 (2.0)  NE_PERCENT_NOTE_SEEN_V1 (build 11)
-Device-level, outside STORAGE_KEYS: NE_WALKTHROUGH_V2_DONE (build 11), theme
+Device-level, outside STORAGE_KEYS: NE_WALKTHROUGH_V2_DONE (build 11), NE_READY_TOUR_V1_DONE (build 12), theme
 ```
 
 `NE_PLAN_SETTINGS_V1` stores `PlanConfig` including `studyDays`. Weekly goal is derived at runtime as `topicsPerDay × studyDays.length` — not stored separately.
