@@ -24,7 +24,7 @@ import {
 import {
   addMarkEntry,
   deleteMarkEntry,
-  MAX_QUESTIONS_LEN,
+  MAX_TYPED_QUESTIONS_LEN,
   updateMarkEntry,
 } from '../../services/marks/marksService';
 import type { EvidenceSource, LostQuestion } from '../../types/marks';
@@ -32,16 +32,20 @@ import { seriesLabel } from '../../utils/series';
 import Keypad, { applyKey, NumberField, type KeypadKey } from './Keypad';
 import {
   draftError,
+  draftQuestionMarks,
   droppedMarks,
   EMPTY_DRAFT,
   guessPaper,
   paperTitle,
+  pickedQuestions,
   rowOf,
   sameQuestion,
   setPaper,
+  setSource,
   sortRows,
   sourceLabel,
   toEntryDraft,
+  toggleQuestion,
   toggleTopic,
   visiblePapers,
   withOutOf,
@@ -51,6 +55,7 @@ import {
 import { loadLogContext, startDraft } from './loadLogContext';
 import PaperPicker, { type PdfLinks } from './PaperPicker';
 import QuestionEditor from './QuestionEditor';
+import QuestionGrid from './QuestionGrid';
 import Surface from './Surface';
 import type { ToastMessage } from './Toast';
 import { labelsFor } from './TopicChips';
@@ -133,6 +138,9 @@ export default function LogSheet({ params, onClose, onToast, onDirty }: Props) {
   const valid = !problem && !!draft.paperId;
   const dropped = droppedMarks(draft);
   const full = valid && dropped === 0;
+  /** Marks per question of this sitting, and the ones ticked; null = type them instead. */
+  const worth = draftQuestionMarks(draft);
+  const picked = pickedQuestions(draft);
 
   /** A change that closing would lose. */
   const edit = (change: (d: LogDraft) => LogDraft) => {
@@ -225,7 +233,8 @@ export default function LogSheet({ params, onClose, onToast, onDirty }: Props) {
   };
   const toTopics = () => ifValid(() => setStep('topics'));
   const onNextKey = () => {
-    if (field === 'got') focus('outOf');
+    // Ticked questions already say what it was out of.
+    if (field === 'got' && !(picked?.length && draft.outOf)) focus('outOf');
     else if (whole) ifValid(() => setField(null));
     else toTopics();
   };
@@ -256,7 +265,7 @@ export default function LogSheet({ params, onClose, onToast, onDirty }: Props) {
   /** The last choice in the picker, so it goes straight back to the marks. */
   const pickSource = (source: EvidenceSource, series?: string) => {
     if (!ctx) return;
-    changePaper((d) => withOutOf(ctx, { ...d, source, series }));
+    changePaper((d) => setSource(ctx, d, source, series));
     setStep('marks');
   };
   const toggleWhole = () => {
@@ -337,6 +346,7 @@ export default function LogSheet({ params, onClose, onToast, onDirty }: Props) {
         row={row}
         initial={question}
         taken={draft.rows.map((r) => r.q)}
+        worth={worth?.[Number(question.q) - 1]}
         onSave={(q) =>
           backWith((d) => [...d.rows.filter((r) => r.id !== q.id && !sameQuestion(r.q, q.q)), q])
         }
@@ -438,30 +448,38 @@ export default function LogSheet({ params, onClose, onToast, onDirty }: Props) {
       <>
         {top}
         <ScrollView style={styles.shrink} keyboardShouldPersistTaps="handled">
-          <TextInput
-            value={draft.questions}
-            onChangeText={(questions) =>
-              edit((d) => (ctx ? withOutOf(ctx, { ...d, questions }) : d))
-            }
-            onFocus={() => setTyping(true)}
-            onBlur={() => setTyping(false)}
-            editable={!!ctx}
-            maxLength={MAX_QUESTIONS_LEN}
-            placeholder={COPY.questionsPlaceholder}
-            accessibilityLabel={COPY.questionsLabel}
-            placeholderTextColor={theme.colors.textSecondary}
-            autoCorrect={false}
-            returnKeyType="done"
-            style={[
-              styles.questions,
-              {
-                color: theme.colors.inputText,
-                borderColor: theme.colors.inputBorder,
-                borderRadius: theme.radii.input,
-                fontFamily: theme.fonts.body,
-              },
-            ]}
-          />
+          {ctx && worth && picked ? (
+            <QuestionGrid
+              worth={worth}
+              picked={picked}
+              onToggle={(q) => edit((d) => toggleQuestion(ctx, d, q))}
+            />
+          ) : (
+            <TextInput
+              value={draft.questions}
+              onChangeText={(questions) =>
+                edit((d) => (ctx ? withOutOf(ctx, { ...d, questions }) : d))
+              }
+              onFocus={() => setTyping(true)}
+              onBlur={() => setTyping(false)}
+              editable={!!ctx}
+              maxLength={MAX_TYPED_QUESTIONS_LEN}
+              placeholder={COPY.questionsPlaceholder}
+              accessibilityLabel={COPY.questionsLabel}
+              placeholderTextColor={theme.colors.textSecondary}
+              autoCorrect={false}
+              returnKeyType="done"
+              style={[
+                styles.questions,
+                {
+                  color: theme.colors.inputText,
+                  borderColor: theme.colors.inputBorder,
+                  borderRadius: theme.radii.input,
+                  fontFamily: theme.fonts.body,
+                },
+              ]}
+            />
+          )}
           {draft.tags.length > 0 && (
             <View style={styles.tags}>
               {draft.tags.map((t) => (

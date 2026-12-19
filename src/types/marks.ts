@@ -39,7 +39,7 @@ export type MarkEntry = {
   source: EvidenceSource;
   /** 'YYYY-MM' (e.g. '2024-01'); absent for specimen / mock / other. */
   series?: string;
-  /** Free label "Q4–7", ≤ 20 chars. Never leaves the device. */
+  /** "Q4–7, 9": picked from the paper, or typed (≤ 20 chars). Never leaves the device. */
   questions?: string;
   earned: number;
   available: number;

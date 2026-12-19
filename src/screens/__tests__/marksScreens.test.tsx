@@ -23,6 +23,7 @@ import {
 import { appendAttempt } from '../../services/storage/practiceStorage';
 import { addMarkEntry } from '../../services/marks/marksService';
 import { registerMarksUi } from '../../navigation/marksLauncher';
+import { readyTourState } from '../../navigation/readyTour';
 import { logEvent } from '../../services/logging/logEvent';
 import { getJson } from '../../services/storage/storage';
 import { STORAGE_KEYS } from '../../services/storage/keys';
@@ -216,6 +217,15 @@ describe('Ready (build 11: the loop from one screen)', () => {
     expect(started()).toHaveLength(1);
     expect(['find_level', 'drill']).toContain((started()[0][1] as { type: string }).type);
     act(() => r.unmount());
+  });
+
+  it('offers the tour only while Ready is on screen: bars first, then Log marks', async () => {
+    const r = await render(HomeScreen);
+    const { offer } = readyTourState();
+    expect(offer?.steps.slice(0, 2)).toEqual(['bar', 'log']);
+    expect(offer?.steps[offer.steps.length - 1]).toBe('tabs');
+    act(() => r.unmount());
+    expect(readyTourState().offer).toBeNull();
   });
 
   it('Next up on a timed paper opens the timer, with the same params as Today', async () => {

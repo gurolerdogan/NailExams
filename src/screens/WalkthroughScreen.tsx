@@ -22,7 +22,7 @@ type Slide = {
   body: string;
 };
 
-/** How the app works, once, after onboarding (build 11). Copy matches Ready as it is now. */
+/** The idea, once, after onboarding. Where to tap is ReadyTour's job, on the real screen after it. */
 export const SLIDES: Slide[] = [
   {
     icon: 'create-outline',
@@ -44,13 +44,6 @@ export const SLIDES: Slide[] = [
     iconColor: '#72243E',
     title: 'Win back the\nones you dropped',
     body: 'Questions you dropped marks on go on your redo list, right on Ready. They come back a few days later for another go.',
-  },
-  {
-    icon: 'play-circle-outline',
-    iconBg: '#EEEDFE',
-    iconColor: '#3C3489',
-    title: 'Next up tells you\nwhat to do',
-    body: "The big button on Ready is the next thing on today's list. Tap it to start. Today has the rest, sized to the minutes you have.",
   },
 ];
 

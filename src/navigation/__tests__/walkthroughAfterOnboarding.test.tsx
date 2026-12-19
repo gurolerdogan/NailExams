@@ -175,7 +175,7 @@ it('a paper left running is asked about only after the walkthrough', async () =>
   expect(alert).toHaveBeenCalledTimes(1);
 });
 
-it('the slides match Ready as it is now: progress to a %, the redo list on Ready, Next up', () => {
+it('the slides match Ready as it is now: progress to a %, the redo list on Ready', () => {
   const { SLIDES } = jest.requireActual('../../screens/WalkthroughScreen') as {
     SLIDES: { title: string; body: string }[];
   };
@@ -183,6 +183,7 @@ it('the slides match Ready as it is now: progress to a %, the redo list on Ready
   expect(all).toContain('like 8 more');
   expect(all).not.toMatch(/\d+\/20/);
   expect(all).toContain('redo list, right on Ready');
-  expect(all).toContain('Next up');
+  // Next up is pointed at on the real button by ReadyTour.
+  expect(all).not.toContain('Next up');
   expect(all).not.toMatch(/!|streak/i);
 });

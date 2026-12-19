@@ -110,6 +110,30 @@ export const READY_COPY = {
   noSubjectsCta: 'Add subjects',
 };
 
+/** Ready's one-time tour, one lit control at a time (components/readiness/ReadyTour.tsx). */
+export const TOUR_COPY = {
+  bar: {
+    title: 'Each bar is one exam paper',
+    body: 'Tap a bar to open that paper. Log your marks for it there, and see which topics cost you the most.',
+  },
+  log: {
+    title: 'Done some questions?',
+    body: 'Tap here to log your marks for any paper. After 20 marks, its bar shows how ready you are.',
+  },
+  next: {
+    title: 'Not sure what to do?',
+    body: "Tap this. It starts the next thing on today's list.",
+  },
+  tabs: {
+    title: 'The rest of the app',
+    body: 'Today is your list for the day. Subjects has all your topics. Exam dates are in Settings.',
+  },
+  count: (at: number, of: number) => `${at} of ${of}`,
+  nextStep: 'Next',
+  skip: 'Skip',
+  done: 'Got it',
+};
+
 export const EXAM_DETAIL_COPY = {
   navTitle: (subject: string, short: string | null) => named(subject, short),
   wholeSubject: 'Whole subject',

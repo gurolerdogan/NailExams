@@ -39,6 +39,11 @@ export const LOG_COPY = {
 
   questionsLabel: 'Which questions? (optional)',
   questionsPlaceholder: 'Which questions? e.g. Q4–7',
+  /** Above the paper's own questions, as buttons. */
+  questionsPick: 'Tap the questions you did',
+  questionsPicked: (n: number, worth: number) => `${n} question${s(n)} · ${marks(worth)}`,
+  questionWorth: (n: number) => marks(n),
+  questionPickA11y: (q: number, worth: number) => `Question ${q}, ${marks(worth)}`,
 
   got: 'got',
   outOfField: 'out of',

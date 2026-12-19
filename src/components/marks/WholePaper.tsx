@@ -6,6 +6,7 @@ import { LOG_COPY as COPY, REASON_LABEL } from '../../constants/marksCopy';
 import type { LostQuestion } from '../../types/marks';
 import {
   draftError,
+  draftQuestionMarks,
   droppedMarks,
   questionPills,
   rowOf,
@@ -52,6 +53,7 @@ export default function WholePaper({
   const label = useMemo(() => labelsFor(ctx, row), [ctx, row]);
   const valid = draftError(draft) === null;
   const dropped = droppedMarks(draft);
+  const worth = draftQuestionMarks(draft);
   const placed = draft.rows.reduce((n, r) => n + r.lost, 0);
 
   return (
@@ -97,7 +99,7 @@ export default function WholePaper({
           {COPY.droppedOn}
         </MText>
         <View style={styles.pills}>
-          {questionPills(row, draft.rows).map((q) => {
+          {questionPills(row, draft.rows, worth).map((q) => {
             const has = draft.rows.find((r) => sameQuestion(r.q, q));
             return (
               <Chip

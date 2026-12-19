@@ -120,7 +120,7 @@ describe('PAPER_MAP data (R5)', () => {
     const ial = Object.keys(ALEVEL_TOPIC_CATALOG).filter((s) =>
       s.startsWith('Edexcel International '),
     );
-    expect(ial).toHaveLength(9);
+    expect(ial).toHaveLength(10);
     for (const s of ial) {
       const papers = PAPER_MAP[s];
       expect(papers?.length).toBeGreaterThan(1);
@@ -137,7 +137,9 @@ describe('PAPER_MAP data (R5)', () => {
       for (const p of papers) {
         expect([p.id, p.totalMarks != null, p.durationMins != null]).toEqual([p.id, true, true]);
         expect([p.id, p.seriesPattern]).toEqual([p.id, pattern]);
-        expect([p.id, seriesOptions(p, '2026-12-13').length > 0]).toEqual([p.id, true]);
+        // A spec that hasn't been examined yet (IAL Computer Science) has nothing to pick.
+        const sat = (p.firstSeries ?? '') < '2026-12';
+        expect([p.id, seriesOptions(p, '2026-12-13').length > 0]).toEqual([p.id, sat]);
       }
     }
     for (const s of ['Edexcel International Maths', 'Edexcel International Further Maths'])

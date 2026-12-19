@@ -27,6 +27,8 @@ type Props = {
   /** The bar whose % gets the one-time "62% = …" line (Ready shows it once, in one pane). */
   percentNoteFor?: PaperMarks | null;
   onPercentNoteDone?: () => void;
+  /** Ready's tour points at this pane's first bar. */
+  firstBarRef?: React.Ref<View>;
 };
 
 /** Grey diagonal stripes: there are marks, but too few for an honest %. */
@@ -67,6 +69,7 @@ export default function ReadinessPane({
   onPressBoard,
   percentNoteFor,
   onPercentNoteDone,
+  firstBarRef,
 }: Props) {
   const palette = TILE_PALETTE[paletteIdx % TILE_PALETTE.length];
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -179,6 +182,7 @@ export default function ReadinessPane({
         {header}
         {visible && (
           <Pressable
+            ref={firstBarRef}
             style={[styles.hRow, r.hidden && { opacity: 0.35 }]}
             onPress={() => onPressBar(r)}
             accessibilityRole="button"
@@ -215,9 +219,10 @@ export default function ReadinessPane({
       {header}
       {shown.length > 0 && (
         <View style={styles.bars}>
-          {shown.map((r) => (
+          {shown.map((r, i) => (
             <Pressable
               key={r.paper.id}
+              ref={i === 0 ? firstBarRef : undefined}
               style={[styles.barCol, r.hidden && { opacity: 0.35 }]}
               onPress={() => onPressBar(r)}
               accessibilityRole="button"

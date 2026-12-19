@@ -5,6 +5,7 @@ import { dateUrgency } from './readiness';
 import { getTopicWeight } from './catalog';
 import { paperRowFor, redoList, type MarksModel, type PaperMarks } from './marksReadiness';
 import { redoMinutes } from './redo';
+import { questionMarks } from '../data/paperQuestions';
 import { suggestSeries } from './series';
 import { addDays, countStudyDays, isStudyDay, nextStudyDay } from './studyDays';
 
@@ -312,12 +313,15 @@ function needsLevel(p: PaperMarks): boolean {
 function findLevelItem(model: MarksModel, p: PaperMarks, minutesLeft: number): TodayItem {
   const full = p.paper.durationMins ?? DEFAULT_PAPER_MINUTES;
   const half = full > minutesLeft;
-  const mid = p.paper.questionCount ? Math.ceil(p.paper.questionCount / 2) : undefined;
+  const sitting = seriesFor(model, p, true);
+  // The sitting's own count when we have it: papers of one unit run from 9 to 11 questions.
+  const count = questionMarks(p.paper.id, sitting.series)?.length ?? p.paper.questionCount;
+  const mid = count ? Math.ceil(count / 2) : undefined;
   return {
     id: `find_level:${p.key}`,
     type: 'find_level',
     ...ref(p),
-    ...seriesFor(model, p, true),
+    ...sitting,
     half,
     ...(half && mid ? { upToQuestion: mid } : {}),
     minutes: half ? Math.ceil(full / 2) : full,

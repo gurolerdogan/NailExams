@@ -1,3 +1,4 @@
+import type { Subject } from '../../../types/models';
 import type { MarkEntry } from '../../../types/marks';
 import type { TodayItem } from '../../../types/today';
 import type { LogMarksParams } from '../../../navigation/marksLauncher';
@@ -12,18 +13,24 @@ import {
   MATHS,
   model,
   TOPICS,
+  topicsOf,
   TRIG,
 } from '../../../utils/__tests__/marksFixture';
 import {
   draftFromEntry,
   EMPTY_DRAFT,
+  formatQuestions,
   newDraft,
+  parseQuestions,
+  pickedQuestions,
   questionPills,
   setPaper,
+  setSource,
   setTopicReason,
   splitLost,
   stepTopic,
   toEntryDraft,
+  toggleQuestion,
   toggleTopic,
   untaggedMarks,
   withOutOf,
@@ -69,6 +76,19 @@ describe('defaults for a new log', () => {
     });
   });
 
+  it('starts on sample papers for a subject nobody has sat yet', () => {
+    const cs: Subject = { ...MATHS, id: 'cs', name: 'Edexcel International Computer Science' };
+    const c: LogContext = {
+      model: model({ subjects: [cs], topics: topicsOf(cs), examDates: [] }),
+      subjects: [cs],
+      topics: topicsOf(cs),
+      entries: [],
+    };
+    const d = setPaper(c, open(c), paper(c, 'wcp01'));
+    expect(d).toMatchObject({ subjectId: 'cs', paperId: 'wcp01', source: 'specimen' });
+    expect(d.series).toBeUndefined();
+  });
+
   it("prefers Today's first item once the last log is over 3 hours old", () => {
     const today: TodayItem = {
       id: 't',
@@ -109,7 +129,8 @@ describe('defaults for a new log', () => {
   });
 
   it('remembers "out of" for the same chunk only, and never over a typed value', () => {
-    const c = ctx([A, B]);
+    const old = { ...B, series: '2018-06' }; // a sitting whose questions we don't have
+    const c = ctx([A, old]);
     const d = open(c);
     expect(withOutOf(c, { ...d, questions: 'q4-7' }).outOf).toBe('26');
     expect(withOutOf(c, { ...d, questions: 'Q8' }).outOf).toBe('');
@@ -171,6 +192,55 @@ describe('editing', () => {
     expect(toEntryDraft(marks({ outOf: '' }))).toBeNull();
     expect(toEntryDraft(marks({ got: '27' }))).toBeNull();
     expect(toEntryDraft(marks({ paperId: null }))).toBeNull();
+  });
+});
+
+describe("ticking the paper's own questions", () => {
+  // P3 Jun 2024: 6 7 6 9 10 9 8 10 10.
+  const c = ctx([A, B]);
+  const ticks = (d: LogDraft, ...qs: number[]) => qs.reduce((x, q) => toggleQuestion(c, x, q), d);
+
+  it('"out of" is what they are worth, and follows every tap', () => {
+    let d = ticks(open(c), 4, 6, 5, 7);
+    expect(d).toMatchObject({ series: '2024-06', questions: 'Q4–7', outOf: '36' });
+    d = ticks({ ...d, outOf: '9', outOfTyped: true }, 5);
+    expect(d).toMatchObject({ questions: 'Q4, 6–7', outOf: '26' });
+    expect(ticks(d, 4, 6, 7)).toMatchObject({ questions: '', outOf: '' });
+  });
+
+  it('another year keeps the ticks with its own marks; another paper drops them', () => {
+    const d = ticks(open(c), 1, 2);
+    expect(setSource(c, d, 'past_paper', '2024-01')).toMatchObject({
+      questions: 'Q1–2',
+      outOf: '10',
+    });
+    expect(setSource(c, d, 'mock')).toMatchObject({ questions: 'Q1–2', outOf: '' });
+    expect(setPaper(c, d, paper(c, 'wme01'))).toMatchObject({ questions: '', outOf: '' });
+  });
+
+  it('shows the text box for a paper we do not have, and for "6b" in an older log', () => {
+    expect(pickedQuestions({ ...open(c), series: '2018-06' })).toBeNull();
+    expect(pickedQuestions({ ...open(c), source: 'mock', series: undefined })).toBeNull();
+    expect(pickedQuestions({ ...open(c), questions: '6b' })).toBeNull();
+    expect(pickedQuestions(draftFromEntry(B))).toEqual([4, 5, 6, 7]);
+  });
+
+  it("starts with a Today item's questions", () => {
+    const d = open(c, {
+      subjectId: 'maths',
+      paperId: 'wma13',
+      series: '2024-01',
+      questions: 'Q1–5',
+    });
+    expect(d).toMatchObject({ questions: 'Q1–5', outOf: '37' });
+  });
+
+  it('reads back what it writes', () => {
+    for (const q of [[1], [1, 2], [1, 3, 5], [2, 3, 4, 9]]) {
+      expect(parseQuestions(formatQuestions(q), 9)).toEqual(q);
+    }
+    expect(parseQuestions('Q8–12', 9)).toBeNull();
+    expect(parseQuestions('', 9)).toEqual([]);
   });
 });
 

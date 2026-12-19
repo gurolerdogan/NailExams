@@ -20,6 +20,8 @@ type Props = {
   initial: LostQuestion | { q: string };
   /** Labels already on the list. */
   taken: string[];
+  /** What this question is worth on the paper, when we know. */
+  worth?: number;
   onSave: (question: LostQuestion) => void;
   onRemove?: () => void;
   onCancel: () => void;
@@ -31,6 +33,7 @@ export default function QuestionEditor({
   row,
   initial,
   taken,
+  worth,
   onSave,
   onRemove,
   onCancel,
@@ -41,7 +44,7 @@ export default function QuestionEditor({
   const [q, setQ] = useState(initial.q);
   const [stage, setStage] = useState<'label' | 'marks' | 'where'>(initial.q ? 'marks' : 'label');
   const [lost, setLost] = useState(start ? String(start.lost) : '');
-  const [outOf, setOutOf] = useState(start?.outOf ? String(start.outOf) : '');
+  const [outOf, setOutOf] = useState(String(start?.outOf ?? worth ?? ''));
   const [field, setField] = useState<'lost' | 'outOf'>('lost');
   const [fresh, setFresh] = useState(true);
   const [topicId, setTopicId] = useState(start?.topicId);
@@ -169,7 +172,10 @@ export default function QuestionEditor({
           />
         </View>
         {errorLine}
-        <Keypad onKey={onKey} onNext={field === 'lost' ? () => focus('outOf') : toWhere} />
+        <Keypad
+          onKey={onKey}
+          onNext={field === 'lost' && !outOf ? () => focus('outOf') : toWhere}
+        />
         <View style={styles.buttons}>
           <Button
             kind="outline"

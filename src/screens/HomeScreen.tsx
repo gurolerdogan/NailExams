@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Dimensions, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
@@ -14,6 +14,7 @@ import WeeklyCardSheet, { weeklyMarks } from '../components/share/WeeklyCardShee
 import EmptyState from '../components/EmptyState';
 import { startTodayItem } from '../components/today/startTodayItem';
 import { openLogMarks, openRedoList } from '../navigation/marksLauncher';
+import { offerReadyTour, type TourRect, type TourStep } from '../navigation/readyTour';
 import { READY_COPY as COPY } from '../constants/readinessCopy';
 import { TODAY_COPY, nextUpTime, nextUpTitle, paperLabel } from '../constants/todayCopy';
 import { paperShortLabel } from '../data/paperMap';
@@ -43,14 +44,18 @@ export default function HomeScreen() {
   /** null until read; true once the "62% = …" line was dismissed on this account. */
   const [noteSeen, setNoteSeen] = useState<boolean | null>(null);
 
+  const [focused, setFocused] = useState(false);
+
   useFocusEffect(
     useCallback(() => {
       let live = true;
+      setFocused(true);
       void percentNoteSeen().then((seen) => {
         if (live) setNoteSeen(seen);
       });
       return () => {
         live = false;
+        setFocused(false);
       };
     }, []),
   );
@@ -146,11 +151,40 @@ export default function HomeScreen() {
     if (week.any) setWeeklyOpen(true);
   }, [weeklyCardParam, week]);
 
+  // ── One-time tour: Ready says where its controls are, ReadyTour draws it ──
+  const scroll = useRef<ScrollView>(null);
+  const barRef = useRef<View>(null);
+  const nextRef = useRef<View>(null);
+  const logRef = useRef<View>(null);
+  /** The first pane with a paper the student sits. */
+  const tourSubject = bySubject.find((s) => s.rows.some((r) => !r.hidden))?.subject.id;
+  const canTour = focused && loaded && !!tourSubject && !weeklyOpen;
+  const hasNext = !!nextTitle;
+  useEffect(() => {
+    if (!canTour) return;
+    const refs = { bar: barRef, log: logRef, next: nextRef };
+    const measure = async (step: TourStep): Promise<TourRect | null> => {
+      const ref = step === 'tabs' ? null : refs[step];
+      scroll.current?.scrollTo?.({ y: 0, animated: false });
+      const rect = await measured(ref);
+      // Low on a small phone: bring it up, so there is room for the words.
+      const over = rect ? rect.y + rect.height - Dimensions.get('window').height * 0.6 : 0;
+      if (step !== 'bar' || over <= 0) return rect;
+      scroll.current?.scrollTo?.({ y: over, animated: false });
+      return measured(ref);
+    };
+    return offerReadyTour({
+      steps: ['bar', 'log', ...(hasNext ? (['next'] as const) : []), 'tabs'],
+      measure,
+      onDone: () => scroll.current?.scrollTo?.({ y: 0, animated: false }),
+    });
+  }, [canTour, hasNext]);
+
   const openDates = () => tabNav.navigate('Settings', { screen: 'ExamDates' });
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView ref={scroll} contentContainerStyle={styles.content}>
         <Text style={styles.title} accessibilityRole="header">
           {COPY.title}
         </Text>
@@ -181,6 +215,7 @@ export default function HomeScreen() {
             {/* ── Next up: above the panes, so it is on first paint on an SE ── */}
             {loaded && nextTitle && (
               <Pressable
+                ref={nextRef}
                 style={styles.primaryBtn}
                 onPress={onNextUp}
                 accessibilityRole="button"
@@ -270,6 +305,7 @@ export default function HomeScreen() {
                   onPressBoard={() => tabNav.navigate('Settings', { screen: 'EditSubjects' })}
                   percentNoteFor={noteRow && noteRow.subjectId === s.subject.id ? noteRow : null}
                   onPercentNoteDone={dismissNote}
+                  firstBarRef={s.subject.id === tourSubject ? barRef : undefined}
                   onPressHeader={() =>
                     tabNav.navigate('Practice', {
                       screen: 'PracticeHome',
@@ -284,6 +320,7 @@ export default function HomeScreen() {
 
       {subjects.length > 0 && (
         <Pressable
+          ref={logRef}
           style={styles.fab}
           onPress={() => openLogMarks({ entryPoint: 'ready' })}
           accessibilityRole="button"
@@ -303,6 +340,21 @@ export default function HomeScreen() {
       )}
     </View>
   );
+}
+
+/** Where a control is on screen, once a scroll has settled; null if it isn't drawn. */
+function measured(ref: React.RefObject<View | null> | null): Promise<TourRect | null> {
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      if (!ref?.current?.measureInWindow) {
+        resolve(null);
+        return;
+      }
+      ref.current.measureInWindow((x, y, width, height) =>
+        resolve(width > 0 && height > 0 ? { x, y, width, height } : null),
+      );
+    }, 60);
+  });
 }
 
 function createStyles(theme: Theme) {
