@@ -3,7 +3,7 @@ import { STORAGE_KEYS } from '../storage/keys';
 import { loadPlanConfig } from '../storage/planStorage';
 import { loadMarksModel } from '../marks/loadMarksModel';
 import { buildToday, isTodayItemDone, timedOfferAgain } from '../../utils/buildToday';
-import { addDays, minutesPerDayOf } from '../../utils/studyDays';
+import { addDays, minutesPerDayOf, nextStudyDay } from '../../utils/studyDays';
 import { paperRowFor, type MarksModel } from '../../utils/marksReadiness';
 import { isRedoDue } from '../../utils/redo';
 import type { TodayItem, TodayPlan, TodaySnapshot } from '../../types/today';
@@ -23,6 +23,13 @@ export type TodayView = {
   /** No timed paper is offered before this day. Pass it to buildExamRows. */
   timedFrom?: string;
   model: MarksModel;
+};
+
+/** The list plus the student's week, for the screens that show it. */
+export type TodayWeekView = TodayView & {
+  /** False until they have picked their own days and minutes (the defaults are only a guess). */
+  weekPlanned: boolean;
+  nextStudyDay: string;
 };
 
 const drillTopics = (items: TodayItem[]) =>
@@ -62,7 +69,7 @@ export function resolveToday(snapshot: TodaySnapshot, model: MarksModel): TodayV
  * when the day, the minutes, the study days, or the papers and their dates change (items already
  * done stay at the top), or when nothing is left because every redo was snoozed.
  */
-export function ensureToday(now: Date = new Date()): Promise<TodayView> {
+export function ensureToday(now: Date = new Date()): Promise<TodayWeekView> {
   return todayView(now, false);
 }
 
@@ -70,7 +77,7 @@ export function ensureToday(now: Date = new Date()): Promise<TodayView> {
  * "Not now" on a timed paper: it goes, today fills up with the usual items (what's done stays), and
  * no timed paper is offered for the next 2 study days. Does nothing when there is no timed paper left to do.
  */
-export function putOffTimed(now: Date = new Date()): Promise<TodayView> {
+export function putOffTimed(now: Date = new Date()): Promise<TodayWeekView> {
   return todayView(now, true);
 }
 
@@ -91,19 +98,23 @@ function timedFromAfter(
   return from && from > model.todayISO ? from : undefined;
 }
 
-async function todayView(now: Date, putOff: boolean): Promise<TodayView> {
+async function todayView(now: Date, putOff: boolean): Promise<TodayWeekView> {
   const [model, config, prev] = await Promise.all([
     loadMarksModel(now),
     loadPlanConfig(),
     getJson<TodaySnapshot | null>(STORAGE_KEYS.todayV1, null),
   ]);
   const minutes = minutesPerDayOf(config);
+  const week = {
+    weekPlanned: config.minutesPerDay != null,
+    nextStudyDay: nextStudyDay(model.todayISO, config.studyDays),
+  };
   const key = inputsKey(model, minutes, config.studyDays);
   const sameDay = prev?.plan.date === model.todayISO ? prev : null;
   const current = sameDay ? resolveToday(sameDay, model) : null;
   const puttingOff = putOff && !!current?.items.some((i) => i.item.type === 'timed' && !i.done);
   if (sameDay && current && sameDay.inputsKey === key && !puttingOff) {
-    if (current.items.length > 0 || sameDay.plan.kind === 'rest') return current;
+    if (current.items.length > 0 || sameDay.plan.kind === 'rest') return { ...current, ...week };
   }
 
   const done = (current?.items ?? [])
@@ -134,7 +145,7 @@ async function todayView(now: Date, putOff: boolean): Promise<TodayView> {
     ...(timedFrom ? { timedFrom } : {}),
   };
   await setJson(STORAGE_KEYS.todayV1, snapshot);
-  return resolveToday(snapshot, model);
+  return { ...resolveToday(snapshot, model), ...week };
 }
 
 /** What a coming day would look like if nothing more is logged (reminder copy). Never stored. */

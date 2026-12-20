@@ -1,11 +1,21 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Keyboard, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  Alert,
+  Keyboard,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
 import { TextInput } from '../ui/Text';
 import { useTheme } from '../../context/ThemeContext';
 import { LOG_COPY as COPY, TOAST_COPY } from '../../constants/marksCopy';
 import { getPaperPdfs, getPastPaperLink } from '../../data/pastPaperLinks';
 import type { LogMarksParams } from '../../navigation/marksLauncher';
+import { logTourTarget, type LogTourStep } from '../../navigation/readyTour';
 import { logEvent } from '../../services/logging/logEvent';
 import {
   buildMarksLogAbandoned,
@@ -27,6 +37,7 @@ import {
   draftQuestionMarks,
   droppedMarks,
   EMPTY_DRAFT,
+  exampleDraft,
   guessPaper,
   paperTitle,
   pickedQuestions,
@@ -45,6 +56,7 @@ import {
   type LogDraft,
 } from './logDraft';
 import { loadLogContext, startDraft } from './loadLogContext';
+import KindSwitch from './KindSwitch';
 import PaperPicker, { type PdfLinks } from './PaperPicker';
 import QuestionEditor from './QuestionEditor';
 import QuestionGrid from './QuestionGrid';
@@ -64,17 +76,22 @@ type Props = {
   onToast: (toast: ToastMessage) => void;
   /** Something was typed that closing would lose. */
   onDirty: () => void;
+  /** Shows a filled-in example at this step of the tour instead of a real log. */
+  tour?: LogTourStep;
 };
 
 /** Log marks: the quick log (keypad, then topics) and the whole paper share one draft and one Save. */
-export default function LogSheet({ params, onClose, onToast, onDirty }: Props) {
+export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Props) {
   const { theme } = useTheme();
+  const { height } = useWindowDimensions();
+  /** 320×568 (display zoom): every row gives a little, so Save stays on screen. */
+  const short = height < 600;
   const editing = !!params.entryId;
   const [openedAt] = useState(() => Date.now());
   const [ctx, setCtx] = useState<LogContext | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [draft, setDraft] = useState<LogDraft>({ ...EMPTY_DRAFT, kind: params.kind ?? 'quick' });
-  const [step, setStep] = useState<Step>('marks');
+  const [stored, setDraft] = useState<LogDraft>({ ...EMPTY_DRAFT, kind: params.kind ?? 'quick' });
+  const [ownStep, setStep] = useState<Step>('marks');
   const [field, setField] = useState<Field>('got');
   const [fresh, setFresh] = useState(true);
   const [typing, setTyping] = useState(false);
@@ -95,6 +112,10 @@ export default function LogSheet({ params, onClose, onToast, onDirty }: Props) {
           return;
         }
         setCtx(c);
+        if (tour) {
+          setDraft(exampleDraft(c, start));
+          return;
+        }
         setDraft((typed) =>
           editing
             ? start
@@ -116,6 +137,13 @@ export default function LogSheet({ params, onClose, onToast, onDirty }: Props) {
     // Once per log: the host remounts the sheet for new params.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const exampleTopic = tour && ctx ? rowOf(ctx, stored)?.topics[0]?.id : undefined;
+  const draft: LogDraft =
+    tour === 'logTopics' && exampleTopic
+      ? { ...stored, tags: [{ topicId: exampleTopic }] }
+      : stored;
+  const step: Step = tour ? (tour === 'logTopics' ? 'topics' : 'marks') : ownStep;
 
   const row = ctx ? rowOf(ctx, draft) : null;
   const subject = ctx?.subjects.find((s) => s.id === draft.subjectId);
@@ -225,8 +253,9 @@ export default function LogSheet({ params, onClose, onToast, onDirty }: Props) {
   };
   const toTopics = () => ifValid(() => setStep('topics'));
   const onNextKey = () => {
-    // Ticked questions already say what it was out of.
-    if (field === 'got' && !(picked?.length && draft.outOf)) focus('outOf');
+    // Ticked questions, or the paper's own total, already say what it was out of.
+    const known = !!draft.outOf && (whole ? !draft.outOfTyped : !!picked?.length);
+    if (field === 'got' && !known) focus('outOf');
     else if (whole) ifValid(() => setField(null));
     else toTopics();
   };
@@ -254,17 +283,16 @@ export default function LogSheet({ params, onClose, onToast, onDirty }: Props) {
     const next = visiblePapers(ctx, draft.subjectId).find((p) => p.paper.id === paperId);
     if (next) changePaper((d) => setPaper(ctx, d, next));
   };
-  /** The last choice in the picker, so it goes straight back to the marks. */
+  /** Stays in the picker: its links follow the year. Done goes on to the marks. */
   const pickSource = (source: EvidenceSource, series?: string) => {
     if (!ctx) return;
     changePaper((d) => setSource(ctx, d, source, series));
-    setStep('marks');
   };
-  const toggleWhole = () => {
+  const pickKind = (isWhole: boolean) => {
     if (!ctx) return;
     setError(null);
     focus('got');
-    setDraft((d) => withOutOf(ctx, { ...d, kind: d.kind === 'paper' ? 'quick' : 'paper' }));
+    setDraft((d) => withOutOf(ctx, { ...d, kind: isWhole ? 'paper' : 'quick' }));
   };
   const openPapers = () => {
     void logEvent('past_paper_link_opened', buildPastPaperLinkOpened({ source: 'picker' }));
@@ -322,6 +350,7 @@ export default function LogSheet({ params, onClose, onToast, onDirty }: Props) {
         saveLabel={saveLabel}
         onSave={() => void save()}
         error={error}
+        tour={!!tour}
       />
     </>
   );
@@ -352,6 +381,8 @@ export default function LogSheet({ params, onClose, onToast, onDirty }: Props) {
     );
   };
 
+  const target = (at: LogTourStep) => (tour ? logTourTarget[at] : undefined);
+
   const renderMarks = () => {
     const title = paperTitle(row);
     const text = !ctx
@@ -365,22 +396,15 @@ export default function LogSheet({ params, onClose, onToast, onDirty }: Props) {
           title={editing ? COPY.editTitle : COPY.title}
           onClose={close}
           closeLabel={COPY.close}
-        >
-          {!editing && (
-            <Chip
-              label={COPY.wholePaper}
-              a11yLabel={COPY.wholePaperA11y}
-              selected={whole}
-              onPress={toggleWhole}
-            />
-          )}
-        </Header>
+        />
         <Pressable
+          ref={target('logPaper')}
           onPress={() => ctx && setStep('picker')}
           accessibilityRole="button"
           accessibilityLabel={COPY.changePaperA11y(text)}
           style={[
             styles.paper,
+            short && styles.slim,
             {
               backgroundColor: theme.colors.inputBg,
               borderRadius: theme.radii.input,
@@ -403,17 +427,34 @@ export default function LogSheet({ params, onClose, onToast, onDirty }: Props) {
             {COPY.changePaper}
           </MText>
         </Pressable>
-        {pdfs && (
-          <Pressable
-            onPress={() => openPdf(pdfs.ms)}
-            hitSlop={8}
-            accessibilityRole="link"
-            style={styles.scheme}
-          >
-            <MText bold style={{ color: theme.colors.accent }}>
-              {COPY.markScheme}
-            </MText>
-          </Pressable>
+        {/* Short phones keep the room for the questions: the picker has the links too. */}
+        {pdfs && height >= 700 && (
+          <View style={styles.links}>
+            {[
+              [COPY.questionPaper, pdfs.qp],
+              [COPY.markScheme, pdfs.ms],
+            ].map(([text, url]) => (
+              <Pressable
+                key={text}
+                onPress={() => openPdf(url)}
+                hitSlop={8}
+                accessibilityRole="link"
+              >
+                <MText
+                  bold
+                  maxFontSizeMultiplier={FIXED_SCALE}
+                  style={[styles.linkText, { color: theme.colors.accent }]}
+                >
+                  {text}
+                </MText>
+              </Pressable>
+            ))}
+          </View>
+        )}
+        {!editing && (
+          <View ref={target('logKind')} collapsable={false} style={styles.kind}>
+            <KindSwitch whole={whole} onChange={pickKind} />
+          </View>
         )}
       </>
     );
@@ -434,6 +475,7 @@ export default function LogSheet({ params, onClose, onToast, onDirty }: Props) {
             error={error}
             saveLabel={saveLabel}
             onSave={() => void save()}
+            onNext={onNextKey}
           />
         </>
       );
@@ -444,56 +486,62 @@ export default function LogSheet({ params, onClose, onToast, onDirty }: Props) {
     return (
       <>
         {top}
-        <ScrollView
+        <View
+          ref={target('logQuestions')}
+          collapsable={false}
           style={[styles.shrink, !!worth && styles.gridRoom]}
-          keyboardShouldPersistTaps="handled"
         >
-          {ctx && worth && picked ? (
-            <QuestionGrid
-              worth={worth}
-              picked={picked}
-              onToggle={(q) => edit((d) => toggleQuestion(ctx, d, q))}
-            />
-          ) : (
-            <TextInput
-              value={draft.questions}
-              onChangeText={(questions) =>
-                edit((d) => (ctx ? withOutOf(ctx, { ...d, questions }) : d))
-              }
-              onFocus={() => setTyping(true)}
-              onBlur={() => setTyping(false)}
-              editable={!!ctx}
-              maxLength={MAX_TYPED_QUESTIONS_LEN}
-              placeholder={COPY.questionsPlaceholder}
-              accessibilityLabel={COPY.questionsLabel}
-              placeholderTextColor={theme.colors.textSecondary}
-              autoCorrect={false}
-              returnKeyType="done"
-              style={[
-                styles.questions,
-                {
-                  color: theme.colors.inputText,
-                  borderColor: theme.colors.inputBorder,
-                  borderRadius: theme.radii.input,
-                  fontFamily: theme.fonts.body,
-                },
-              ]}
-            />
-          )}
-          {draft.tags.length > 0 && (
-            <View style={styles.tags}>
-              {draft.tags.map((t) => (
-                <Chip
-                  key={t.topicId}
-                  label={`${label(t.topicId)}  ✕`}
-                  a11yLabel={COPY.removeTopicA11y(label(t.topicId))}
-                  onPress={() => edit((d) => toggleTopic(d, t.topicId))}
-                />
-              ))}
-            </View>
-          )}
-        </ScrollView>
-        <View style={styles.fields}>
+          <ScrollView
+            style={[styles.shrink, !!worth && styles.gridRoom]}
+            keyboardShouldPersistTaps="handled"
+          >
+            {ctx && worth && picked ? (
+              <QuestionGrid
+                worth={worth}
+                picked={picked}
+                onToggle={(q) => edit((d) => toggleQuestion(ctx, d, q))}
+              />
+            ) : (
+              <TextInput
+                value={draft.questions}
+                onChangeText={(questions) =>
+                  edit((d) => (ctx ? withOutOf(ctx, { ...d, questions }) : d))
+                }
+                onFocus={() => setTyping(true)}
+                onBlur={() => setTyping(false)}
+                editable={!!ctx}
+                maxLength={MAX_TYPED_QUESTIONS_LEN}
+                placeholder={COPY.questionsPlaceholder}
+                accessibilityLabel={COPY.questionsLabel}
+                placeholderTextColor={theme.colors.textSecondary}
+                autoCorrect={false}
+                returnKeyType="done"
+                style={[
+                  styles.questions,
+                  {
+                    color: theme.colors.inputText,
+                    borderColor: theme.colors.inputBorder,
+                    borderRadius: theme.radii.input,
+                    fontFamily: theme.fonts.body,
+                  },
+                ]}
+              />
+            )}
+            {draft.tags.length > 0 && (
+              <View style={styles.tags}>
+                {draft.tags.map((t) => (
+                  <Chip
+                    key={t.topicId}
+                    label={`${label(t.topicId)}  ✕`}
+                    a11yLabel={COPY.removeTopicA11y(label(t.topicId))}
+                    onPress={() => edit((d) => toggleTopic(d, t.topicId))}
+                  />
+                ))}
+              </View>
+            )}
+          </ScrollView>
+        </View>
+        <View ref={target('logGot')} collapsable={false} style={styles.fields}>
           <NumberField
             value={draft.got}
             caption={COPY.got}
@@ -522,14 +570,14 @@ export default function LogSheet({ params, onClose, onToast, onDirty }: Props) {
             label={saveLabel}
             onPress={() => void save()}
             dimmed={!valid}
-            style={styles.half}
+            style={[styles.half, short && styles.slim]}
           />
           <Button
             kind={nextFirst ? 'primary' : 'outline'}
             label={full ? COPY.addTopic : COPY.next}
             onPress={toTopics}
             dimmed={!valid}
-            style={styles.half}
+            style={[styles.half, short && styles.slim]}
           />
         </View>
       </>
@@ -574,7 +622,10 @@ export default function LogSheet({ params, onClose, onToast, onDirty }: Props) {
 }
 
 const styles = StyleSheet.create({
-  scheme: { alignSelf: 'flex-end', marginTop: 6 },
+  slim: { minHeight: 44, paddingVertical: 4 },
+  links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, marginTop: 8, marginLeft: 2 },
+  linkText: { fontSize: 14 },
+  kind: { marginTop: 8 },
   message: { paddingVertical: 24, lineHeight: 21 },
   shrink: { flexGrow: 0, flexShrink: 1 },
   /** At least one row of questions shows, however small the phone. */

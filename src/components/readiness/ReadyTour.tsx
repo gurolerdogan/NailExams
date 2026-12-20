@@ -9,9 +9,12 @@ import { TOUR_COPY as COPY } from '../../constants/readinessCopy';
 import { PLUS_LIFT, PLUS_SIZE, TAB_BAR_HEIGHT } from '../../navigation/tabBarMetrics';
 import {
   endReplay,
+  isLogTourStep,
+  measureLogTarget,
   onReadyTourChanged,
   READY_TOUR_KEY,
   readyTourState,
+  setLogTour,
   type TourOffer,
   type TourRect,
 } from '../../navigation/readyTour';
@@ -20,8 +23,8 @@ const DIM = 'rgba(0,0,0,0.72)';
 const PAD = 6;
 
 /**
- * Ready's one-time tour: dims the screen, leaves one control lit and says what it does. Mounted once
- * over the tabs, after the walkthrough. Shows itself when Ready offers it (navigation/readyTour.ts).
+ * Ready's one-time tour: dims the screen, leaves one control lit and says what it does. In the middle
+ * it walks through an example Log marks sheet. Mounted once over the tabs, after the walkthrough. Shows itself when Ready offers it (navigation/readyTour.ts).
  */
 export default function ReadyTour() {
   const [seen, setSeen] = useState<boolean | null>(null);
@@ -41,7 +44,7 @@ export default function ReadyTour() {
     };
   }, []);
 
-  const { offer, replay } = state;
+  const { offer, replay, sheetOpen } = state;
   const done = useCallback(() => {
     endReplay();
     setSeen(true);
@@ -50,7 +53,7 @@ export default function ReadyTour() {
     offer?.onDone();
   }, [offer]);
 
-  if (!offer || seen === null || (seen && !replay)) return null;
+  if (!offer || seen === null || sheetOpen || (seen && !replay)) return null;
   return <Tour offer={offer} onDone={done} />;
 }
 
@@ -79,12 +82,18 @@ function Tour({ offer, onDone }: { offer: TourOffer; onDone: () => void }) {
   const step = offer.steps[at];
   const last = at === offer.steps.length - 1;
 
+  // The example Log marks sheet opens for its steps and goes away after them.
+  useEffect(() => setLogTour(isLogTourStep(step) ? step : null), [step]);
+  useEffect(() => () => setLogTour(null), []);
+
   useEffect(() => {
     let live = true;
     void (
-      step === 'tabs' || step === 'log'
-        ? Promise.resolve(inTabBar(step, W, H - insets.bottom))
-        : offer.measure(step).catch(() => null)
+      isLogTourStep(step)
+        ? measureLogTarget(step)
+        : step === 'tabs' || step === 'log'
+          ? Promise.resolve(inTabBar(step, W, H - insets.bottom))
+          : offer.measure(step).catch(() => null)
     ).then((rect) => {
       if (!live) return;
       setFound({ step, rect });
@@ -95,8 +104,12 @@ function Tour({ offer, onDone }: { offer: TourOffer; onDone: () => void }) {
     };
   }, [offer, step, H, W, insets.bottom]);
 
-  const rect = found?.step === step ? found.rect : null;
   if (!found) return null;
+  // Between two steps the next target is still moving: keep the screen dim, show no words yet.
+  if (found.step !== step) {
+    return <View style={[StyleSheet.absoluteFill, styles.wait]} testID="ready-tour" />;
+  }
+  const { rect } = found;
 
   const hole = rect && {
     left: Math.max(0, rect.x - PAD),
@@ -197,6 +210,7 @@ function Tour({ offer, onDone }: { offer: TourOffer; onDone: () => void }) {
 
 const styles = StyleSheet.create({
   dim: { position: 'absolute', backgroundColor: DIM },
+  wait: { backgroundColor: DIM },
   ring: { position: 'absolute', borderWidth: 3, borderColor: '#FFFFFF', borderRadius: 24 },
   card: { position: 'absolute', left: 20, right: 20, borderRadius: 24, padding: 20 },
   title: { fontSize: 18, fontWeight: '700' },

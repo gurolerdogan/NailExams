@@ -5,7 +5,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import { loadMarksModel } from '../../services/marks/loadMarksModel';
 import { onMarksChanged } from '../../services/storage/marksStorage';
-import { ensureToday, type TodayView } from '../../services/today/todayService';
+import { ensureToday, type TodayWeekView } from '../../services/today/todayService';
 import type { MarksModel, PaperMarks } from '../../utils/marksReadiness';
 import type { Subject } from '../../types/models';
 
@@ -19,7 +19,7 @@ export function useMarks(options: { withToday?: boolean } = {}) {
   const { withToday = false } = options;
   const { profile, subjects, refreshUserData } = useAuth();
   const [model, setModel] = useState<MarksModel | null>(null);
-  const [today, setToday] = useState<TodayView | null>(null);
+  const [today, setToday] = useState<TodayWeekView | null>(null);
   /** Increments once per focus, after its data is in: lets screens log one view per visit. */
   const [loadCount, setLoadCount] = useState(0);
   const latest = useRef(0);

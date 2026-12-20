@@ -12,7 +12,7 @@ import Keypad, { applyKey, NumberField, type KeypadKey } from './Keypad';
 import { cleanQuestion, sameQuestion, toNumber, type LogContext } from './logDraft';
 import ReasonChips from './ReasonChips';
 import TopicChips from './TopicChips';
-import { Button, Header, MText } from './ui';
+import { Button, Chip, Header, MText } from './ui';
 
 type Props = {
   ctx: LogContext;
@@ -28,7 +28,11 @@ type Props = {
   onCancel: () => void;
 };
 
-/** One dropped question: marks on the keypad, then topic and reason (both optional). */
+/**
+ * One dropped question: how many marks, what it was on, what went wrong (the last two are optional).
+ * When we know what the question is worth it is all one page of taps; otherwise the marks come first,
+ * on the keypad.
+ */
 export default function QuestionEditor({
   ctx,
   row,
@@ -43,8 +47,12 @@ export default function QuestionEditor({
   const start = 'id' in initial ? initial : null;
   const [id] = useState(() => start?.id ?? uuid());
   const [q, setQ] = useState(initial.q);
-  const [stage, setStage] = useState<'label' | 'marks' | 'where'>(initial.q ? 'marks' : 'label');
-  const [lost, setLost] = useState(start ? String(start.lost) : '');
+  /** Worth known, and an older log says nothing else: tap the number instead of typing it. */
+  const sized = !!worth && (!start || ((start.outOf ?? worth) === worth && start.lost <= worth));
+  const [stage, setStage] = useState<'label' | 'marks' | 'where'>(
+    !initial.q ? 'label' : sized ? 'where' : 'marks',
+  );
+  const [lost, setLost] = useState(start ? String(start.lost) : sized && worth === 1 ? '1' : '');
   const [outOf, setOutOf] = useState(String(start?.outOf ?? worth ?? ''));
   const [field, setField] = useState<'lost' | 'outOf'>('lost');
   const [fresh, setFresh] = useState(true);
@@ -75,7 +83,7 @@ export default function QuestionEditor({
     setError(problem);
     if (!problem) then();
   };
-  const save = (why: LostReason | undefined) =>
+  const save = () =>
     checked(() =>
       onSave({
         id,
@@ -83,7 +91,7 @@ export default function QuestionEditor({
         lost: Number(lost),
         ...(toNumber(outOf) ? { outOf: Number(outOf) } : {}),
         ...(topicId ? { topicId } : {}),
-        ...(why ? { reason: why } : {}),
+        ...(reason ? { reason } : {}),
       }),
     );
 
@@ -103,6 +111,10 @@ export default function QuestionEditor({
     <MText tone="error" accessibilityRole="alert" style={styles.note}>
       {error}
     </MText>
+  );
+
+  const remove = onRemove && (
+    <Button kind="text" label={COPY.removeQuestion} onPress={onRemove} style={styles.slim} />
   );
 
   if (stage === 'label') {
@@ -146,14 +158,7 @@ export default function QuestionEditor({
     return (
       <>
         <Header title={COPY.question(q)} onBack={onCancel} backLabel={COPY.back}>
-          {onRemove && (
-            <Button
-              kind="text"
-              label={COPY.removeQuestion}
-              onPress={onRemove}
-              style={styles.slim}
-            />
-          )}
+          {remove}
         </Header>
         <View style={styles.spacer} />
         <View style={styles.fields}>
@@ -181,7 +186,7 @@ export default function QuestionEditor({
           <Button
             kind="outline"
             label={COPY.done}
-            onPress={() => save(reason)}
+            onPress={save}
             dimmed={!!marksError()}
             style={styles.half}
           />
@@ -194,13 +199,36 @@ export default function QuestionEditor({
   return (
     <>
       <Header
-        title={COPY.whereTitle(q, Number(lost))}
-        onBack={() => setStage('marks')}
+        title={sized ? COPY.questionTitle(q, worth!) : COPY.whereTitle(q, Number(lost))}
+        onBack={sized ? onCancel : () => setStage('marks')}
         backLabel={COPY.back}
-      />
+      >
+        {sized && remove}
+      </Header>
       <ScrollView style={styles.topics} keyboardShouldPersistTaps="handled">
-        <MText tone="secondary" style={styles.note}>
-          {COPY.whereSub}
+        {sized && (
+          <>
+            <MText bold style={styles.question}>
+              {COPY.howMany}
+            </MText>
+            <View style={styles.numbers}>
+              {Array.from({ length: worth! }, (_, i) => i + 1).map((n) => (
+                <Chip
+                  key={n}
+                  label={String(n)}
+                  a11yLabel={COPY.lostPickA11y(n)}
+                  selected={lost === String(n)}
+                  onPress={() => {
+                    setError(null);
+                    setLost(String(n));
+                  }}
+                />
+              ))}
+            </View>
+          </>
+        )}
+        <MText bold style={styles.question}>
+          {COPY.whatTopic}
         </MText>
         <TopicChips
           ctx={ctx}
@@ -209,8 +237,9 @@ export default function QuestionEditor({
           onToggle={(t) => setTopicId(t === topicId ? undefined : t)}
         />
       </ScrollView>
-      <ReasonChips value={reason} onPick={(r) => (r === reason ? setReason(undefined) : save(r))} />
-      <Button label={COPY.done} onPress={() => save(reason)} style={styles.save} />
+      <ReasonChips value={reason} onPick={(r) => setReason(r === reason ? undefined : r)} />
+      {errorLine}
+      <Button label={COPY.done} onPress={save} dimmed={!!marksError()} style={styles.save} />
     </>
   );
 }
@@ -223,6 +252,8 @@ const styles = StyleSheet.create({
   half: { flex: 1 },
   note: { fontSize: 13, marginVertical: 4 },
   save: { marginTop: 8 },
+  question: { fontSize: 17, marginTop: 8 },
+  numbers: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingVertical: 8 },
   slim: { minHeight: 44, paddingVertical: 6 },
   topics: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
 });

@@ -39,7 +39,7 @@ export const SLIDES: Slide[] = [
   {
     icon: 'refresh-outline',
     title: 'Win back the\nones you dropped',
-    body: 'Questions you dropped marks on go on your redo list, right on Ready. They come back a few days later for another go.',
+    body: 'Questions you dropped marks on go on your redo list, right on the Nail it tab. They come back a few days later for another go.',
   },
 ];
 

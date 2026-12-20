@@ -6,6 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import MarksHost, { type MarksHostHandle } from '../MarksHost';
 import { openLogMarks, openRedoList, type LogMarksParams } from '../../../navigation/marksLauncher';
+import { readyTourState, setLogTour } from '../../../navigation/readyTour';
 import { logEvent } from '../../../services/logging/logEvent';
 import { addMarkEntry } from '../../../services/marks/marksService';
 import { loadMarks, loadRedoItems, mutateMarks } from '../../../services/storage/marksStorage';
@@ -136,8 +137,8 @@ describe('quick log', () => {
     await open();
     expect(texts()).toContain('Maths · P3 · Jun 2024');
     tap('1', '8', 'Next field', '2', '6', 'Next');
-    expect(texts()).toContain('8 marks dropped. Where?');
-    tap(full(CHAIN), `${CHAIN_CHIP}: Careless`, 'Save · 18/26');
+    expect(texts()).toContain('You dropped 8 marks');
+    tap(full(CHAIN), `${CHAIN_CHIP}: Silly mistake`, 'Save · 18/26');
     expect(taps).toBe(9);
     await settle();
 
@@ -172,7 +173,7 @@ describe('quick log', () => {
     tap('Question 4, 9 marks', 'Question 5, 10 marks');
     expect(texts()).toContain('2 questions · 19 marks');
     tap('1', '2', 'Next field'); // straight to the topics: "out of" is known
-    expect(texts()).toContain('7 marks dropped. Where?');
+    expect(texts()).toContain('You dropped 7 marks');
     tap('Save · 12/19');
     await settle();
     expect((await loadMarks())[2]).toMatchObject({
@@ -254,7 +255,12 @@ describe('quick log', () => {
     await seed([A, { ...B, createdAt: at(0) }]);
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     await open();
-    tap('Maths · P3 · Jun 2024. Double tap to change the paper.', 'Mechanics 1', 'Jan 2026');
+    tap('Maths · P3 · Jun 2024. Double tap to change the paper.', 'Mechanics 1', 'Oct 2025');
+    // Build 14: still in the picker, with that year's paper and mark scheme. Only Done moves on.
+    expect(texts()).toContain('Which paper?');
+    expect(onScreen('Open the Oct 2025 paper ↗')).toBe(true);
+    expect(onScreen('Mark scheme ↗')).toBe(true);
+    tap('Jan 2026', 'Done');
     expect(texts()).toContain('Maths · M1 · Jan 2026');
     tap('5', 'Close');
     expect(host.current!.makeWay()).toBe(false); // never loses a half-typed log
@@ -281,7 +287,7 @@ describe('quick log', () => {
     await seed([A, B]);
     await open({ entryId: 'B' });
     expect(texts()).toContain('Edit log');
-    expect(onScreen('Log a whole paper')).toBe(false);
+    expect(onScreen('Log a whole paper. You did all of it.')).toBe(false);
     tap('2', '0', 'Save · 20/26');
     await settle();
     const logs = await loadMarks();
@@ -299,11 +305,17 @@ describe('whole paper', () => {
     expect(onScreen('Out of: 75')).toBe(true);
     tap('5', '2');
     // Jan 2024, Q6 is worth 7: already filled in.
-    tap('Question 6', '7', 'Next field', full(CHAIN), "Didn't know");
-    expect(texts()).toContain(`Q6 lost 7 of 7 · ${CHAIN_CHIP} · Didn't know`);
-    expect(texts()).toContain('7 of 23 dropped marks placed');
+    expect(texts()).toContain('You dropped 23 marks. On which questions?');
+    tap('Question 6');
+    expect(texts()).toContain('Q6 · 7 marks');
+    expect(onScreen('8 marks dropped')).toBe(false); // it was worth 7
+    tap('Done'); // nothing picked yet: says so, stays
+    expect(texts()).toContain('Put in how many marks you dropped.');
+    tap('7 marks dropped', full(CHAIN), "Didn't know how", 'Done');
+    expect(texts()).toContain(`Q6 lost 7 of 7 · ${CHAIN_CHIP} · Didn't know how`);
+    expect(texts()).toContain("That's 7 of the 23 marks you dropped. You can save any time.");
     expect(onScreen('Question 6, added')).toBe(true);
-    tap('Question 9', '6', 'Next', 'Ran out of time');
+    tap('Question 9', '6 marks dropped', 'Ran out of time', 'Done');
     tap('Add another question, like 6b');
     type('Q6');
     tap('Next');
@@ -334,7 +346,7 @@ describe('whole paper', () => {
   it('the total alone is enough, and switching keeps what was typed', async () => {
     await seed([A, { ...B, createdAt: at(0) }]);
     await open();
-    tap('6', '0', 'Log a whole paper', 'Save · 60/75');
+    tap('6', '0', 'Log a whole paper. You did all of it.', 'Save · 60/75');
     await settle();
     expect((await loadMarks())[2]).toMatchObject({ kind: 'paper', earned: 60, lostQuestions: [] });
   });
@@ -400,7 +412,7 @@ describe('redo list', () => {
       expect.arrayContaining([
         'Ready to redo: 1',
         title,
-        "Lost 7 of 9 · Didn't know",
+        "Lost 7 of 9 · Didn't know how",
         expect.stringMatching(new RegExp(`^${CHAIN_CHIP} · logged \\w{3} \\d`)),
         'Redo 1 of 3',
       ]),
@@ -456,7 +468,7 @@ describe('redo list', () => {
     expect(texts()).toEqual(
       expect.arrayContaining([
         'Maths · P3 · Jan 2024 · 3 marks you dropped',
-        "Lost 3 marks · Didn't know",
+        "Lost 3 marks · Didn't know how",
         'Redo only the questions you dropped these on.',
       ]),
     );
@@ -505,8 +517,8 @@ it('goes through the main steps: log, topics, whole paper, redo list', async () 
   await seed([A, { ...B, createdAt: at(0) }], [{ ...Q6, dueDate: '2026-12-12' }]);
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   await open();
-  tap('1', 'Next field', '9', 'Next', full(CHAIN), 'Back', 'Log a whole paper');
-  expect(texts()).toContain('Which questions did you drop marks on?');
+  tap('1', 'Next field', '9', 'Next', full(CHAIN), 'Back', 'Log a whole paper. You did all of it.');
+  expect(texts()).toContain('You dropped 8 marks. On which questions?');
   tap('Close');
   act(() => alert.mock.calls[0][2]![1].onPress!());
   act(() => openRedoList());
@@ -514,4 +526,35 @@ it('goes through the main steps: log, topics, whole paper, redo list', async () 
   expect(texts()).toContain('Redo list');
   tap('Back');
   expect(texts()).toEqual([]);
+});
+
+describe("the tour's example sheet (build 14)", () => {
+  it('shows a filled-in log on the real sheet, saves nothing and sends nothing', async () => {
+    await seed([B]);
+    act(() => setLogTour('logPaper'));
+    await settle();
+    expect(texts()).toEqual(expect.arrayContaining(['Log marks', 'You did all of it']));
+    expect(texts().some((t) => /^3 questions · \d+ marks$/.test(t))).toBe(true);
+    act(() => setLogTour('logTopics'));
+    expect(texts()).toEqual(expect.arrayContaining(['You dropped 4 marks', 'What went wrong?']));
+    act(() => expect(host.current!.makeWay()).toBe(true)); // a notification tap is never held up by it
+    act(() => setLogTour(null));
+    expect(texts()).toEqual([]);
+    expect(await loadMarks()).toHaveLength(1);
+    expect(logEvent).not.toHaveBeenCalled();
+  });
+
+  it('works with nothing logged and no known questions, and gives way to a real sheet', async () => {
+    await seed([], [], [{ ...MATHS, id: 'history', name: 'AQA History' }]);
+    act(() => setLogTour('logGot'));
+    await settle();
+    expect(onScreen('Marks you got: 11')).toBe(true);
+    expect(onScreen('Out of: 15')).toBe(true);
+    await open();
+    expect(readyTourState().sheetOpen).toBe(true);
+    expect(onScreen('Marks you got: 11')).toBe(false);
+    tap('Close');
+    expect(readyTourState().sheetOpen).toBe(false);
+    act(() => setLogTour(null));
+  });
 });

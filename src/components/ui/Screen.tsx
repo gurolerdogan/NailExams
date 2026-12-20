@@ -36,10 +36,19 @@ export function Screen({ glow, scrollRef, top, children }: ScreenProps) {
   );
 }
 
-export function ScreenTitle({ children, sub }: { children: React.ReactNode; sub?: string | null }) {
+export function ScreenTitle({
+  children,
+  sub,
+  right,
+}: {
+  children: React.ReactNode;
+  sub?: string | null;
+  /** One small control, level with the title (HelpButton). */
+  right?: React.ReactNode;
+}) {
   const { theme } = useTheme();
-  return (
-    <View style={styles.titleBox}>
+  const words = (
+    <View style={[styles.titleBox, !!right && styles.fill]}>
       <Text
         accessibilityRole="header"
         style={[styles.title, { color: theme.colors.textPrimary }]}
@@ -49,6 +58,29 @@ export function ScreenTitle({ children, sub }: { children: React.ReactNode; sub?
       </Text>
       {!!sub && <Text style={[styles.titleSub, { color: theme.colors.textSecondary }]}>{sub}</Text>}
     </View>
+  );
+  if (!right) return words;
+  return (
+    <View style={styles.titleRow}>
+      {words}
+      {right}
+    </View>
+  );
+}
+
+/** Round ? at the top right of a screen. */
+export function HelpButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const { theme } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [styles.back, pressed && { opacity: 0.6 }]}
+    >
+      <Ionicons name="help" size={22} color={theme.colors.textPrimary} />
+    </Pressable>
   );
 }
 
@@ -155,6 +187,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   /** Room under the last card for the raised + and the log toast. */
   content: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 96 },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   titleBox: { marginBottom: 16 },
   title: { fontSize: 29, lineHeight: 35, fontWeight: '800', letterSpacing: -0.6 },
   titleSub: { fontSize: 15, lineHeight: 21, fontWeight: '500', marginTop: 3 },

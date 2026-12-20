@@ -370,6 +370,18 @@ const onlySubject = (ctx: LogContext) => {
   return ids.size === 1 ? [...ids][0] : null;
 };
 
+/** The tour's made-up log, on one of the student's own papers. It is only looked at, never saved. */
+export function exampleDraft(ctx: LogContext, start: LogDraft): LogDraft {
+  const row = rowOf(ctx, start) ?? visiblePapers(ctx)[0];
+  if (!row) return start;
+  const d = setPaper(ctx, EMPTY_DRAFT, row);
+  const known = draftQuestionMarks(d);
+  const example: LogDraft = known
+    ? withOutOf(ctx, { ...d, questions: formatQuestions([1, 2, 3]) })
+    : { ...d, questions: 'Q1–3', outOf: '15', outOfTyped: true };
+  return { ...example, got: String(Math.max(0, Number(example.outOf) - 4)) };
+}
+
 /** An existing log, ready to edit. */
 export function draftFromEntry(e: MarkEntry): LogDraft {
   const tags = e.topicTags.map((t) => ({
