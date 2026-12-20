@@ -25,7 +25,7 @@ export default function TabNavigator() {
     <Tab.Navigator tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
       {/* 2.0 tabs: Ready · Today · Subjects · Settings. Route names stay Home/Plan/Practice so every
           existing navigate() call and notification deep link keeps working; only labels change. */}
-      <Tab.Screen name="Home" component={HomeNavigator} options={{ title: 'Ready' }} />
+      <Tab.Screen name="Home" component={HomeNavigator} options={{ title: 'Nail it' }} />
       <Tab.Screen name="Plan" component={PlanScreen} options={{ title: 'Today' }} />
       <Tab.Screen
         name="Practice"

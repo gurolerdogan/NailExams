@@ -68,6 +68,15 @@ export const TODAY_COPY = {
   allDone: 'Today: all done. Nice.',
   allDoneMore: "Fancy more? Log anything you've done.",
   restDay: 'Rest day. Enjoy it.',
+  restDayBody: (nextDay: string) =>
+    `Nothing planned today. Next study day: ${TODAY_COPY.weekday(nextDay)}.`,
+  /** Until the student has picked their own days: what Today is for, instead of "Rest day". */
+  planWeek: 'Plan your week',
+  planWeekShort: 'Pick your study days. Today then lists what to do on each one.',
+  planWeekBody:
+    'Pick the days you want to revise, and for how long. Today then lists what to do on each one: past papers, topics to practise and questions to win back.',
+  planWeekCta: 'Pick my days',
+  planWeekSave: 'Save my week',
   light: (paper: string, logged: boolean) =>
     `Light day before ${paper}. ${logged ? "You've done the work." : 'Keep it easy tonight.'}`,
   examDay: (papers: string[]) => `${papers.join(' and ')} today. Good luck.`,

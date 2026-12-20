@@ -9,10 +9,10 @@ const s = (n: number) => (n === 1 ? '' : 's');
 const marks = (n: number) => `${n} mark${s(n)}`;
 
 export const REASON_LABEL: Record<LostReason, string> = {
-  didnt_know: "Didn't know",
-  careless: 'Careless',
+  didnt_know: "Didn't know how",
+  careless: 'Silly mistake',
   time: 'Ran out of time',
-  misread: 'Misread',
+  misread: 'Misread the question',
 };
 
 export const SOURCE_LABEL: Record<Exclude<EvidenceSource, 'past_paper'>, string> = {
@@ -30,8 +30,12 @@ export const LOG_COPY = {
   loadError: "Couldn't load your papers. Close this and try again.",
   noSubjects: 'Add a subject in Settings first, then log your marks here.',
 
+  someQuestions: 'Some questions',
+  someQuestionsSub: 'You did part of it',
+  someQuestionsA11y: 'Log some questions. You did part of the paper.',
   wholePaper: 'Whole paper',
-  wholePaperA11y: 'Log a whole paper',
+  wholePaperSub: 'You did all of it',
+  wholePaperA11y: 'Log a whole paper. You did all of it.',
   pickPaper: 'Pick a paper',
   changePaper: 'Change',
   changePaperA11y: (paper: string) => `${paper}. Double tap to change the paper.`,
@@ -69,11 +73,13 @@ export const LOG_COPY = {
     save: "That didn't save. Try again.",
   },
 
-  topicsTitle: (n: number) => `${marks(n)} dropped. Where?`,
+  topicsTitle: (n: number) => `You dropped ${marks(n)}`,
   topicsTitleFull: 'Full marks. Which topic?',
-  topicsSub: 'Tap the topics. Skip if unsure.',
+  whatTopic: 'What was it on?',
+  topicsSub: 'Tap the topic, then say what went wrong. Not sure? Just save.',
+  whatWentWrong: 'What went wrong?',
   topicsSubFull: 'One tap and it counts for that topic too. Skip if unsure.',
-  lost: 'lost',
+  lost: 'marks',
   lostLess: (topic: string) => `One mark less on ${topic}`,
   lostMore: (topic: string) => `One mark more on ${topic}`,
   lostA11y: (topic: string, n: number) => `${topic}: ${marks(n)} dropped`,
@@ -89,6 +95,7 @@ export const LOG_COPY = {
   openPapers: 'Open past papers ↗',
   /** "Oct 2025" → the exact question paper on the board's site. */
   openPaper: (series: string) => `Open the ${series} paper ↗`,
+  questionPaper: 'Question paper ↗',
   markScheme: 'Mark scheme ↗',
   done: 'Done',
 
@@ -96,7 +103,15 @@ export const LOG_COPY = {
   timed: 'Timed?',
   timedYes: 'Yes, full time',
   timedNo: 'No',
-  droppedOn: 'Which questions did you drop marks on?',
+  droppedOn: (n: number) =>
+    n > 0
+      ? `You dropped ${marks(n)}. On which questions?`
+      : 'Which questions did you drop marks on?',
+  droppedOnSub: 'Tap a question you lost marks on. Not sure? Just save.',
+  /** Under a question number, once its dropped marks are in. */
+  lostOn: (n: number) => `−${n}`,
+  howMany: 'How many marks did you drop?',
+  lostPickA11y: (n: number) => `${marks(n)} dropped`,
   otherQuestion: '+',
   otherQuestionA11y: 'Add another question, like 6b',
   questionA11y: (q: string, has: boolean) => `Question ${q}${has ? ', added' : ''}`,
@@ -109,12 +124,15 @@ export const LOG_COPY = {
   lostFieldA11y: (v: string) => `Marks dropped: ${v || 'empty'}`,
   ofFieldA11y: (v: string) => `Question worth: ${v || 'empty'}`,
   lostMissing: 'Put in how many marks you dropped.',
-  whereTitle: (q: string, n: number) => `Q${q}: ${marks(n)} dropped. Where?`,
-  whereSub: 'Both optional. Tapping a reason saves it.',
+  whereTitle: (q: string, n: number) => `Q${q}: ${marks(n)} dropped`,
+  questionTitle: (q: string, worth: number) => `Q${q} · ${marks(worth)}`,
   removeQuestion: 'Remove',
   row: (q: string, lost: number, outOf: number | undefined, topic?: string, reason?: string) =>
     [`Q${q} lost ${lost}${outOf ? ` of ${outOf}` : ''}`, topic, reason].filter(Boolean).join(' · '),
-  placed: (a: number, b: number) => `${a} of ${b} dropped marks placed`,
+  placed: (a: number, b: number) =>
+    a === b
+      ? `That's all ${b} of the marks you dropped.`
+      : `That's ${a} of the ${b} marks you dropped. You can save any time.`,
   placedOver: (a: number, b: number) =>
     `Your questions add up to ${a}, but the total says ${b} dropped. Worth a quick look.`,
 

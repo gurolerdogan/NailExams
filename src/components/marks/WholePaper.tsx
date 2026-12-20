@@ -17,7 +17,7 @@ import {
 } from './logDraft';
 import Keypad, { NumberField, type KeypadKey } from './Keypad';
 import { labelsFor } from './TopicChips';
-import { Button, Chip, MText } from './ui';
+import { Button, Chip, FIXED_SCALE, MText } from './ui';
 
 type Props = {
   ctx: LogContext;
@@ -32,9 +32,11 @@ type Props = {
   error: string | null;
   saveLabel: string;
   onSave: () => void;
+  /** Puts the keypad away, so the questions come into sight. */
+  onNext: () => void;
 };
 
-/** Total first, then only the questions with dropped marks. All of it after the total is optional. */
+/** Total first (keypad up), then only the questions with dropped marks (keypad away). All of it after the total is optional. */
 export default function WholePaper({
   ctx,
   draft,
@@ -47,8 +49,10 @@ export default function WholePaper({
   error,
   saveLabel,
   onSave,
+  onNext,
 }: Props) {
   const { theme } = useTheme();
+  const c = theme.colors;
   const row = rowOf(ctx, draft);
   const label = useMemo(() => labelsFor(ctx, row), [ctx, row]);
   const valid = draftError(draft) === null;
@@ -96,27 +100,48 @@ export default function WholePaper({
         </View>
 
         <MText bold style={styles.title}>
-          {COPY.droppedOn}
+          {COPY.droppedOn(dropped)}
+        </MText>
+        <MText tone="secondary" style={styles.sub}>
+          {COPY.droppedOnSub}
         </MText>
         <View style={styles.pills}>
           {questionPills(row, draft.rows, worth).map((q) => {
             const has = draft.rows.find((r) => sameQuestion(r.q, q));
+            const size = worth?.[Number(q) - 1];
+            const color = has ? c.buttonPrimaryText : c.inputText;
             return (
-              <Chip
+              <Pressable
                 key={q}
-                label={q}
-                a11yLabel={COPY.questionA11y(q, !!has)}
-                selected={!!has}
                 onPress={() => onQuestion(has ?? { q })}
-                style={styles.pill}
-              />
+                accessibilityRole="button"
+                accessibilityState={{ selected: !!has }}
+                accessibilityLabel={COPY.questionA11y(q, !!has)}
+                style={({ pressed }) => [
+                  styles.cell,
+                  {
+                    borderRadius: theme.radii.input,
+                    backgroundColor: has ? c.buttonPrimaryBg : c.inputBg,
+                  },
+                  pressed && { opacity: 0.7 },
+                ]}
+              >
+                <MText bold maxFontSizeMultiplier={FIXED_SCALE} style={[styles.q, { color }]}>
+                  {COPY.question(q)}
+                </MText>
+                {(has || size) && (
+                  <MText maxFontSizeMultiplier={FIXED_SCALE} style={[styles.worth, { color }]}>
+                    {has ? COPY.lostOn(has.lost) : COPY.questionWorth(size!)}
+                  </MText>
+                )}
+              </Pressable>
             );
           })}
           <Chip
             label={COPY.otherQuestion}
             a11yLabel={COPY.otherQuestionA11y}
             onPress={() => onQuestion({ q: '' })}
-            style={styles.pill}
+            style={[styles.cell, { borderRadius: theme.radii.input }]}
           />
         </View>
 
@@ -152,7 +177,16 @@ export default function WholePaper({
         </MText>
       )}
       {field && <Keypad onKey={onKey} onNext={onNextKey} />}
-      <Button label={saveLabel} onPress={onSave} dimmed={!valid} style={styles.save} />
+      <View style={styles.buttons}>
+        <Button
+          kind={field && dropped > 0 ? 'outline' : 'primary'}
+          label={saveLabel}
+          onPress={onSave}
+          dimmed={!valid}
+          style={styles.half}
+        />
+        {field && dropped > 0 && <Button label={COPY.next} onPress={onNext} style={styles.half} />}
+      </View>
     </>
   );
 }
@@ -163,8 +197,18 @@ const styles = StyleSheet.create({
   fields: { flexDirection: 'row', gap: 8, marginTop: 6 },
   timed: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 10 },
   timedLabel: { marginRight: 4 },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 },
-  pill: { paddingHorizontal: 8, minWidth: 46 },
+  sub: { fontSize: 14, lineHeight: 19, marginTop: 2 },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 },
+  cell: {
+    width: '18.4%',
+    minHeight: 50,
+    paddingHorizontal: 2,
+    paddingVertical: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  q: { fontSize: 16 },
+  worth: { fontSize: 11, opacity: 0.85 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -174,5 +218,6 @@ const styles = StyleSheet.create({
   },
   rowText: { flex: 1, paddingRight: 8, fontSize: 14 },
   note: { fontSize: 13, marginVertical: 6 },
-  save: { marginTop: 8 },
+  buttons: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  half: { flex: 1 },
 });

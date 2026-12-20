@@ -18,7 +18,8 @@ export type SettingsStackParamList = {
   SettingsHome: undefined;
   EditSubjects: undefined;
   Logs: undefined;
-  PlanSettings: undefined;
+  /** `returnTo`: the tab "Save my week" goes back to. */
+  PlanSettings: { returnTo?: 'Home' | 'Plan' } | undefined;
   Paywall: undefined;
   Analytics: undefined;
   /** From Exam detail ("Edit exam date"): opens that paper's date picker straight away. */
@@ -104,7 +105,7 @@ export default function SettingsNavigator() {
       <Stack.Screen
         name="PlanSettings"
         component={PlanSettingsScreen}
-        options={{ title: 'Minutes and study days' }}
+        options={{ title: 'Plan your week' }}
       />
       <Stack.Screen name="Logs" component={LogsScreen} options={{ title: 'Logs' }} />
       <Stack.Screen

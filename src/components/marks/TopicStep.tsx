@@ -14,6 +14,7 @@ import {
   type LogContext,
   type LogDraft,
 } from './logDraft';
+import { logTourTarget } from '../../navigation/readyTour';
 import ReasonChips from './ReasonChips';
 import TopicChips, { labelsFor } from './TopicChips';
 import { Button, FIXED_SCALE, MText } from './ui';
@@ -25,13 +26,15 @@ type Props = {
   saveLabel: string;
   onSave: () => void;
   error: string | null;
+  /** The tour's example sheet. */
+  tour?: boolean;
 };
 
 /**
  * Where the marks went. Topics on top; the picked ones sit right above Save, so topic, reason and
  * Save are all in thumb reach.
  */
-export default function TopicStep({ ctx, draft, onChange, saveLabel, onSave, error }: Props) {
+export default function TopicStep({ ctx, draft, onChange, saveLabel, onSave, error, tour }: Props) {
   const { theme } = useTheme();
   const picked = useRef<ScrollView>(null);
   const row = rowOf(ctx, draft);
@@ -44,6 +47,11 @@ export default function TopicStep({ ctx, draft, onChange, saveLabel, onSave, err
   return (
     <>
       <ScrollView style={styles.topics} keyboardShouldPersistTaps="handled">
+        {dropped > 0 && (
+          <MText bold style={styles.question}>
+            {COPY.whatTopic}
+          </MText>
+        )}
         <MText tone="secondary" style={styles.sub}>
           {dropped > 0 ? COPY.topicsSub : COPY.topicsSubFull}
         </MText>
@@ -65,7 +73,12 @@ export default function TopicStep({ ctx, draft, onChange, saveLabel, onSave, err
           {draft.tags.map((t) => {
             const name = label(t.topicId);
             return (
-              <View key={t.topicId} style={styles.card}>
+              <View
+                key={t.topicId}
+                ref={tour ? logTourTarget.logTopics : undefined}
+                collapsable={false}
+                style={styles.card}
+              >
                 <View style={styles.cardTop}>
                   <MText bold numberOfLines={1} style={styles.cardName}>
                     {name}
@@ -157,16 +170,17 @@ function Stepper({
 
 const styles = StyleSheet.create({
   topics: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
-  sub: { fontSize: 13, marginVertical: 4 },
+  question: { fontSize: 17, marginTop: 2 },
+  sub: { fontSize: 14, lineHeight: 19, marginVertical: 4 },
   picked: {
     flexGrow: 0,
     flexShrink: 1,
-    maxHeight: '55%',
+    maxHeight: '50%',
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   card: { paddingTop: 8 },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 30 },
-  cardName: { flex: 1, fontSize: 14 },
+  cardName: { flex: 1, fontSize: 15 },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   step: { width: 40, height: 40, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   stepText: { fontSize: 18 },

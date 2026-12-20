@@ -152,10 +152,10 @@ export default function RootNavigator() {
           <TabNavigator />
         )}
       </NavigationContainer>
-      {/* Ready's one-time tour. Under the log sheet, so a sheet that opens covers it. */}
-      {tabsMounted && introCleared && <ReadyTour />}
       {/* Log marks + redo list, drawn over the tabs. Opened through marksLauncher. */}
       {tabsMounted && <MarksHost key={user?.uid} ref={marksHost} />}
+      {/* Ready's one-time tour. Over the example log sheet it opens; a real sheet puts it away. */}
+      {tabsMounted && introCleared && <ReadyTour />}
       {showWalkthrough && (
         <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
           <WalkthroughScreen onDone={handleWalkthroughDone} />

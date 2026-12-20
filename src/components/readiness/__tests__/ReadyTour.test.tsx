@@ -1,6 +1,6 @@
 /* Ready's one-time tour: one lit control at a time, then never again unless asked for. */
 import React from 'react';
-import { AccessibilityInfo, Text } from 'react-native';
+import { AccessibilityInfo, Text, type View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 
@@ -8,9 +8,12 @@ import ReadyTour from '../ReadyTour';
 import { TOUR_COPY } from '../../../constants/readinessCopy';
 import {
   endReplay,
+  logTourTarget,
   offerReadyTour,
   READY_TOUR_KEY,
+  readyTourState,
   replayReadyTour,
+  setSheetOpen,
   type TourOffer,
 } from '../../../navigation/readyTour';
 
@@ -98,6 +101,32 @@ it('goes through every step once, then never comes back on this phone', async ()
   act(() => replayReadyTour());
   await settle();
   expect(texts()).toContain(TOUR_COPY.bar.title);
+});
+
+it('opens the example Log marks sheet for its steps only, and waits under a real one', async () => {
+  await show(offer({ steps: ['log', 'logPaper', 'tabs'] }));
+  const view = {
+    measureInWindow: (cb: (...r: number[]) => void) => cb(10, 200, 300, 50),
+  } as unknown as View;
+  logTourTarget.logPaper(view);
+  expect(readyTourState().logStep).toBeNull();
+  await tapLabel('Next');
+  expect(readyTourState().logStep).toBe('logPaper');
+  await act(async () => void (await new Promise((d) => setTimeout(d, 250))));
+  expect(texts()).toContain(TOUR_COPY.logPaper.title);
+
+  act(() => setSheetOpen(true)); // "Time's up" opened a real log
+  expect(texts()).toEqual([]);
+  expect(readyTourState().logStep).toBeNull();
+  act(() => setSheetOpen(false));
+  await settle();
+  expect(texts()).toContain(TOUR_COPY.log.title);
+  const tour = r.root.findAll((n) => n.props.onAccessibilityEscape)[0];
+  act(() => tour.props.onAccessibilityEscape());
+  await settle();
+  expect(readyTourState().logStep).toBeNull();
+  expect(await AsyncStorage.getItem(READY_TOUR_KEY)).toBe('true');
+  logTourTarget.logPaper(null);
 });
 
 it('leaving Ready puts it away without marking it as seen', async () => {
