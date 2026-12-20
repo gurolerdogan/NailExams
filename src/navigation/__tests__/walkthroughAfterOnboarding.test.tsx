@@ -182,7 +182,7 @@ it('the slides match Ready as it is now: progress to a %, the redo list on Ready
   const all = SLIDES.map((s) => `${s.title} ${s.body}`).join(' ');
   expect(all).toContain('like 8 more');
   expect(all).not.toMatch(/\d+\/20/);
-  expect(all).toContain('redo list, right on Ready');
+  expect(all).toContain('redo list, right on the Nail it tab');
   // Next up is pointed at on the real button by ReadyTour.
   expect(all).not.toContain('Next up');
   expect(all).not.toMatch(/!|streak/i);

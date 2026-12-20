@@ -19,10 +19,10 @@ const SLIDE_MS = 180;
 /** Small phones: the questions need the room more than the screen behind does. */
 const MAX_SHEET_SHORT = 0.97;
 const MAX_SHEET = 0.92;
-const TALL_SHEET = 0.85;
+const TALL_SHEET = 0.92;
 
 type Props = {
-  /** content = as tall as needed · tall = fixed 85% · full = the whole screen. */
+  /** content = as tall as needed · tall = fixed 92% · full = the whole screen. */
   size: 'content' | 'tall' | 'full';
   onClose: () => void;
   children: React.ReactNode;
@@ -89,7 +89,10 @@ export default function Surface({ size, onClose, children }: Props) {
               ? { flex: 1, paddingTop: insets.top + 4 }
               : [
                   styles.rounded,
-                  { maxHeight: room * (height < 700 ? MAX_SHEET_SHORT : MAX_SHEET) },
+                  {
+                    maxHeight:
+                      room * (height < 600 ? 1 : height < 700 ? MAX_SHEET_SHORT : MAX_SHEET),
+                  },
                 ],
             size === 'tall' && { height: room * TALL_SHEET },
           ]}

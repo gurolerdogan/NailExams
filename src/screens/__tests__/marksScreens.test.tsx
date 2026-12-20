@@ -23,7 +23,7 @@ import {
 import { appendAttempt } from '../../services/storage/practiceStorage';
 import { addMarkEntry } from '../../services/marks/marksService';
 import { registerMarksUi } from '../../navigation/marksLauncher';
-import { readyTourState } from '../../navigation/readyTour';
+import { endReplay, LOG_TOUR_STEPS, readyTourState } from '../../navigation/readyTour';
 import { logEvent } from '../../services/logging/logEvent';
 import { getJson } from '../../services/storage/storage';
 import { STORAGE_KEYS } from '../../services/storage/keys';
@@ -114,6 +114,7 @@ const PracticeScreen = require('../PracticeScreen').default as AnyScreen;
 const HomeScreen = require('../HomeScreen').default as AnyScreen;
 const ExamDetailScreen = require('../ExamDetailScreen').default as AnyScreen;
 const PlanScreen = require('../PlanScreen').default as AnyScreen;
+const PlanSettingsScreen = require('../PlanSettingsScreen').default as AnyScreen;
 const SettingsScreen = require('../SettingsScreen').default as AnyScreen;
 const EditSubjectsScreen = require('../EditSubjectsScreen').default as AnyScreen;
 /* eslint-enable @typescript-eslint/no-require-imports */
@@ -222,10 +223,61 @@ describe('Ready (build 11: the loop from one screen)', () => {
   it('offers the tour only while Ready is on screen: bars first, then Log marks', async () => {
     const r = await render(HomeScreen);
     const { offer } = readyTourState();
-    expect(offer?.steps.slice(0, 2)).toEqual(['bar', 'log']);
+    expect(offer?.steps.slice(0, 7)).toEqual(['bar', 'log', ...LOG_TOUR_STEPS]);
     expect(offer?.steps[offer.steps.length - 1]).toBe('tabs');
     act(() => r.unmount());
     expect(readyTourState().offer).toBeNull();
+  });
+
+  it('a day off nobody chose says "Plan your week"; once planned it is a rest day with the next one', async () => {
+    const config = await loadPlanConfig();
+    await savePlanConfig({ ...config, studyDays: [1] }); // Mon is off, by default so far
+    const r = await render(HomeScreen);
+    expect(allText(r)).toContain('Plan your week');
+    expect(allText(r)).not.toContain('Rest day. Enjoy it.');
+    await press(r, 'Plan your week');
+    expect(mockNavigate).toHaveBeenCalledWith('Settings', {
+      screen: 'PlanSettings',
+      params: { returnTo: 'Home' },
+    });
+    act(() => r.unmount());
+
+    const plan = await render(PlanScreen);
+    expect(allText(plan)).toEqual(expect.arrayContaining(['Plan your week', 'Pick my days']));
+    act(() => plan.unmount());
+
+    mockParams = { returnTo: 'Plan' };
+    const week = await render(PlanSettingsScreen);
+    await press(week, 'Save my week'); // the days as they are count as a choice
+    expect(mockNavigate).toHaveBeenLastCalledWith('Plan');
+    act(() => week.unmount());
+    mockParams = undefined;
+    expect(await loadPlanConfig()).toMatchObject({ studyDays: [1], minutesPerDay: 45 });
+
+    for (const S of [HomeScreen, PlanScreen]) {
+      const again = await render(S);
+      expect(allText(again)).not.toContain('Plan your week');
+      expect(allText(again)).toEqual(
+        expect.arrayContaining([
+          'Rest day. Enjoy it.',
+          'Nothing planned today. Next study day: Tuesday.',
+        ]),
+      );
+      act(() => again.unmount());
+    }
+  });
+
+  it('the ? at the top plays the tour again', async () => {
+    const r = await render(HomeScreen);
+    expect(readyTourState().replay).toBe(false);
+    act(() =>
+      r.root
+        .findAll((n) => n.props.onPress && n.props.accessibilityLabel === 'How it works')[0]
+        .props.onPress(),
+    );
+    expect(readyTourState().replay).toBe(true);
+    endReplay();
+    act(() => r.unmount());
   });
 
   it('Next up on a timed paper opens the timer, with the same params as Today', async () => {
@@ -415,7 +467,7 @@ describe('Settings in the beta', () => {
     const r = await render(SettingsScreen);
     const t = allText(r);
     expect(t[t.indexOf('Marks banked') - 1]).toBe('12');
-    expect(t).toContain('Minutes and study days');
+    expect(t).toContain('Plan your week');
     expect(t.join(' | ')).not.toMatch(/Plus|Badges|badges|Analytics|Subscription|Checked in/);
 
     await act(async () => void (await log(3, 5)));

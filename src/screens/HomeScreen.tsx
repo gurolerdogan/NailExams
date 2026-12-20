@@ -13,7 +13,7 @@ import { logEvent } from '../services/logging/logEvent';
 import { markPercentNoteSeen, percentNoteSeen } from '../services/storage/readyNotesStorage';
 import { useMarks } from '../components/readiness/useMarks';
 import { glowFor } from '../components/ui/Glow';
-import { RowCard, Screen, ScreenTitle } from '../components/ui/Screen';
+import { HelpButton, RowCard, Screen, ScreenTitle } from '../components/ui/Screen';
 import ReadyHero from '../components/readiness/ReadyHero';
 import ReadinessPane from '../components/readiness/ReadinessPane';
 import WeeklyCardSheet, { weeklyMarks } from '../components/share/WeeklyCardSheet';
@@ -21,7 +21,13 @@ import EmptyState from '../components/EmptyState';
 import { todayIcon } from '../components/today/todayIcon';
 import { startTodayItem } from '../components/today/startTodayItem';
 import { openRedoList } from '../navigation/marksLauncher';
-import { offerReadyTour, type TourRect, type TourStep } from '../navigation/readyTour';
+import {
+  LOG_TOUR_STEPS,
+  offerReadyTour,
+  replayReadyTour,
+  type ScreenTourStep,
+  type TourRect,
+} from '../navigation/readyTour';
 import { READY_COPY as COPY } from '../constants/readinessCopy';
 import { TODAY_COPY, nextUpTime, nextUpTitle, paperLabel } from '../constants/todayCopy';
 import { marksStats, redoList, type PaperMarks } from '../utils/marksReadiness';
@@ -129,6 +135,9 @@ export default function HomeScreen() {
           : today.allDone
             ? TODAY_COPY.allDone
             : null;
+  const resting = satToday.length === 0 && today?.plan.kind === 'rest';
+  /** Until they pick their own days: what Today is for, instead of a "Rest day" they never chose. */
+  const planWeek = !!today && !today.weekPlanned && !allExamsDone && satToday.length === 0;
 
   // ── Redo list, once anything has been logged ──────────────────────────────
   const redos = useMemo(() => (model ? redoList(model) : null), [model]);
@@ -171,7 +180,7 @@ export default function HomeScreen() {
   useEffect(() => {
     if (!canTour) return;
     const refs = { bar: barRef, next: nextRef };
-    const measure = async (step: TourStep): Promise<TourRect | null> => {
+    const measure = async (step: ScreenTourStep): Promise<TourRect | null> => {
       const ref = step === 'bar' || step === 'next' ? refs[step] : null;
       scroll.current?.scrollTo?.({ y: 0, animated: false });
       const rect = await measured(ref);
@@ -182,7 +191,7 @@ export default function HomeScreen() {
       return measured(ref);
     };
     return offerReadyTour({
-      steps: ['bar', 'log', ...(hasNext ? (['next'] as const) : []), 'tabs'],
+      steps: ['bar', 'log', ...LOG_TOUR_STEPS, ...(hasNext ? (['next'] as const) : []), 'tabs'],
       measure,
       onDone: () => scroll.current?.scrollTo?.({ y: 0, animated: false }),
     });
@@ -197,7 +206,12 @@ export default function HomeScreen() {
   return (
     <View style={styles.container}>
       <Screen glow={glowFor(hero?.percent)} scrollRef={scroll}>
-        <ScreenTitle sub={banked != null && subjects.length > 0 ? COPY.banked(banked) : null}>
+        <ScreenTitle
+          sub={banked != null && subjects.length > 0 ? COPY.banked(banked) : null}
+          right={
+            tourSubject ? <HelpButton label={COPY.howItWorks} onPress={replayReadyTour} /> : null
+          }
+        >
           {COPY.title}
         </ScreenTitle>
 
@@ -244,11 +258,25 @@ export default function HomeScreen() {
                   <Ionicons name="chevron-forward" size={20} color={c.buttonPrimaryText} />
                 </Pressable>
               )}
-              {dayLine && (
+              {dayLine && !(planWeek && resting) && (
                 <RowCard
                   icon="checkmark-circle-outline"
                   title={dayLine}
+                  body={resting && today ? TODAY_COPY.restDayBody(today.nextStudyDay) : undefined}
                   onPress={() => tabNav.navigate('Plan')}
+                />
+              )}
+              {planWeek && (
+                <RowCard
+                  icon="today-outline"
+                  title={TODAY_COPY.planWeek}
+                  body={TODAY_COPY.planWeekShort}
+                  onPress={() =>
+                    tabNav.navigate('Settings', {
+                      screen: 'PlanSettings',
+                      params: { returnTo: 'Home' },
+                    })
+                  }
                 />
               )}
 

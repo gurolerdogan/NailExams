@@ -152,16 +152,17 @@ export default function PaperPicker({
         {pdfLinks ? (
           <View style={styles.pair}>
             <Button
-              kind="text"
-              label={COPY.openPaper(pdfLinks.series)}
+              kind="outline"
+              label={COPY.questionPaper}
+              a11yLabel={COPY.openPaper(pdfLinks.series)}
               onPress={pdfLinks.onPaper}
-              style={styles.link}
+              style={styles.half}
             />
             <Button
-              kind="text"
+              kind="outline"
               label={COPY.markScheme}
               onPress={pdfLinks.onScheme}
-              style={styles.link}
+              style={styles.half}
             />
           </View>
         ) : (
@@ -187,6 +188,7 @@ const styles = StyleSheet.create({
   chipRow: { gap: 8, paddingRight: 20 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   link: { alignSelf: 'flex-start', paddingHorizontal: 0, marginTop: 4 },
-  pair: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20 },
-  done: { marginTop: 10 },
+  pair: { flexDirection: 'row', gap: 8, marginTop: 16 },
+  half: { flex: 1 },
+  done: { marginTop: 14 },
 });

@@ -1,11 +1,17 @@
 import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Keyboard } from 'react-native';
+import { Keyboard, StyleSheet, View } from 'react-native';
 
 import {
   registerMarksUi,
   type LogMarksParams,
   type RedoListParams,
 } from '../../navigation/marksLauncher';
+import {
+  onReadyTourChanged,
+  readyTourState,
+  setSheetOpen,
+  type LogTourStep,
+} from '../../navigation/readyTour';
 import LogSheet from './LogSheet';
 import RedoList from './RedoList';
 import Toast, { type ToastMessage } from './Toast';
@@ -18,6 +24,9 @@ export type MarksHostHandle = {
   makeWay: () => boolean;
 };
 
+const TOUR_PARAMS: LogMarksParams = { entryPoint: 'ready' };
+const nothing = () => {};
+
 type Open<T> = { params: T; key: number };
 
 /**
@@ -29,6 +38,7 @@ export default function MarksHost({ ref }: { ref?: React.Ref<MarksHostHandle> })
   const [log, setLog] = useState<Open<LogMarksParams> | null>(null);
   const [list, setList] = useState<Open<RedoListParams> | null>(null);
   const [toast, setToast] = useState<{ message: ToastMessage; key: number } | null>(null);
+  const [tour, setTour] = useState<LogTourStep | null>(null);
   const counter = useRef(0);
   const dirty = useRef(false);
 
@@ -52,6 +62,14 @@ export default function MarksHost({ ref }: { ref?: React.Ref<MarksHostHandle> })
       }),
     [],
   );
+
+  // The tour walks through an example sheet; it stays away while a real one is open.
+  useEffect(() => onReadyTourChanged(() => setTour(readyTourState().logStep)), []);
+  const open = !!log || !!list;
+  useEffect(() => {
+    setSheetOpen(open);
+    return () => setSheetOpen(false);
+  }, [open]);
 
   useImperativeHandle(
     ref,
@@ -89,6 +107,22 @@ export default function MarksHost({ ref }: { ref?: React.Ref<MarksHostHandle> })
             dirty.current = true;
           }}
         />
+      )}
+      {tour && !open && (
+        <View
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <LogSheet
+            params={TOUR_PARAMS}
+            tour={tour}
+            onClose={nothing}
+            onToast={nothing}
+            onDirty={nothing}
+          />
+        </View>
       )}
       {toast && !log && (
         <Toast key={toast.key} toast={toast.message} aboveTabBar={!list} onReplace={showToast} />

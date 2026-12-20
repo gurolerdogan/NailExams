@@ -25,6 +25,8 @@ const heroWhen = (days: number | null) =>
 
 export const READY_COPY = {
   title: 'Ready to nail it?',
+  /** The ? at the top right: plays the tour again. */
+  howItWorks: 'How it works',
   /** Only goes up during the week; a new week starts with the kind zero line. */
   banked: (marks: number) =>
     marks > 0
@@ -128,7 +130,28 @@ export const TOUR_COPY = {
   },
   log: {
     title: 'Done some questions?',
-    body: 'Tap + to log your marks, from any screen. After 20 marks, a paper shows how ready you are.',
+    body: 'Tap + to log your marks, from any screen. After 20 marks, a paper shows how ready you are. Here is how it works.',
+  },
+  // The next five point at an example Log marks sheet (MarksHost), never at a real log.
+  logPaper: {
+    title: 'First, the paper',
+    body: 'Check this is the one you did. Tap it to change the paper or year, and to open the question paper and its mark scheme.',
+  },
+  logKind: {
+    title: 'A few questions, or all of it?',
+    body: 'Some questions: you did part of a paper. Whole paper: you did every question, so you put in one total.',
+  },
+  logQuestions: {
+    title: 'What did you do?',
+    body: 'Put in the questions you did. If we have the paper, what they were worth fills in by itself.',
+  },
+  logGot: {
+    title: 'What did you get?',
+    body: 'Mark your work with the mark scheme, then type your marks here. You can save now, or tap Next.',
+  },
+  logTopics: {
+    title: 'Where did the marks go?',
+    body: 'Tap the topic, then what went wrong. It shows you what to work on. Not sure? Just save.',
   },
   next: {
     title: 'Not sure what to do?',
@@ -172,10 +195,10 @@ export const EXAM_DETAIL_COPY = {
   howOk: 'Got it',
   reasonsHeader: 'Where your marks go (60 days)',
   reasons: {
-    didnt_know: "Didn't know",
-    careless: 'Careless',
+    didnt_know: "Didn't know how",
+    careless: 'Silly mistake',
     time: 'Ran out of time',
-    misread: 'Misread',
+    misread: 'Misread the question',
     untagged: 'No reason picked',
   },
   reasonA11y: (reason: string, marks: number) =>
@@ -208,10 +231,10 @@ export const EXAM_DETAIL_COPY = {
   unhide: 'Show it again',
   hideTitle: (subject: string, short: string | null) => `Hide ${named(subject, short)}?`,
   hideBody:
-    "It won't show on Ready or Today. Your marks on it are kept. You can bring it back in Settings → Exam dates.",
+    "It won't show on Nail it or Today. Your marks on it are kept. You can bring it back in Settings → Exam dates.",
   hideCta: 'Hide it',
   cancel: 'Cancel',
-  hiddenNote: 'Hidden: not on Ready or Today.',
+  hiddenNote: 'Hidden: not on Nail it or Today.',
 };
 
 export const EXAM_DATES_COPY = {

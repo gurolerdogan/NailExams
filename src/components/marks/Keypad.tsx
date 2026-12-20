@@ -33,7 +33,7 @@ export default function Keypad({ onKey, onNext }: KeypadProps) {
   const { theme } = useTheme();
   const { height } = useWindowDimensions();
   const c = theme.colors;
-  const keyHeight = height < 600 ? 42 : height < 700 ? 46 : 56;
+  const keyHeight = height < 600 ? 36 : height < 700 ? 46 : 52;
 
   return (
     <View style={styles.pad}>

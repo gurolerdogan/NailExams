@@ -576,7 +576,7 @@ export default function SettingsScreen({ navigation }: Props) {
           <View style={styles.menuDivider} />
           <MenuRow
             icon="time-outline"
-            label="Minutes and study days"
+            label="Plan your week"
             onPress={() => navigation.navigate('PlanSettings')}
             styles={styles}
           />

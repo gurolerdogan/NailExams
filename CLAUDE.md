@@ -32,7 +32,8 @@ topic sessions. Sections below marked "(pre-beta)" describe code and data that a
   (`Screen`, `ScreenTitle`, `TopBar`, `RowCard`, `GoIcon`). Sheets use `theme.colors.sheetBg`, cards `cardBg`.
   Fonts are embedded by the `expo-font` plugin in `app.config.ts`; `react-native-svg` draws the glow (native:
   an older dev client can't run this). Icons are Ionicons, no emoji on the main screens.
-- **Tab bar** (`navigation/TabBar.tsx`, sizes in `tabBarMetrics.ts`): Ready · Today · **+** · Subjects · Settings.
+- **Tab bar** (`navigation/TabBar.tsx`, sizes in `tabBarMetrics.ts`): **Nail it** · Today · **+** · Subjects · Settings
+  (build 14: the first tab says "Nail it" to students; code, comments and this file still call it Ready).
   The + opens Log marks from any tab (on a paper's page, that paper) and replaces the old "+ Log marks" button.
   Hidden on Session. Tabs draw their own titles; only Settings sub-screens keep the native header.
 - **Small phones**: check 375×667 and 320×568. Log marks always keeps one row of questions (`gridRoom`).
@@ -89,7 +90,19 @@ topic sessions. Sections below marked "(pre-beta)" describe code and data that a
 - **Ready tour** (`components/readiness/ReadyTour.tsx`, build 12): after the walkthrough, dims Ready and lights one
   control at a time: a paper card ("Tap a card…"), the +, Next up (when there is one), the tab bar. Ready offers
   its targets through `navigation/readyTour.ts` while focused; leaving Ready takes the offer back. Once per
-  device (`NE_READY_TOUR_V1_DONE`, unscoped); Settings → "Show me around" replays it. No analytics event.
+  device (`NE_READY_TOUR_V2_DONE`, unscoped); the ? at Ready's top right and Settings → "Show me around" replay
+  it. No analytics event. **Build 14**: after the + it walks through Log marks (`LOG_TOUR_STEPS`) on an example
+  sheet: `MarksHost` draws `LogSheet` with `tour={step}` and `exampleDraft()`, which can't be touched, saves nothing
+  and logs no event; controls register through `logTourTarget`. `ReadyTour` is mounted above `MarksHost`, and a real
+  sheet (`setSheetOpen`) puts the tour away.
+- **Log marks (build 14)**: `KindSwitch` under the paper shows both choices with what they mean (Some questions /
+  Whole paper). "Which paper?" closes only on Done, so its Question paper and Mark scheme buttons are seen.
+  Dropped marks: "What was it on?" (topics), then "What went wrong?" (`ReasonChips`, 2×2, a second tap clears).
+  Whole paper: the questions show what they're worth, then "−4"; a question we know the size of is one page with a
+  number per mark (`QuestionEditor` `sized`), others (sub-parts, unknown papers, older logs that disagree) keep the keypad.
+- **Plan your week (build 14)**: until minutes were saved once (`PlanConfig.minutesPerDay` set → `weekPlanned` on
+  `ensureToday()`'s result), Ready and Today show "Plan your week" instead of "Rest day". It opens PlanSettings with
+  `returnTo`, where "Save my week" keeps even the defaults. A rest day then names the next study day.
 - **Question picker** (build 12): `data/paperQuestions.ts` holds the marks of every question for the 828 sittings in
   `paperPdfs.ts` (read from the question papers, each checked against the printed total). Quick log: tick
   Q1, Q2 … (`QuestionGrid`), "out of" fills itself (`toggleQuestion`); whole paper: the real question numbers,
@@ -421,7 +434,7 @@ NE_ATTEMPTS_V1      NE_PLAN_V1          NE_PLAN_SETTINGS_V1
 NE_NOTIF_SETTINGS_V1   NE_REVIEW_PROMPTED   NE_WEEKLY_GOAL_V1 (deprecated — no longer written)
 NE_BADGES_SEEN_V1   NE_PROGRESS_SHARED   NE_REMINDER_STATE_V1 (1.8: reminder fire times for back-off)
 NE_BLURTS_V1 (2.0)  NE_PERCENT_NOTE_SEEN_V1 (build 11)
-Device-level, outside STORAGE_KEYS: NE_WALKTHROUGH_V2_DONE (build 11), NE_READY_TOUR_V1_DONE (build 12), theme
+Device-level, outside STORAGE_KEYS: NE_WALKTHROUGH_V2_DONE (build 11), NE_READY_TOUR_V2_DONE (build 14), theme
 ```
 
 `NE_PLAN_SETTINGS_V1` stores `PlanConfig` including `studyDays`. Weekly goal is derived at runtime as `topicsPerDay × studyDays.length` — not stored separately.

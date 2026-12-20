@@ -209,11 +209,20 @@ export default function PlanScreen() {
     );
   };
 
-  const message = (title: string, body?: string) => (
+  const openWeek = () =>
+    tabNav.navigate('Settings', { screen: 'PlanSettings', params: { returnTo: 'Plan' } });
+  const planWeek = !today.weekPlanned && !examsDone && satToday.length === 0;
+
+  const message = (title: string, body?: string, offerWeek = false) => (
     <View style={styles.card}>
       <Text style={styles.cardTitle}>{title}</Text>
       {body && <Text style={styles.cardBody}>{body}</Text>}
       <View style={styles.actions}>
+        {offerWeek && (
+          <Pressable style={styles.btn} onPress={openWeek} accessibilityRole="button">
+            <Text style={styles.btnText}>{COPY.planWeekCta}</Text>
+          </Pressable>
+        )}
         <Pressable
           style={[styles.btn, styles.btnQuiet]}
           onPress={() => openLogMarks({ entryPoint: 'today' })}
@@ -242,7 +251,7 @@ export default function PlanScreen() {
           </ScreenTitle>
         </View>
         <Pressable
-          onPress={() => tabNav.navigate('Settings', { screen: 'PlanSettings' })}
+          onPress={openWeek}
           hitSlop={10}
           style={styles.change}
           accessibilityRole="button"
@@ -262,12 +271,25 @@ export default function PlanScreen() {
           : examsDone
             ? message(COPY.examsDone, COPY.examsDoneBody)
             : plan.kind === 'rest'
-              ? message(COPY.restDay)
+              ? planWeek
+                ? message(COPY.planWeek, COPY.planWeekBody, true)
+                : message(COPY.restDay, COPY.restDayBody(today.nextStudyDay))
               : message(COPY.nothing, COPY.nothingBody))}
       {plan.kind === 'light' && lightRow && (
         <Text style={styles.lead}>{COPY.light(paperLabel(lightRow), lightRow.available > 0)}</Text>
       )}
       {allDone && message(COPY.allDone, COPY.allDoneMore)}
+
+      {planWeek && plan.kind !== 'rest' && (
+        <View style={styles.week}>
+          <RowCard
+            icon="today-outline"
+            title={COPY.planWeek}
+            body={COPY.planWeekShort}
+            onPress={openWeek}
+          />
+        </View>
+      )}
 
       {items.map(renderItem)}
 
@@ -394,6 +416,7 @@ function createStyles(theme: Theme) {
     linkRow: { alignSelf: 'flex-start', marginTop: 14 },
     linkPair: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, rowGap: 8 },
     dates: { marginTop: -10, marginBottom: 10 },
+    week: { marginTop: -10, marginBottom: 10 },
 
     stats: { flexDirection: 'row', gap: 10 },
     stat: { flex: 1, backgroundColor: c.cardBg, borderRadius: theme.radii.card, padding: 16 },
