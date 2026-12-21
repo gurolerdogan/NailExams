@@ -31,6 +31,7 @@ export function resolveTapTarget(data: unknown, _existingTopicIds?: Set<string>)
         subjectId: d.subjectId,
         paperId: d.paperId,
         ...(typeof d.series === 'string' ? { series: d.series } : {}),
+        ...(d.source === 'mock' || d.source === 'specimen' ? { source: d.source } : {}),
         ...(typeof d.minutes === 'number' ? { minutes: d.minutes } : {}),
       },
     };

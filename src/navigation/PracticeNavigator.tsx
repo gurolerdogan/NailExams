@@ -17,6 +17,8 @@ export type SessionParams =
       paperId: string;
       /** 'YYYY-MM': prefilled in the log afterwards. */
       series?: string;
+      /** Sitting one without a year; goes to the log instead of a series. */
+      source?: 'specimen' | 'mock';
       /** Only part of the paper ("Last 3 questions, 25 min"); logged as questions, not a whole paper. */
       minutes?: number;
       /** Carry on a countdown that was running when the app was closed: it ends then (ms). */

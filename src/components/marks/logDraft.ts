@@ -335,7 +335,7 @@ export function newDraft(
   params: LogMarksParams,
   opts: { now: number; today?: TodayItem | null },
 ): LogDraft {
-  const { subjectId, paperId, topicId, series, questions } = params;
+  const { subjectId, paperId, topicId, series, source, questions } = params;
   const row = subjectId
     ? (paperId &&
         ctx.model.papers.find((p) => p.subjectId === subjectId && p.paper.id === paperId)) ||
@@ -352,6 +352,7 @@ export function newDraft(
   if (!row) return start;
   let d = setPaper(ctx, { ...start, subjectId: null }, row);
   if (series) d = { ...d, source: 'past_paper', series };
+  else if (source) d = { ...d, source, series: undefined };
   if (questions) d = { ...d, questions };
   if (topicId && ctx.topics.some((t) => t.id === topicId && t.subjectId === row.subjectId)) {
     d = { ...d, tags: [{ topicId }] };
