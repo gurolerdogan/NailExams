@@ -154,6 +154,48 @@ export async function updateMarkEntry(
   );
 }
 
+/**
+ * One log takes the place of older ones of the same work (Q1–5, then the whole paper). It keeps the
+ * first one's id and day. Null if they are all gone.
+ */
+export async function replaceMarkEntries(
+  ids: string[],
+  draft: MarkEntryDraft,
+): Promise<{ entry: MarkEntry; redo: RedoItem[] } | null> {
+  const now = Date.now();
+  const uid = getActiveUserId();
+  const clean = normalise(draft);
+  const examDate = await examDateFor(clean);
+  return mutateMarks(
+    (s) => {
+      const old = s.entries.filter((e) => ids.includes(e.id)).sort((a, b) => a.ts - b.ts);
+      if (old.length === 0) return null;
+      const [first] = old;
+      const gone = new Set(old.map((e) => e.id));
+      const entry: MarkEntry = {
+        ...clean,
+        id: first.id,
+        ts: first.ts,
+        createdAt: first.createdAt,
+        updatedAt: now,
+      };
+      const mine = s.redoItems.filter((i) => i.entryId === first.id);
+      const redo = reconcileRedoItems(first, entry, mine, { examDate, now, newId: uuid });
+      return {
+        state: {
+          entries: s.entries.flatMap((e) =>
+            e.id === first.id ? [entry] : gone.has(e.id) ? [] : [e],
+          ),
+          redoItems: [...s.redoItems.filter((i) => !gone.has(i.entryId)), ...redo],
+        },
+        result: { entry, redo },
+      };
+    },
+    now,
+    uid,
+  );
+}
+
 export type DeletedMarkEntry = { entry: MarkEntry; redo: RedoItem[] };
 
 /** Deletes a log and its redo items. Keep the result to offer Undo (restoreMarkEntry). */

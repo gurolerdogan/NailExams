@@ -8,7 +8,7 @@ import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 import ReadinessPane from '../ReadinessPane';
 import { defaultTheme } from '../../../themes/default';
 import { buildMarksModel, type MarksModel, type PaperMarks } from '../../../utils/marksReadiness';
-import { markPercentNoteSeen, percentNoteSeen } from '../../../services/storage/readyNotesStorage';
+import { readyNote, readyNoteDone } from '../../../services/storage/readyNotesStorage';
 import { setActiveUserId } from '../../../services/storage/userScope';
 import { MATHS, TODAY, TOPICS, at, entry } from '../../../utils/__tests__/marksFixture';
 import type { MarkEntry } from '../../../types/marks';
@@ -99,8 +99,10 @@ describe('Deniz: IAL Maths, 6 units, logging P1', () => {
     expect(t19).toContain('1 more mark');
     expect(hints(t19)).toEqual(['1 more mark of P1 to see your %']);
 
-    const t20 = pane(rowsOf(IAL([p1(10, 12), p1(5, 8, { ts: at(1) })])));
-    expect(t20).toContain('75%');
+    const r20 = rowsOf(IAL([p1(10, 12), p1(5, 8, { ts: at(1) })]));
+    const t20 = pane(r20);
+    expect(r20[0].tried).toBe(75);
+    expect(t20).toContain('10%'); // 15 of 20, over two papers' worth
     expect(t20).not.toContain('0 more marks');
     expect(hints(t20)).toEqual(['Log 20 marks of P2 questions to see its %']);
   });
@@ -112,13 +114,13 @@ describe('Deniz: IAL Maths, 6 units, logging P1', () => {
     expect(old[0].marksToShow).toBe(fresh[0].marksToShow);
     const shown = rowsOf(IAL([p1(18, 20, { ts: at(200) }), p1(0, 10)]));
     expect(shown[0].state).toBe('shown');
-    expect(shown[0].percent!).toBeLessThan(60); // the recent 0/10 counts far more than 18/20
+    expect(shown[0].tried!).toBeLessThan(60); // the recent 0/10 counts far more than 18/20
   });
 
   it('a deleted log takes its marks back out: a % can go back to "N more"', () => {
     const a = p1(15, 20);
     const b = p1(2, 5, { ts: at(1) });
-    expect(pane(rowsOf(IAL([a, b])))).toContain('68%');
+    expect(rowsOf(IAL([a, b]))[0].tried).toBe(68);
     const t = pane(rowsOf(IAL([b])));
     expect(t).toContain('15 more marks');
     expect(t.some((x) => /^\d+%$/.test(x))).toBe(false);
@@ -174,29 +176,31 @@ describe('GCSE: one "Whole subject" bar', () => {
       'Log 20 marks of Biology questions to see how ready you are',
     ]);
     expect(hints(pane(gcse([bio(4, 9)]), BIO))).toEqual(['11 more marks to see your %']);
+    // This student has no topics stored, so ready is simply how the marks went.
     const rows = gcse([bio(12, 20)]);
+    expect(rows[0]).toMatchObject({ tried: 60, percent: 60 });
     const t = pane(rows, BIO, rows[0]);
     expect(t).toContain('60%');
     expect(t).toContain(
-      "60% = marks you got on the Biology questions you've logged. Recent work counts more.",
+      "60% ready counts how much of Biology you've covered, and how well it went. It goes up as you log more.",
     );
   });
 });
 
-describe('"62% = …" note: once per account', () => {
+describe('the line about the %: once per account', () => {
   it('dismissed on one account, still shown once on another; back on the first, never again', async () => {
     setActiveUserId('u1');
-    expect(await percentNoteSeen()).toBe(false);
-    await markPercentNoteSeen();
-    expect(await percentNoteSeen()).toBe(true);
+    expect(await readyNote()).toBe('new');
+    await readyNoteDone();
+    expect(await readyNote()).toBe('done');
     setActiveUserId('u2');
-    expect(await percentNoteSeen()).toBe(false);
+    expect(await readyNote()).toBe('new');
     setActiveUserId('u1');
-    expect(await percentNoteSeen()).toBe(true);
+    expect(await readyNote()).toBe('done');
   });
 
   it('is drawn only next to a bar that really shows a %', () => {
     const early = rowsOf(IAL([p1(3, 5)]));
-    expect(pane(early, MATHS, early[0]).some((x) => x.includes('% = marks'))).toBe(false);
+    expect(pane(early, MATHS, early[0]).some((x) => x.includes('% ready counts'))).toBe(false);
   });
 });

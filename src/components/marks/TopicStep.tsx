@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { LOG_COPY as COPY } from '../../constants/marksCopy';
 import {
+  draftTopicIds,
   droppedMarks,
   rowOf,
   setTopicReason,
@@ -39,6 +40,7 @@ export default function TopicStep({ ctx, draft, onChange, saveLabel, onSave, err
   const picked = useRef<ScrollView>(null);
   const row = rowOf(ctx, draft);
   const label = useMemo(() => labelsFor(ctx, row), [ctx, row]);
+  const only = useMemo(() => draftTopicIds(ctx, draft), [ctx, draft]);
   const dropped = droppedMarks(draft);
   const split = splitLost(draft);
   const untagged = untaggedMarks(draft);
@@ -58,6 +60,7 @@ export default function TopicStep({ ctx, draft, onChange, saveLabel, onSave, err
         <TopicChips
           ctx={ctx}
           row={row}
+          only={only}
           selected={draft.tags.map((t) => t.topicId)}
           onToggle={(id) => onChange((d) => toggleTopic(d, id))}
         />

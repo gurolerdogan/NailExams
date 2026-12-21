@@ -32,6 +32,11 @@ export default function ReadyHero({ row, onPress }: { row: PaperMarks; onPress: 
           ? COPY.heroReady(name, short, row.daysUntil)
           : COPY.heroToSee(name, short, row.daysUntil)}
       </Text>
+      {shown && row.tried != null && (
+        <Text style={[styles.sub, styles.tried, { color: c.textPrimary }]}>
+          {COPY.tried(row.tried)}
+        </Text>
+      )}
     </Pressable>
   );
 }
@@ -39,5 +44,6 @@ export default function ReadyHero({ row, onPress }: { row: PaperMarks; onPress: 
 const styles = StyleSheet.create({
   hero: { alignItems: 'center', paddingTop: 4, paddingBottom: 18 },
   big: { fontSize: 42, lineHeight: 50, fontWeight: '800', letterSpacing: -1, marginTop: 8 },
+  tried: { marginTop: 4 },
   sub: { fontSize: 15, lineHeight: 20, fontWeight: '500', textAlign: 'center' },
 });

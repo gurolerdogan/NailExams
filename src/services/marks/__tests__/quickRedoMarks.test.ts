@@ -1,5 +1,6 @@
-/* QA M7 re-check: a redo from a quick log is worth only the marks dropped. Redoing must never move
- * ready % or topic scores, and the same marks can't be won back twice.
+/* QA M7 re-check: a redo from a quick log is worth only the marks dropped. Redoing never
+ * moves topic scores, a cleared one counts half toward ready %, and the same marks can't be won back
+ * twice.
  * `it.failing` = open finding in org/qa/2.0-mark-bank-report.md. Flip to `it` once fixed. */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -44,7 +45,7 @@ beforeEach(async () => {
   await saveTopics(TOPICS);
 });
 
-it('clearing a 35/38 chunk wins back 3 marks, once, and moves no %', async () => {
+it('clearing a 35/38 chunk wins back 3 marks, once, and moves no topic score', async () => {
   const { redo } = await addMarkEntry(quick(35, 38));
   expect(redo[0]).toMatchObject({ outOf: 3, lostAtLog: 3 });
   const before = scores(await loadMarksModel());
@@ -54,7 +55,10 @@ it('clearing a 35/38 chunk wins back 3 marks, once, and moves no %', async () =>
     await recordRedoTry(undo, 3);
   }
   const model = await loadMarksModel();
-  expect(scores(model)).toEqual(before);
+  expect(scores(model).topics).toEqual(before.topics);
+  const p1 = (m: { papers: unknown[][] }) => m.papers.find((p) => p[0] === 'maths:wma11')!;
+  expect(p1(scores(model)).slice(2)).toEqual([35, 38]);
+  expect(p1(scores(model))[1]).toBeGreaterThanOrEqual(p1(before)[1] as number);
   expect(totalWonBack(model)).toBe(3);
   expect(await recordRedoTry(redo[0], 3)).toBeNull();
   // Undo the last tap: nothing is won back until it is done again.

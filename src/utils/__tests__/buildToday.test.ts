@@ -135,7 +135,7 @@ describe('worked example, ux.md §4.4 (with the 13 Dec budget ruling)', () => {
       ['M1', 38, true],
     ]);
     expect(rows[0]).toMatchObject({ redoCount: 3, nextTimed: '2026-12-17' }); // exam − 28
-    expect(rows[0].paper.percent).toBe(68);
+    expect(rows[0].paper).toMatchObject({ percent: 53, tried: 68 });
     expect(rows[1].nextTimed).toBeNull();
   });
 });

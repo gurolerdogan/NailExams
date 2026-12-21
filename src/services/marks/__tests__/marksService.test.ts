@@ -176,7 +176,7 @@ describe('logs and their redo items', () => {
 });
 
 describe('caps, pruning, clean-up and wipes', () => {
-  it('over the cap the oldest logs go with their redos; finished redos go after 120 days', () => {
+  it('over the cap the oldest logs go with their redos; removed redos go after 120 days, cleared ones after two years', () => {
     const now = Date.now();
     const day = 86_400_000;
     const entries = Array.from(
@@ -190,8 +190,8 @@ describe('caps, pruning, clean-up and wipes', () => {
         redoItems: [
           item({ id: 'orphan', entryId: 'e0' }),
           item({ id: 'old-open', updatedAt: 0 }),
-          item({ id: 'old-cleared', status: 'cleared', updatedAt: now - 121 * day }),
-          item({ id: 'cleared', status: 'cleared', updatedAt: now - 119 * day }),
+          item({ id: 'old-cleared', status: 'cleared', updatedAt: now - 731 * day }),
+          item({ id: 'cleared', status: 'cleared', updatedAt: now - 729 * day }),
           item({ id: 'old-removed', status: 'removed', updatedAt: now - 121 * day }),
         ],
       },

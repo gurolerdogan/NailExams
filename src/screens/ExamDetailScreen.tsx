@@ -198,6 +198,7 @@ export default function ExamDetailScreen() {
           </Text>
         </View>
       </View>
+      {shown && row.tried != null && <Text style={styles.sub}>{READY_COPY.tried(row.tried)}</Text>}
       {!shown && (
         <Text style={styles.sub}>
           {row.state === 'early'

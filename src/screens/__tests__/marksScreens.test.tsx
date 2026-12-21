@@ -319,25 +319,36 @@ describe('Ready (build 11: the loop from one screen)', () => {
     act(() => r.unmount());
   });
 
-  it('the first % gets one "62% = …" line; Got it puts it away for good', async () => {
+  it('the first % gets one line about what it means; Got it puts it away for good', async () => {
     const first = await render(HomeScreen);
-    expect(allText(first).some((x) => x.includes('% = marks'))).toBe(false); // no % yet
+    expect(allText(first).some((x) => x.includes('ready counts'))).toBe(false); // no % yet
     act(() => first.unmount());
 
     await log(15, 25);
     const r = await render(HomeScreen);
-    const note =
-      "60% = marks you got on the Maths questions you've logged. Recent work counts more.";
-    expect(allText(r).filter((x) => x === note)).toHaveLength(1);
+    const note = allText(r).find((x) => x.includes('ready counts how much of Maths'))!;
+    expect(note).toMatch(/^\d+% /);
+    expect(allText(r)).toContain("You're getting 60% on what you've tried.");
     await press(r, 'Got it');
     expect(allText(r)).not.toContain(note);
     act(() => r.unmount());
-    expect(await getJson(STORAGE_KEYS.percentNoteSeenV1, false)).toBe(true);
+    expect(await getJson(STORAGE_KEYS.readyNoteV2, null)).toBe('done');
 
     const again = await render(HomeScreen);
-    expect(allText(again).some((x) => x.includes('% = marks'))).toBe(false);
+    expect(allText(again).some((x) => x.includes('ready counts'))).toBe(false);
     act(() => again.unmount());
   });
+});
+
+it('a student who had a % before build 17 is told once that it works differently', async () => {
+  await log(15, 25);
+  const r = await render(HomeScreen);
+  expect(allText(r).filter((x) => x.startsWith('Your % works differently now.'))).toHaveLength(1);
+  await press(r, 'Got it');
+  act(() => r.unmount());
+  const again = await render(HomeScreen);
+  expect(allText(again).some((x) => x.includes('works differently'))).toBe(false);
+  act(() => again.unmount());
 });
 
 describe('Subjects', () => {

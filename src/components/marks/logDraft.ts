@@ -10,8 +10,10 @@ import type { TodayItem } from '../../types/today';
 import type { LogMarksParams } from '../../navigation/marksLauncher';
 import { paperShortLabel } from '../../data/paperMap';
 import { questionMarks } from '../../data/paperQuestions';
+import { questionTopics } from '../../data/questionTopics';
 import { SOURCE_LABEL } from '../../constants/marksCopy';
 import { validateMarks, type MarksError } from '../../services/marks/marksService';
+import { parseQuestions } from '../../utils/markLedger';
 import { paperRowFor, type MarksModel, type PaperMarks } from '../../utils/marksReadiness';
 import { seriesLabel, seriesOptions, suggestSeries } from '../../utils/series';
 import { subjectDisplayName } from '../../utils/subjectDisplay';
@@ -198,21 +200,6 @@ export function formatQuestions(picked: readonly number[]): string {
   return text && `Q${text}`;
 }
 
-/** "Q4–6, 9" → [4, 5, 6, 9]. Null when it isn't only question numbers on this paper ("6b"). */
-export function parseQuestions(text: string, count: number): number[] | null {
-  const out = new Set<number>();
-  const clean = text.replace(/[\sq.]/gi, '').replace(/[–—]/g, '-');
-  if (!clean) return [];
-  for (const part of clean.split(',')) {
-    const m = /^(\d{1,2})(?:-(\d{1,2}))?$/.exec(part);
-    if (!m) return null;
-    const [from, to] = [Number(m[1]), Number(m[2] ?? m[1])];
-    if (from < 1 || to < from || to > count) return null;
-    for (let q = from; q <= to; q++) out.add(q);
-  }
-  return [...out].sort((a, b) => a - b);
-}
-
 /**
  * The questions ticked on the paper's own list. Null when we don't have the paper, or when the log
  * says something a tick can't ("6b" typed in an older log): the text box is shown instead.
@@ -220,6 +207,22 @@ export function parseQuestions(text: string, count: number): number[] | null {
 export function pickedQuestions(d: LogDraft): number[] | null {
   const worth = d.kind === 'quick' ? draftQuestionMarks(d) : undefined;
   return worth ? parseQuestions(d.questions, worth.length) : null;
+}
+
+/**
+ * Topics of the ticked questions (or of question `q`), when the sitting's questions are labelled.
+ * Undefined = show all the paper's topics.
+ */
+export function draftTopicIds(
+  ctx: Pick<LogContext, 'model'>,
+  d: LogDraft,
+  q?: number,
+): string[] | undefined {
+  const labels = d.source === 'past_paper' ? questionTopics(d.paperId, d.series) : undefined;
+  const qs = q ? [q] : d.kind === 'quick' ? (pickedQuestions(d) ?? []) : [];
+  const names = new Set(qs.flatMap((n) => labels?.[n - 1] ?? []).map((t) => t.topic));
+  const ids = (rowOf(ctx, d)?.topics ?? []).filter((t) => names.has(t.name)).map((t) => t.id);
+  return ids.length > 0 && ids.length === names.size ? ids : undefined;
 }
 
 /** Ticks or unticks a question; "out of" follows, even if it was typed before. */

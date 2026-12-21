@@ -383,10 +383,15 @@ describe('1.7.0 → 2.0: Ready renders from 1.7.0 data', () => {
     expect(t.some((x) => x.includes('to win back'))).toBe(false); // nothing logged yet
     expect(t).toContain("New week. Log some marks when you're ready.");
 
-    // Only today's list is written; every key from the old version is byte-for-byte the same.
+    // Only today's list and the one-time note are written; every key from the old version is byte-for-byte the same.
     const after = Object.fromEntries(await AsyncStorage.multiGet(await AsyncStorage.getAllKeys()));
-    const { [`${STORAGE_KEYS.todayV1}_${UID}`]: todayList, ...rest } = after;
+    const {
+      [`${STORAGE_KEYS.todayV1}_${UID}`]: todayList,
+      [`${STORAGE_KEYS.readyNoteV2}_${UID}`]: note,
+      ...rest
+    } = after;
     expect(todayList).toBeTruthy();
+    expect(note).toBe('"new"');
     expect(rest).toEqual(before);
 
     // readiness_home_viewed: counts only.

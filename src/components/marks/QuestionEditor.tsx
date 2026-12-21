@@ -23,6 +23,8 @@ type Props = {
   taken: string[];
   /** What this question is worth on the paper, when we know. */
   worth?: number;
+  /** What this question is on, when we know. */
+  only?: string[];
   onSave: (question: LostQuestion) => void;
   onRemove?: () => void;
   onCancel: () => void;
@@ -39,6 +41,7 @@ export default function QuestionEditor({
   initial,
   taken,
   worth,
+  only,
   onSave,
   onRemove,
   onCancel,
@@ -56,7 +59,9 @@ export default function QuestionEditor({
   const [outOf, setOutOf] = useState(String(start?.outOf ?? worth ?? ''));
   const [field, setField] = useState<'lost' | 'outOf'>('lost');
   const [fresh, setFresh] = useState(true);
-  const [topicId, setTopicId] = useState(start?.topicId);
+  const [topicId, setTopicId] = useState(
+    start ? start.topicId : only?.length === 1 ? only[0] : undefined,
+  );
   const [reason, setReason] = useState<LostReason | undefined>(start?.reason);
   const [error, setError] = useState<string | null>(null);
 
@@ -233,6 +238,7 @@ export default function QuestionEditor({
         <TopicChips
           ctx={ctx}
           row={row}
+          only={only}
           selected={topicId ? [topicId] : []}
           onToggle={(t) => setTopicId(t === topicId ? undefined : t)}
         />

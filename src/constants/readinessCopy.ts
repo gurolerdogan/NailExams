@@ -63,20 +63,26 @@ export const READY_COPY = {
   /** Same line when that paper has no marks yet; `label` is "P1" or the subject ("Biology"). */
   logToSee: (n: number, label: string, firstInPane: boolean) =>
     `Log ${n} marks of ${label} questions to see ${firstInPane ? 'how ready you are' : 'its %'}`,
+  /** Under the ready %: how the student does on the questions they have tried. */
+  tried: (percent: number) => `You're getting ${percent}% on what you've tried.`,
   /** Once, the first time any bar shows a %. `label` is "P1" or the subject. */
   percentNote: (percent: number, label: string) =>
-    `${percent}% = marks you got on the ${label} questions you've logged. Recent work counts more.`,
+    `${percent}% ready counts how much of ${label} you've covered, and how well it went. It goes up as you log more.`,
+  /** Instead of it, once, for students who had a % before build 17. */
+  percentNoteChanged: (label: string) =>
+    `Your % works differently now. It also counts how much of ${label} you've covered, so it starts lower and goes up as you log more.`,
   percentNoteOk: 'Got it',
   percentNoteOkA11y: 'Got it. Hide this explanation',
   /** Middle part of the bar's accessibility label. */
   barStateA11y: (r: {
     state: 'none' | 'early' | 'shown';
     percent: number | null;
+    tried: number | null;
     available: number;
     marksToShow: number;
   }) =>
     r.state === 'shown'
-      ? `${r.percent} percent ready`
+      ? `${r.percent} percent ready, getting ${r.tried} percent on what you've tried`
       : r.state === 'early'
         ? `${r.marksToShow} more marks to see a percent`
         : `no marks yet, log ${r.marksToShow} marks to see a percent`,
@@ -192,7 +198,7 @@ export const EXAM_DETAIL_COPY = {
     `Marks on ${covered}/${total} topic${total === 1 ? '' : 's'}`,
   howLink: 'How is this worked out?',
   howBody:
-    "Ready % is the marks you've got on this paper's questions, out of the marks they were worth. Recent work counts more. Redos don't change it. Fresh questions do.",
+    "It adds up every topic on this paper. A topic fills up as you log marks on it, and it's full after about two papers. The better you do, the more it adds. A question only counts once, and marks you win back count half. Recent work counts more.",
   howOk: 'Got it',
   reasonsHeader: 'Where your marks go (60 days)',
   reasons: {

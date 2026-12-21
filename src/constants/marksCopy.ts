@@ -87,6 +87,8 @@ export const LOG_COPY = {
   untagged: (n: number) => `${marks(n)} not tagged. That's fine.`,
   removeTopicA11y: (topic: string) => `Remove topic ${topic}`,
   searchTopics: 'Search topics',
+  /** When only the topics of the ticked questions are listed. */
+  otherTopics: 'Other topics',
   noTopicMatch: 'No topic like that. You can skip this.',
 
   pickerTitle: 'Which paper?',
@@ -142,6 +144,23 @@ export const LOG_COPY = {
   keepEditing: 'Keep editing',
 };
 
+/** These questions of this paper are in the mark bank already (RepeatStep). */
+export const REPEAT_COPY = {
+  title: "You've logged these before",
+  titleSome: "You've logged some of these before",
+  whole: 'Whole paper',
+  line: (what: string, day: string, got: number, outOf: number) =>
+    `${what} on ${day}: ${got}/${outOf}`,
+  ask: 'What happened this time?',
+  again: 'I did them again',
+  againBody: 'A second go. Any extra marks count as won back.',
+  same: "It's the same work",
+  sameOpen: 'Opens your old log, so you can fix it or add to it.',
+  sameReplace: 'This log takes the place of the old one, so nothing counts twice.',
+  redo: 'Redo just the ones I dropped',
+  redoBody: 'Opens your redo list.',
+};
+
 /** Picking the year of a timed paper (TimedPaperSheet). */
 export const TIMED_PICK_COPY = {
   sub: (paper: string) => `${paper}. Pick the year you want to sit.`,
@@ -164,6 +183,16 @@ export const TOAST_COPY = {
       ? `${head} The ${dropped === 1 ? 'one' : dropped} you dropped ${dropped === 1 ? 'is' : 'are'} on your redo list.`
       : `${head} ${redo} question${s(redo)} on your redo list.`;
   },
+  /** After a second go on the same questions: only new questions and extra marks count. */
+  secondGo: (banked: number, wonBack: number, redo: number) =>
+    [
+      banked > 0 ? `Banked ${marks(banked)}.` : null,
+      wonBack > 0 ? `Won back ${marks(wonBack)}.` : null,
+      banked + wonBack === 0 ? 'Logged. No extra marks this time.' : null,
+      redo > 0 ? 'What you dropped is on your redo list.' : null,
+    ]
+      .filter(Boolean)
+      .join(' '),
   updated: 'Log updated.',
   undone: 'Log removed.',
   failed: "That didn't work. Try again.",
