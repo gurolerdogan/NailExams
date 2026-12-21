@@ -10,6 +10,7 @@ export type RunningPaper = {
   subjectId: string;
   paperId: string;
   series?: string;
+  source?: 'specimen' | 'mock';
   minutes?: number;
   /** When the countdown reaches zero (ms); for a paused one, when it would have. */
   endsAt: number;

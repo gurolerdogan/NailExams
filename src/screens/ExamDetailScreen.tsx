@@ -4,6 +4,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
+import TimedPaperSheet, { type TimedPick } from '../components/marks/TimedPaperSheet';
 import { glowFor } from '../components/ui/Glow';
 import { RowCard, Screen, SectionHeader, TopBar } from '../components/ui/Screen';
 import StepBars from '../components/ui/StepBars';
@@ -17,12 +18,13 @@ import { openLogMarks, openRedoList } from '../navigation/marksLauncher';
 import { daysBetween, toISODate } from '../utils/examDates';
 import { marksReadinessBucket, paperDetail } from '../utils/marksReadiness';
 import { wonBackFor } from '../utils/redo';
-import { seriesLabel, suggestSeries } from '../utils/series';
+import { seriesLabel } from '../utils/series';
 import { isInternationalSubject, subjectDisplayName } from '../utils/subjectDisplay';
 import { topicChipLabels } from '../utils/topicLabel';
 import { now } from '../utils/time';
 import { paperKey, paperShortLabel, WHOLE_SUBJECT_PAPER_ID } from '../data/paperMap';
 import { STEP_COLORS } from '../constants/palette';
+import { TIMED_PICK_COPY } from '../constants/marksCopy';
 import { EXAM_DETAIL_COPY as COPY, READY_COPY, durationLabel } from '../constants/readinessCopy';
 import type { MarkEntry } from '../types/marks';
 import type { AppTabParamList } from '../navigation/TabNavigator';
@@ -72,6 +74,7 @@ export default function ExamDetailScreen() {
   const { subjectId, paperId } = route.params;
   const { profile, model, bySubject, loaded, loadCount, reload } = useMarks();
   const [howOpen, setHowOpen] = useState(false);
+  const [timedOpen, setTimedOpen] = useState(false);
   const [allLogs, setAllLogs] = useState(false);
   const [deleted, setDeleted] = useState<Awaited<ReturnType<typeof deleteMarkEntry>>>(null);
 
@@ -108,8 +111,8 @@ export default function ExamDetailScreen() {
 
   const logMarks = () => openLogMarks({ entryPoint: 'exam_detail', subjectId, paperId });
 
-  const startTimed = () => {
-    const sat = detail.logs.flatMap((e) => (e.kind === 'paper' && e.series ? [e.series] : []));
+  const startTimed = (pick: TimedPick) => {
+    setTimedOpen(false);
     tabNav.navigate('Practice', {
       screen: 'Session',
       initial: false, // keep the Subjects list underneath, so leaving really closes the timer
@@ -117,7 +120,7 @@ export default function ExamDetailScreen() {
         mode: 'timed',
         subjectId,
         paperId,
-        series: suggestSeries(row.paper, sat, toISODate(new Date())),
+        ...pick,
         returnTo: 'Home',
       },
     });
@@ -222,7 +225,7 @@ export default function ExamDetailScreen() {
           </Pressable>
           <Pressable
             style={[styles.btn, styles.btnSoft]}
-            onPress={startTimed}
+            onPress={() => setTimedOpen(true)}
             accessibilityRole="button"
           >
             <Text style={styles.btnSoftText} maxFontSizeMultiplier={1.4}>
@@ -424,6 +427,17 @@ export default function ExamDetailScreen() {
             {row.hidden ? COPY.unhide : isUnit ? COPY.hideUnit : COPY.hidePaper}
           </Text>
         </Pressable>
+      )}
+
+      {timedOpen && (
+        <TimedPaperSheet
+          subjectId={subjectId}
+          paper={row.paper}
+          title={COPY.navTitle(name, short)}
+          cta={TIMED_PICK_COPY.toTimer}
+          onPick={startTimed}
+          onClose={() => setTimedOpen(false)}
+        />
       )}
 
       <Modal

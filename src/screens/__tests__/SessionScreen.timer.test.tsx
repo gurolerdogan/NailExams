@@ -23,6 +23,7 @@ let mockParams: Record<string, unknown> = mockTopicParams;
 const mockParentNavigate = jest.fn();
 const mockNav = {
   navigate: jest.fn(),
+  setParams: jest.fn(),
   goBack: jest.fn(),
   getParent: jest.fn(() => ({ navigate: mockParentNavigate })),
 };
@@ -63,6 +64,7 @@ jest.mock('../../services/storage/nailexamsStorage', () => ({
   loadTopics: jest.fn(async () => [TOPIC]),
   saveTopics: jest.fn(async () => {}),
 }));
+jest.mock('../../services/storage/marksStorage', () => ({ loadMarks: async () => [] }));
 jest.mock('../../services/storage/practiceStorage', () => ({
   loadAttempts: jest.fn(async () => []),
   appendAttempt: jest.fn(async () => {}),
@@ -721,6 +723,31 @@ describe('timed paper', () => {
     await press(root, 'Log it');
     expect(mockOpenLogMarks).toHaveBeenCalledWith(
       expect.objectContaining({ entryPoint: 'exam_detail', kind: 'paper' }),
+    );
+  });
+
+  it('another year can be chosen before Start, not after', async () => {
+    mockParams = p1;
+    const root = await render();
+    await press(root, 'Choose another year');
+    await press(root, 'Jun 2023');
+    await press(root, 'Use this one');
+    expect(mockNav.setParams).toHaveBeenCalledWith({ series: '2023-06', source: undefined });
+    expect(timerStarts).toEqual([]);
+    await press(root, 'Start');
+    expect(hasText(root, 'Choose another year')).toBe(false);
+  });
+
+  it('a school mock is named on the timer and goes to the log as a mock', async () => {
+    mockParams = { mode: 'timed', subjectId: 'i1', paperId: 'wma13', source: 'mock' };
+    const root = await render();
+    expect(hasText(root, 'Maths P3 · School mock')).toBe(true);
+    await press(root, 'Start');
+    expect(mockSaveRunning).toHaveBeenLastCalledWith(expect.objectContaining({ source: 'mock' }));
+    await runFor(91 * 60);
+    await press(root, 'Log it');
+    expect(mockOpenLogMarks).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kind: 'paper', source: 'mock' }),
     );
   });
 

@@ -59,6 +59,8 @@ import { SESSION_COPY as COPY, durationLabel } from '../constants/sessionCopy';
 import { getPapers, paperShortLabel, WHOLE_SUBJECT_PAPER } from '../data/paperMap';
 import { DEFAULT_PAPER_MINUTES } from '../utils/buildToday';
 import { seriesLabel } from '../utils/series';
+import TimedPaperSheet from '../components/marks/TimedPaperSheet';
+import { SOURCE_LABEL, TIMED_PICK_COPY } from '../constants/marksCopy';
 import { subjectDisplayName } from '../utils/subjectDisplay';
 import type { Theme } from '../themes';
 import type { Blurt, CheckinMethod, Confidence, SelfMark } from '../types/blurt';
@@ -459,6 +461,7 @@ export default function SessionScreen() {
   // Blurt path: the free note field stays available, collapsed under the blurt (founder decision 2.0).
   const [noteOpen, setNoteOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [pickingPaper, setPickingPaper] = useState(false);
   // 'checkin' = rate (1–5). 'blurt' → 'mark' → 'reveal' is the "Prove it" path (2.0); the
   // one-tap save stays available from 'checkin' and 'blurt'. No second countdown: the blurt
   // phases never touch the timer below. 'idle' and 'finished' belong to timed papers only: nothing
@@ -769,6 +772,7 @@ export default function SessionScreen() {
     subjectId,
     paperId: timed!.paperId,
     ...(timed!.series ? { series: timed!.series } : {}),
+    ...(timed!.source ? { source: timed!.source } : {}),
     ...(timed!.minutes ? { minutes: timed!.minutes } : {}),
   });
   const armAlarm = (secs: number) => {
@@ -1264,6 +1268,7 @@ export default function SessionScreen() {
       paperId: timed.paperId,
       kind: timed.minutes ? 'quick' : 'paper',
       ...(timed.series ? { series: timed.series } : {}),
+      ...(timed.source ? { source: timed.source } : {}),
     });
   };
   const leaveTimer = () => {
@@ -1296,7 +1301,12 @@ export default function SessionScreen() {
       ? COPY.tagBlurt
       : COPY.tagRate;
   const tileTitle = timed
-    ? [paperName, timed.series ? seriesLabel(timed.series) : null].filter(Boolean).join(' · ')
+    ? [
+        paperName,
+        timed.series ? seriesLabel(timed.series) : timed.source ? SOURCE_LABEL[timed.source] : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')
     : (topic?.name ?? '');
 
   const noAlertNote = (
@@ -1350,6 +1360,33 @@ export default function SessionScreen() {
                   <Text style={styles.timedBody}>
                     {timed.minutes ? COPY.timingBody : COPY.timedBody}
                   </Text>
+                  {paper && !timed.minutes && (
+                    <Pressable
+                      onPress={() => setPickingPaper(true)}
+                      style={styles.pastPaperLink}
+                      accessibilityRole="button"
+                    >
+                      <Text style={styles.pastPaperLinkText}>{TIMED_PICK_COPY.change}</Text>
+                    </Pressable>
+                  )}
+                  {pickingPaper && paper && (
+                    <TimedPaperSheet
+                      subjectId={subjectId}
+                      paper={paper}
+                      title={paperName}
+                      value={
+                        timed.series || timed.source
+                          ? { series: timed.series, source: timed.source }
+                          : undefined
+                      }
+                      cta={TIMED_PICK_COPY.use}
+                      onPick={({ series, source }) => {
+                        setPickingPaper(false);
+                        navigation.setParams({ series, source });
+                      }}
+                      onClose={() => setPickingPaper(false)}
+                    />
+                  )}
                   {willAlert === false && noAlertNote}
                   <Pressable
                     style={styles.startBtn}
