@@ -111,7 +111,12 @@ async function checkAgainstLogs() {
   if (available >= 20) {
     const top = entries.reduce((n, e) => n + weight(e.ts) * e.earned, 0);
     const bottom = entries.reduce((n, e) => n + weight(e.ts) * e.available, 0);
-    expect(Math.abs(row.percent! - (100 * top) / bottom)).toBeLessThanOrEqual(0.51);
+    // First goes only, plus at most half of what was dropped (all of it won back).
+    const score = (100 * top) / bottom;
+    expect(row.tried!).toBeGreaterThanOrEqual(score - 0.51);
+    expect(row.tried!).toBeLessThanOrEqual(score + (100 - score) / 2 + 0.51);
+    expect(row.percent!).toBeGreaterThanOrEqual(0);
+    expect(row.percent!).toBeLessThanOrEqual(100);
   } else {
     expect(row.percent).toBeNull();
   }
@@ -165,6 +170,8 @@ it.each([1, 2, 3, 4, 5])(
       const a = rnd(lost + 1);
       return quick(earned, available, {
         kind: 'paper',
+        // No year: a second go on the same paper has its own rules (utils/markLedger.test.ts).
+        series: undefined,
         timed: true,
         topicTags: [],
         lostQuestions: [
@@ -221,12 +228,19 @@ it('editing a log after a redo keeps the tries; undoing a delete brings them bac
   expect((await loadRedoItems())[0].tries).toHaveLength(1);
 });
 
-it('redo tries never move ready %, only marks won back', async () => {
+it('a redo moves ready % only once it is cleared, and then by half of the marks', async () => {
   const { redo } = await addMarkEntry(quick(20, 30));
-  const before = (await loadMarksModel()).papers.find((p) => p.key === KEY)!.percent;
-  for (let n = 0; n < 3; n++) await recordRedoTry(redo[0], 30);
+  const p1 = async () => (await loadMarksModel()).papers.find((p) => p.key === KEY)!;
+  const before = await p1();
+  expect(before.tried).toBe(67);
+  for (let n = 0; n < 2; n++) await recordRedoTry(redo[0], 30);
+  expect(await p1()).toEqual(before);
+  await recordRedoTry(redo[0], 30);
   const model = await loadMarksModel();
-  expect(model.papers.find((p) => p.key === KEY)!.percent).toBe(before);
+  const after = await p1();
+  expect(after.tried).toBe(83); // 20 + half of 10, of 30
+  expect(after.percent!).toBeGreaterThan(before.percent!);
+  expect([after.earned, after.available]).toEqual([20, 30]);
   expect(totalWonBack(model)).toBe(10);
   // Already cleared: a late tap changes nothing.
   expect(await recordRedoTry(redo[0], 30)).toBeNull();

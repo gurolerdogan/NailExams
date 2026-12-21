@@ -20,8 +20,10 @@ export const STORAGE_KEYS = {
   todayV1: 'NE_TODAY_V1',
   /** Build 9–10 "Ready now runs on marks" card. No longer read or written; kept so wipes clear it. */
   marksCardSeenV1: 'NE_MARKS_CARD_SEEN_V1',
-  /** Build 11: Ready's one-time "62% = …" line was dismissed. */
+  /** Build 11–16: the "62% = …" line was dismissed. No longer read; kept so wipes clear it. */
   percentNoteSeenV1: 'NE_PERCENT_NOTE_SEEN_V1',
+  /** Build 17: Ready's one-time line about its %: 'new' | 'changed' | 'done'. */
+  readyNoteV2: 'NE_READY_NOTE_V2',
   runningPaperV1: 'NE_RUNNING_PAPER_V1',
 } as const;
 

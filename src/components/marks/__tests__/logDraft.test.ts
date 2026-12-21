@@ -21,7 +21,6 @@ import {
   EMPTY_DRAFT,
   formatQuestions,
   newDraft,
-  parseQuestions,
   pickedQuestions,
   questionPills,
   setPaper,
@@ -37,6 +36,7 @@ import {
   type LogContext,
   type LogDraft,
 } from '../logDraft';
+import { parseQuestions } from '../../../utils/markLedger';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports

@@ -76,6 +76,15 @@ const tap = (...labels: string[]) => {
     act(() => button(l).props.onPress());
   }
 };
+/** A row of the "logged before" question, by its title. */
+const choose = (title: string) => {
+  const row = r.root.findAll(
+    (n) =>
+      typeof n.props.onPress === 'function' &&
+      n.findAllByType(Text).some((t) => flat(t.props.children) === title),
+  );
+  act(() => row[row.length - 1].props.onPress());
+};
 const type = (text: string) =>
   act(() => r.root.findAllByType(TextInput)[0].props.onChangeText(text));
 const open = async (params: Partial<LogMarksParams> = {}) => {
@@ -131,6 +140,87 @@ afterEach(() => {
 // The first render can pass Jest's 5 s default on a cold cache or a busy CPU.
 jest.setTimeout(30_000);
 
+describe('questions logged before', () => {
+  const P1 = topicsOf(MATHS).filter((t) => t.name.startsWith('P1:'));
+  const old: MarkEntry = {
+    ...B,
+    id: 'old',
+    paperId: 'wma11',
+    series: '2025-10',
+    questions: 'Q1–5',
+    earned: 26,
+    available: 33,
+    topicTags: [{ topicId: P1[8].id, lost: 4 }],
+  };
+  const start = (questions: string, kind: 'quick' | 'paper' = 'quick') =>
+    open({ subjectId: 'maths', paperId: 'wma11', series: '2025-10', questions, kind });
+
+  it('a second go banks nothing twice: only the extra marks, as won back', async () => {
+    await seed([old]);
+    await start('Q1–5');
+    tap('3', '0', 'Save · 30/33');
+    expect(texts()).toEqual(
+      expect.arrayContaining(["You've logged these before", 'Q1–5 on 12 Dec: 26/33']),
+    );
+    expect(await loadMarks()).toHaveLength(1);
+    choose('I did them again');
+    await settle();
+    expect(await loadMarks()).toHaveLength(2);
+    expect(texts()[0]).toBe('Won back 4 marks. What you dropped is on your redo list.');
+  });
+
+  it('the same work opens the old log, and saving it adds nothing new', async () => {
+    await seed([old]);
+    await start('Q1–5');
+    tap('3', '0', 'Next');
+    choose("It's the same work");
+    expect(texts()).toContain('Edit log');
+    tap('2', '8', 'Save · 28/33');
+    await settle();
+    expect(await loadMarks()).toMatchObject([{ id: 'old', earned: 28 }]);
+  });
+
+  it('the same work, now as a whole paper: it takes the place of the first questions', async () => {
+    await seed([old]);
+    await start('', 'paper');
+    tap('5', '2', 'Save · 52/75');
+    expect(texts()).toContain("You've logged some of these before");
+    choose("It's the same work");
+    await settle();
+    expect(await loadMarks()).toMatchObject([{ id: 'old', kind: 'paper', earned: 52 }]);
+    expect(texts()).toEqual(['Log updated.']);
+  });
+
+  it('or straight to the redo list, when something waits there', async () => {
+    const item = { ...Q6, entryId: 'old', paperId: 'wma11', lostQuestionId: undefined };
+    await seed([old], [item]);
+    await start('Q2–3');
+    tap('8', 'Next');
+    choose('Redo just the ones I dropped');
+    await settle();
+    expect(texts()).toContain('Redo list · Maths · P1');
+    expect(await loadMarks()).toHaveLength(1);
+  });
+
+  it('new questions, another year and a school mock are never asked about', async () => {
+    await seed([old]);
+    await start('Q6–7');
+    tap('1', '0', 'Save · 10/18');
+    await settle();
+    expect(await loadMarks()).toHaveLength(2);
+  });
+
+  it('only lists the topics of the ticked questions, with the rest one tap away', async () => {
+    await seed([]);
+    await start('Q3–4');
+    tap('8', 'Next');
+    const chips = () => P1.filter((t) => onScreen(t.name)).length;
+    expect(chips()).toBe(3); // triangles, indices, equations
+    tap('Other topics');
+    expect(chips()).toBe(P1.length);
+  });
+});
+
 describe('quick log', () => {
   it('from Ready with defaults: 9 taps in the sheet, topic and reason included', async () => {
     await seed([A, { ...B, createdAt: at(0) }]);
@@ -166,7 +256,7 @@ describe('quick log', () => {
   });
 
   it('ticking questions fills "out of": two ticks, the marks, save', async () => {
-    await seed([A, { ...B, createdAt: at(0) }]);
+    await seed([A, { ...B, questions: 'Q1–2', createdAt: at(0) }]);
     await open();
     expect(r.root.findAllByType(TextInput)).toHaveLength(0); // nothing to type
     expect(texts()).toContain('Tap the questions you did');
@@ -347,6 +437,7 @@ describe('whole paper', () => {
     await seed([A, { ...B, createdAt: at(0) }]);
     await open();
     tap('6', '0', 'Log a whole paper. You did all of it.', 'Save · 60/75');
+    choose('I did them again'); // Q4–7 of this paper are in B already
     await settle();
     expect((await loadMarks())[2]).toMatchObject({ kind: 'paper', earned: 60, lostQuestions: [] });
   });

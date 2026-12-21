@@ -49,6 +49,22 @@ topic sessions. Sections below marked "(pre-beta)" describe code and data that a
 - **Timed papers in Today**: up to 2 due redos always come with one, over the minutes if need be. After
   "Not now", or a study day where it was left undone, none is offered for 2 study days
   (`TodaySnapshot.timedFrom`). Timed and find-level papers skip a series with ≥ 25 marks of quick logs.
+- **Ready % (build 17)**: Σ over the paper's topics of usual share × score × filled. A topic is full after two papers'
+  worth of its marks (`PAPERS_TO_FILL`); second goes and cleared redos count half (`WON_BACK_WEIGHT`). So one good
+  paper is ~35%, not 69%. `PaperMarks.percent` = ready, `.tried` = "You're getting 69% on what you've tried"
+  (Ready's top and Exam detail). Shown from 20 marks, each question counted once. Topic scores come from first goes only.
+- **A question's marks bank once (build 17)**: `utils/markLedger.ts` replays the logs in time order, nothing extra is
+  stored. Same printed paper = same paper id + year (or Specimen); school mocks, no year, "Whole subject" and "6b"
+  can't be matched. A second go adds only its extra marks, as won back; it never wins back what a redo already did.
+  Use `marksStats` / `lifetimeMarks` for "banked" and "won back", never a sum of `earned`. A later log of the same
+  questions takes over the older open redo (reads `removed` in the model only). Cleared redos are kept two years.
+- **Logged before (build 17)**: Next / Save on questions already in the bank asks (`components/marks/repeat.ts`,
+  `RepeatStep`): did them again · same work (opens the old log, or `replaceMarkEntries` when the new one covers
+  more, e.g. the whole paper) · redo the dropped ones. Asked once per set of questions; never when editing.
+- **Question topics (build 17)**: `data/questionTopics.ts` says which topics each question is on and for how many
+  marks. IAL P1 (WMA11, 17 sittings) so far; other papers wait for the testers. Labelled: the ticked questions' topics
+  are the chips ("Other topics" shows the rest). Not labelled: dropped marks go to the tapped topics, the rest is
+  spread by usual share (`getTopicWeight`). Adding a sitting to a labelled paper means labelling it (guarded by a test).
 - **Redos**: a quick log makes one redo scored on the marks dropped (`outOf` = `lostAtLog`, at least 10 min);
   a whole-paper row is scored on the question's marks. A row without "of" counts as marks dropped, and
   its topic then shows no % (`sizeUnknown`). Logs + redo items are saved in one `multiSet` under the account that started the save.
@@ -86,7 +102,8 @@ topic sessions. Sections below marked "(pre-beta)" describe code and data that a
   with too few marks say "few marks yet"), one pane line for the paper
   closest to a % ("8 more marks of P1 to see your %", empty: "Log 20 marks of P1 questions to see how
   ready you are"), an arrow on each card. Exam detail's tile ("8 more" / "marks to see your %") and a11y labels say the same. The first % on Ready
-  gets one dismissible "62% = marks you got on …" line (`readyNotesStorage`, `NE_PERCENT_NOTE_SEEN_V1`).
+  gets one dismissible line: what it means, or "Your % works differently now" for students who had one before build 17
+  (`readyNotesStorage`, `NE_READY_NOTE_V2`: new / changed / done).
 - **Walkthrough**: once, over the tabs after onboarding (not before sign-in), device key
   `NE_WALKTHROUGH_V2_DONE` (unscoped: sign-out and wipes keep it; old `NE_WALKTHROUGH_DONE` unread).
   Notification taps and the running-paper question wait for it. The build 9–10 "runs on marks" card and
@@ -439,7 +456,7 @@ NE_ONBOARDING_DONE  NE_STORAGE_VERSION  NE_LOGS_V1
 NE_ATTEMPTS_V1      NE_PLAN_V1          NE_PLAN_SETTINGS_V1
 NE_NOTIF_SETTINGS_V1   NE_REVIEW_PROMPTED   NE_WEEKLY_GOAL_V1 (deprecated — no longer written)
 NE_BADGES_SEEN_V1   NE_PROGRESS_SHARED   NE_REMINDER_STATE_V1 (1.8: reminder fire times for back-off)
-NE_BLURTS_V1 (2.0)  NE_PERCENT_NOTE_SEEN_V1 (build 11)
+NE_BLURTS_V1 (2.0)  NE_PERCENT_NOTE_SEEN_V1 (build 11, no longer read)   NE_READY_NOTE_V2 (build 17)
 Device-level, outside STORAGE_KEYS: NE_WALKTHROUGH_V2_DONE (build 11), NE_READY_TOUR_V2_DONE (build 14), theme
 ```
 

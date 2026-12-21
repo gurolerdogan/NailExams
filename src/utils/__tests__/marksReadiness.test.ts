@@ -30,12 +30,18 @@ import {
 describe('worked example, ux.md §2.4', () => {
   const m = model();
 
-  it('ready(P3) = 68%, mass 91, raw 81/121', () => {
+  it('ready(P3) = 53%: 68% on what was tried, over part of the paper; mass 91, raw 81/121', () => {
     const p3 = paperOf(m, 'wma13');
-    expect(p3).toMatchObject({ state: 'shown', percent: 68, earned: 81, available: 121 });
+    expect(p3).toMatchObject({
+      state: 'shown',
+      percent: 53,
+      tried: 68,
+      earned: 81,
+      available: 121,
+    });
     expect(p3.mass).toBeCloseTo(91.35, 1);
     expect(p3.marksToShow).toBe(0);
-    expect(marksReadinessBucket(p3)).toBe('60-79');
+    expect(marksReadinessBucket(p3)).toBe('40-59');
   });
 
   it('chain rule: 50%, leak 10.3, and it leads the leaks', () => {
@@ -79,7 +85,11 @@ describe('paper states', () => {
       marksToShow: 16,
     });
     const m20 = model({ entries: [entry({ earned: 20, available: 20 })] });
-    expect(paperOf(m20, 'wma13')).toMatchObject({ state: 'shown', percent: 100 });
+    expect(paperOf(m20, 'wma13')).toMatchObject({
+      state: 'shown',
+      tried: 100,
+      percent: 13, // 20 of two papers' 150 marks
+    });
   });
 
   it('time alone never takes a shown % away; deleting logs can', () => {
@@ -90,10 +100,10 @@ describe('paper states', () => {
       topicTags: [{ topicId: CHAIN, lost: 6 }],
     });
     const old = model({ entries: [e] });
-    expect(paperOf(old, 'wma13')).toMatchObject({ state: 'shown', percent: 70, marksToShow: 0 });
+    expect(paperOf(old, 'wma13')).toMatchObject({ state: 'shown', tried: 70, marksToShow: 0 });
     expect(old.topicScores.get(CHAIN)).toMatchObject({ state: 'shown', percent: 70 });
     const ten = entry({ available: 10, ts: at(200) });
-    expect(paperOf(model({ entries: [ten, ten] }), 'wma13').state).toBe('shown');
+    expect(paperOf(model({ entries: [ten, { ...ten, id: 'e2' }] }), 'wma13').state).toBe('shown');
     expect(paperOf(model({ entries: [ten] }), 'wma13')).toMatchObject({
       state: 'early',
       marksToShow: 10,
@@ -102,7 +112,7 @@ describe('paper states', () => {
 
   it('a hidden paper counts for nothing outside its own row; un-hiding brings it back', () => {
     const hidden = model({ hiddenPaperIds: ['maths:wma13'], redoItems: [Q6] });
-    expect(paperOf(hidden, 'wma13')).toMatchObject({ hidden: true, percent: 68 });
+    expect(paperOf(hidden, 'wma13')).toMatchObject({ hidden: true, percent: 53 });
     expect(hidden.topicScores.get(CHAIN)!.state).toBe('none');
     expect(hidden.entries).toEqual([]);
     expect(redoList(hidden).due).toEqual([]);
@@ -155,7 +165,7 @@ describe('"Whole subject" subjects', () => {
       ],
     });
     expect(m.papers).toHaveLength(1);
-    expect(m.papers[0]).toMatchObject({ percent: 80, available: 50 });
+    expect(m.papers[0]).toMatchObject({ tried: 80, available: 50 });
     expect(m.papers[0].topics.map((t) => t.id)).toEqual(['Energy', 'Waves']);
     expect(m.topicScores.get('Energy')).toMatchObject({ state: 'shown', percent: 25 });
     expect(m.topicScores.get('Waves')!.state).toBe('none');
