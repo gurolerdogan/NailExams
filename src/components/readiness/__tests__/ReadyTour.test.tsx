@@ -1,6 +1,6 @@
 /* Ready's one-time tour: one lit control at a time, then never again unless asked for. */
 import React from 'react';
-import { AccessibilityInfo, Text, type View } from 'react-native';
+import { AccessibilityInfo, Dimensions, StyleSheet, Text, type View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 
@@ -21,6 +21,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
+jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 20, bottom: 34, left: 0, right: 0 }),
 }));
@@ -136,6 +137,39 @@ it('leaving Ready puts it away without marking it as seen', async () => {
   expect(await AsyncStorage.getItem(READY_TOUR_KEY)).toBeNull();
   await show(offer());
   expect(texts()).toContain(TOUR_COPY.bar.title);
+});
+
+// Build 14 on an iPhone: the example sheet was measured below the screen and the words went with it.
+it.each([
+  ['below the screen', 5000, 50],
+  ['at the very bottom', 1, 40],
+  ['above the screen', -900, 50],
+  ['as tall as the screen', 0, 5000],
+])('keeps the words on screen when the control is %s', async (_, y, height) => {
+  const H = Dimensions.get('window').height;
+  const at = y === 1 ? H - 40 : y;
+  await show(offer({ measure: async () => ({ x: 20, y: at, width: 60, height }) }));
+  const card = () => r.root.findAll((n) => n.props.testID === 'ready-tour-card')[0];
+  act(() => card().props.onLayout({ nativeEvent: { layout: { height: 200 } } }));
+  const style = StyleSheet.flatten(card().props.style);
+  const top = style.top ?? H - style.bottom - 200;
+  expect(top).toBeGreaterThanOrEqual(20);
+  expect(top + 200).toBeLessThanOrEqual(H - 34);
+});
+
+it('has a ✕ on every step that ends the tour for good', async () => {
+  const o = offer({ steps: ['bar', 'logPaper', 'tabs'] });
+  await show(o);
+  const closes = () =>
+    r.root.findAll((n) => n.props.onPress && n.props.accessibilityLabel === TOUR_COPY.close);
+  expect(closes().length).toBeGreaterThan(0);
+  await tapLabel('Next'); // the sheet isn't there yet: still a way out while it is looked for
+  expect(texts()).not.toContain(TOUR_COPY.logPaper.title);
+  await tapLabel(TOUR_COPY.close);
+  expect(texts()).toEqual([]);
+  expect(o.onDone).toHaveBeenCalledTimes(1);
+  expect(readyTourState().logStep).toBeNull();
+  expect(await AsyncStorage.getItem(READY_TOUR_KEY)).toBe('true');
 });
 
 it('still explains a control it could not find', async () => {

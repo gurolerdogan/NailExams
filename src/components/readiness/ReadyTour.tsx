@@ -1,5 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AccessibilityInfo, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -21,6 +29,10 @@ import {
 
 const DIM = 'rgba(0,0,0,0.72)';
 const PAD = 6;
+const GAP = 14;
+/** Clear space between the card and the edge of the screen. */
+const EDGE = 12;
+const CLOSE_SIZE = 44;
 
 /**
  * Ready's one-time tour: dims the screen, leaves one control lit and says what it does. In the middle
@@ -77,6 +89,8 @@ function Tour({ offer, onDone }: { offer: TourOffer; onDone: () => void }) {
   /** undefined while measuring; null when there is nothing to light up (the text still helps). */
   const [found, setFound] = useState<{ step: string; rect: TourRect | null } | undefined>();
 
+  const [cardHeight, setCardHeight] = useState(0);
+
   // Ready can reload under the tour and lose a step (Next up done): stay inside the list.
   const at = Math.min(index, offer.steps.length - 1);
   const step = offer.steps[at];
@@ -105,11 +119,31 @@ function Tour({ offer, onDone }: { offer: TourOffer; onDone: () => void }) {
   }, [offer, step, H, W, insets.bottom]);
 
   if (!found) return null;
+  const c = theme.colors;
+  const closeTop = insets.top + 6;
+  // Always there, also between steps and whatever was measured: the way out never depends on the card.
+  const close = (
+    <Pressable
+      onPress={onDone}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel={COPY.close}
+      style={[styles.close, { top: closeTop, backgroundColor: c.sheetBg }]}
+    >
+      <Ionicons name="close" size={24} color={c.textPrimary} />
+    </Pressable>
+  );
   // Between two steps the next target is still moving: keep the screen dim, show no words yet.
   if (found.step !== step) {
-    return <View style={[StyleSheet.absoluteFill, styles.wait]} testID="ready-tour" />;
+    return (
+      <View style={[StyleSheet.absoluteFill, styles.wait]} testID="ready-tour">
+        {close}
+      </View>
+    );
   }
-  const { rect } = found;
+  // A target off the screen can't be lit: just the words then.
+  const rect =
+    found.rect && found.rect.y < H && found.rect.y + found.rect.height > 0 ? found.rect : null;
 
   const hole = rect && {
     left: Math.max(0, rect.x - PAD),
@@ -117,15 +151,17 @@ function Tour({ offer, onDone }: { offer: TourOffer; onDone: () => void }) {
     right: Math.min(W, rect.x + rect.width + PAD),
     bottom: Math.min(H, rect.y + rect.height + PAD),
   };
-  // The words go on the side with more room.
-  const below = !!hole && hole.top + hole.bottom < H;
-  const place = !hole
-    ? { top: H * 0.35 }
-    : below
-      ? { top: hole.bottom + 14 }
-      : { bottom: H - hole.top + 14 };
+  // The words go on the side with more room, but never off the screen or under the ✕: if there is
+  // too little room they cover part of the lit control instead.
+  const minTop = closeTop + CLOSE_SIZE + EDGE;
+  const minBottom = insets.bottom + EDGE;
+  const room = H - minTop - minBottom;
+  const tall = Math.min(cardHeight, room);
+  const below = !hole || hole.top + hole.bottom < H;
+  const place = below
+    ? { top: Math.max(minTop, Math.min(hole ? hole.bottom + GAP : H * 0.35, H - minBottom - tall)) }
+    : { bottom: Math.max(minBottom, Math.min(H - hole.top + GAP, H - minTop - tall)) };
   const advance = () => (last ? onDone() : setIndex(at + 1));
-  const c = theme.colors;
 
   return (
     <View
@@ -170,16 +206,23 @@ function Tour({ offer, onDone }: { offer: TourOffer; onDone: () => void }) {
         <View style={[styles.dim, StyleSheet.absoluteFill]} />
       )}
 
-      <View style={[styles.card, { backgroundColor: c.sheetBg }, place]}>
-        <Text
-          style={[styles.title, { color: c.textPrimary, fontFamily: theme.fonts.heading }]}
-          accessibilityRole="header"
-        >
-          {COPY[step].title}
-        </Text>
-        <Text style={[styles.body, { color: c.textPrimary, fontFamily: theme.fonts.body }]}>
-          {COPY[step].body}
-        </Text>
+      <View
+        style={[styles.card, { backgroundColor: c.sheetBg, maxHeight: room }, place]}
+        onLayout={(e) => setCardHeight(e.nativeEvent.layout.height)}
+        testID="ready-tour-card"
+      >
+        {/* Scrolls only when very large text makes it taller than the screen; the buttons stay. */}
+        <ScrollView style={styles.words} alwaysBounceVertical={false}>
+          <Text
+            style={[styles.title, { color: c.textPrimary, fontFamily: theme.fonts.heading }]}
+            accessibilityRole="header"
+          >
+            {COPY[step].title}
+          </Text>
+          <Text style={[styles.body, { color: c.textPrimary, fontFamily: theme.fonts.body }]}>
+            {COPY[step].body}
+          </Text>
+        </ScrollView>
         <View style={styles.actions}>
           <Text style={[styles.count, { color: c.textSecondary }]}>
             {COPY.count(at + 1, offer.steps.length)}
@@ -204,6 +247,7 @@ function Tour({ offer, onDone }: { offer: TourOffer; onDone: () => void }) {
           </Pressable>
         </View>
       </View>
+      {close}
     </View>
   );
 }
@@ -213,6 +257,16 @@ const styles = StyleSheet.create({
   wait: { backgroundColor: DIM },
   ring: { position: 'absolute', borderWidth: 3, borderColor: '#FFFFFF', borderRadius: 24 },
   card: { position: 'absolute', left: 20, right: 20, borderRadius: 24, padding: 20 },
+  words: { flexGrow: 0, flexShrink: 1 },
+  close: {
+    position: 'absolute',
+    right: 16,
+    width: CLOSE_SIZE,
+    height: CLOSE_SIZE,
+    borderRadius: CLOSE_SIZE / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   title: { fontSize: 18, fontWeight: '700' },
   body: { fontSize: 15, lineHeight: 21, marginTop: 6 },
   actions: { flexDirection: 'row', alignItems: 'center', marginTop: 14, gap: 14 },

@@ -1,6 +1,6 @@
 /* The logging and redo UI, driven as a student would: through the launcher, with real storage. */
 import React from 'react';
-import { AccessibilityInfo, Alert, Text, TextInput } from 'react-native';
+import { AccessibilityInfo, Alert, StyleSheet, Text, TextInput } from 'react-native';
 import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -542,6 +542,20 @@ describe("the tour's example sheet (build 14)", () => {
     expect(texts()).toEqual([]);
     expect(await loadMarks()).toHaveLength(1);
     expect(logEvent).not.toHaveBeenCalled();
+  });
+
+  // iOS measures a natively animated view where it started, so the tour's sheet must not slide in.
+  it('is in place at once, with no slide', async () => {
+    const offset = () => {
+      const surface = r.root.findAll((n) => n.props.testID === 'marks-surface')[0];
+      const moved = surface.findAll((n) => StyleSheet.flatten(n.props.style)?.transform)[0];
+      const y = StyleSheet.flatten(moved.props.style).transform[0].translateY;
+      return typeof y === 'number' ? y : y.__getValue();
+    };
+    await seed([B]);
+    act(() => setLogTour('logPaper'));
+    expect(offset()).toBe(0);
+    act(() => setLogTour(null));
   });
 
   it('works with nothing logged and no known questions, and gives way to a real sheet', async () => {
