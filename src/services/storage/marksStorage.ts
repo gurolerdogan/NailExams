@@ -8,7 +8,10 @@ import type { MarkEntry, RedoItem } from '../../types/marks';
  * keeps the two in step; this file only loads, saves, caps and prunes.
  */
 export const MAX_ENTRIES = 3000;
+/** Removed redo items. */
 export const REDO_KEEP_DAYS = 120;
+/** Cleared ones: their marks count toward ready % and "won back", so they stay for both exam years. */
+export const CLEARED_KEEP_DAYS = 730;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type MarksState = { entries: MarkEntry[]; redoItems: RedoItem[] };
@@ -23,8 +26,8 @@ export async function loadRedoItems(): Promise<RedoItem[]> {
 }
 
 /**
- * Over the cap → the oldest logs go, with their redo items. Cleared / removed redo items go 120
- * days after they were finished. Pure.
+ * Over the cap → the oldest logs go, with their redo items. Finished redo items
+ * go after REDO_KEEP_DAYS / CLEARED_KEEP_DAYS. Pure.
  */
 export function pruneMarks(state: MarksState, now: number, maxEntries = MAX_ENTRIES): MarksState {
   let { entries, redoItems } = state;
@@ -38,8 +41,8 @@ export function pruneMarks(state: MarksState, now: number, maxEntries = MAX_ENTR
     entries = entries.filter((e) => !dropped.has(e.id));
     redoItems = redoItems.filter((i) => !dropped.has(i.entryId));
   }
-  const oldest = now - REDO_KEEP_DAYS * DAY_MS;
-  redoItems = redoItems.filter((i) => i.status === 'open' || i.updatedAt >= oldest);
+  const keepDays = { cleared: CLEARED_KEEP_DAYS, removed: REDO_KEEP_DAYS, open: Infinity };
+  redoItems = redoItems.filter((i) => now - i.updatedAt <= keepDays[i.status] * DAY_MS);
   return { entries, redoItems };
 }
 

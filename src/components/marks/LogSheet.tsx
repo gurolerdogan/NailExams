@@ -12,9 +12,9 @@ import {
 
 import { TextInput } from '../ui/Text';
 import { useTheme } from '../../context/ThemeContext';
-import { LOG_COPY as COPY, TOAST_COPY } from '../../constants/marksCopy';
+import { LOG_COPY as COPY, REPEAT_COPY, TOAST_COPY } from '../../constants/marksCopy';
 import { getPaperPdfs, getPastPaperLink } from '../../data/pastPaperLinks';
-import type { LogMarksParams } from '../../navigation/marksLauncher';
+import { openRedoList, type LogMarksParams } from '../../navigation/marksLauncher';
 import { logTourTarget, type LogTourStep } from '../../navigation/readyTour';
 import { logEvent } from '../../services/logging/logEvent';
 import {
@@ -27,14 +27,18 @@ import {
   addMarkEntry,
   deleteMarkEntry,
   MAX_TYPED_QUESTIONS_LEN,
+  replaceMarkEntries,
   updateMarkEntry,
 } from '../../services/marks/marksService';
 import type { EvidenceSource, LostQuestion } from '../../types/marks';
+import { buildLedger } from '../../utils/markLedger';
 import { seriesLabel } from '../../utils/series';
 import Keypad, { applyKey, NumberField, type KeypadKey } from './Keypad';
 import {
   draftError,
+  draftFromEntry,
   draftQuestionMarks,
+  draftTopicIds,
   droppedMarks,
   EMPTY_DRAFT,
   exampleDraft,
@@ -60,6 +64,8 @@ import KindSwitch from './KindSwitch';
 import PaperPicker, { type PdfLinks } from './PaperPicker';
 import QuestionEditor from './QuestionEditor';
 import QuestionGrid from './QuestionGrid';
+import RepeatStep from './RepeatStep';
+import { findRepeat, keepOldTopics, type Repeat } from './repeat';
 import Surface from './Surface';
 import type { ToastMessage } from './Toast';
 import { labelsFor } from './TopicChips';
@@ -67,7 +73,13 @@ import TopicStep from './TopicStep';
 import WholePaper from './WholePaper';
 import { Button, Chip, FIXED_SCALE, Header, MText } from './ui';
 
-type Step = 'marks' | 'picker' | 'topics' | { question: LostQuestion | { q: string } };
+type Step =
+  | 'marks'
+  | 'picker'
+  | 'topics'
+  | { question: LostQuestion | { q: string } }
+  /** Logged before: ask, then carry on with what they were doing. */
+  | { repeat: Repeat; then: 'save' | 'next' };
 type Field = 'got' | 'outOf' | null;
 
 type Props = {
@@ -86,7 +98,9 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
   const { height } = useWindowDimensions();
   /** 320×568 (display zoom): every row gives a little, so Save stays on screen. */
   const short = height < 600;
-  const editing = !!params.entryId;
+  /** The log being edited: the one asked for, or an older one it turned out to be ("same work"). */
+  const [entryId, setEntryId] = useState(params.entryId);
+  const editing = !!entryId;
   const [openedAt] = useState(() => Date.now());
   const [ctx, setCtx] = useState<LogContext | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -98,6 +112,10 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
   const [error, setError] = useState<string | null>(null);
   const dirty = useRef(false);
   const saving = useRef(false);
+  /** Repeat.id the student already answered "I did them again" for. */
+  const again = useRef<string | null>(null);
+  /** Older logs this one takes the place of, once saved. */
+  const replaces = useRef<{ id: string; logs: string[] } | null>(null);
 
   // The keypad works at once; the paper and its defaults follow when storage answers.
   useEffect(() => {
@@ -138,7 +156,10 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const exampleTopic = tour && ctx ? rowOf(ctx, stored)?.topics[0]?.id : undefined;
+  const exampleTopic =
+    tour && ctx
+      ? (draftTopicIds(ctx, stored) ?? rowOf(ctx, stored)?.topics.map((t) => t.id))?.[0]
+      : undefined;
   const draft: LogDraft =
     tour === 'logTopics' && exampleTopic
       ? { ...stored, tags: [{ topicId: exampleTopic }] }
@@ -199,17 +220,32 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
   };
 
   // ── Saving ────────────────────────────────────────────────────────────────
-  const save = async () => {
-    const entryDraft = toEntryDraft(draft);
+  /** Asks once when these questions of this paper are in the mark bank already. True = asked. */
+  const askRepeat = (then: 'save' | 'next', d: LogDraft): boolean => {
+    const repeat = !editing && ctx ? findRepeat(ctx, d) : null;
+    // An answer only holds for the questions it was given for.
+    if (again.current !== repeat?.id) again.current = null;
+    if (replaces.current?.id !== repeat?.id) replaces.current = null;
+    if (!repeat || again.current || replaces.current) return false;
+    Keyboard.dismiss();
+    setStep({ repeat, then });
+    return true;
+  };
+
+  const save = async (d: LogDraft = draft) => {
+    const entryDraft = toEntryDraft(d);
     if (!entryDraft) {
       setError(problemText());
       return;
     }
-    if (saving.current) return;
+    if (saving.current || askRepeat('save', d)) return;
     saving.current = true;
     try {
-      if (params.entryId) {
-        await updateMarkEntry(params.entryId, entryDraft);
+      if (entryId) {
+        await updateMarkEntry(entryId, entryDraft);
+        onToast({ text: TOAST_COPY.updated });
+      } else if (replaces.current) {
+        await replaceMarkEntries(replaces.current.logs, entryDraft);
         onToast({ text: TOAST_COPY.updated });
       } else {
         const { entry, redo } = await addMarkEntry(entryDraft);
@@ -217,8 +253,16 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
           'marks_logged',
           buildMarksLogged({ entry, openedAt, entryPoint: params.entryPoint }),
         );
+        const gain =
+          again.current && ctx
+            ? buildLedger([...ctx.entries, entry], ctx.model.redoItems).gains.find(
+                (g) => g.entryId === entry.id,
+              )
+            : undefined;
         onToast({
-          text: TOAST_COPY.logged(entry.earned, entry.available, entry.kind, redo.length),
+          text: gain
+            ? TOAST_COPY.secondGo(gain.banked, gain.wonBack, redo.length)
+            : TOAST_COPY.logged(entry.earned, entry.available, entry.kind, redo.length),
           onUndo: async () => {
             await deleteMarkEntry(entry.id);
             return TOAST_COPY.undone;
@@ -230,6 +274,36 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
       saving.current = false;
       setError(COPY.errors.save);
     }
+  };
+
+  // ── Logged before ─────────────────────────────────────────────────────────
+  const carryOn = (then: 'save' | 'next', d: LogDraft) => {
+    if (then === 'save') {
+      setStep('marks');
+      void save(d);
+    } else if (d.kind === 'paper') {
+      setStep('marks');
+      setField(null);
+    } else setStep('topics');
+  };
+  const sameWork = (c: LogContext, repeat: Repeat, then: 'save' | 'next') => {
+    if ('replace' in repeat.same) {
+      const logs = repeat.same.replace;
+      replaces.current = { id: repeat.id, logs };
+      const next = keepOldTopics(c, draft, logs);
+      setDraft(next);
+      carryOn(then, next);
+      return;
+    }
+    const { open } = repeat.same;
+    const old = c.entries.find((e) => e.id === open);
+    if (!old) return;
+    setEntryId(old.id);
+    setDraft(draftFromEntry(old));
+    dirty.current = false;
+    setField(old.kind === 'paper' ? null : 'got');
+    setFresh(true);
+    setStep('marks');
   };
 
   // ── Keypad ────────────────────────────────────────────────────────────────
@@ -251,13 +325,19 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
     setError(text);
     if (!text) then();
   };
-  const toTopics = () => ifValid(() => setStep('topics'));
+  const toTopics = () =>
+    ifValid(() => {
+      if (!askRepeat('next', draft)) setStep('topics');
+    });
   const onNextKey = () => {
     // Ticked questions, or the paper's own total, already say what it was out of.
     const known = !!draft.outOf && (whole ? !draft.outOfTyped : !!picked?.length);
     if (field === 'got' && !known) focus('outOf');
-    else if (whole) ifValid(() => setField(null));
-    else toTopics();
+    else if (whole) {
+      ifValid(() => {
+        if (!askRepeat('next', draft)) setField(null);
+      });
+    } else toTopics();
   };
 
   // ── Paper ─────────────────────────────────────────────────────────────────
@@ -368,6 +448,7 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
         initial={question}
         taken={draft.rows.map((r) => r.q)}
         worth={worth?.[Number(question.q) - 1]}
+        only={draftTopicIds(c, draft, Number(question.q) || undefined)}
         onSave={(q) =>
           backWith((d) => [...d.rows.filter((r) => r.id !== q.id && !sameQuestion(r.q, q.q)), q])
         }
@@ -380,6 +461,34 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
       />
     );
   };
+
+  const renderRepeat = (
+    c: LogContext,
+    { repeat, then }: { repeat: Repeat; then: 'save' | 'next' },
+  ) => (
+    <>
+      <Header
+        title={repeat.all ? REPEAT_COPY.title : REPEAT_COPY.titleSome}
+        onBack={() => setStep('marks')}
+        backLabel={COPY.back}
+        onClose={close}
+        closeLabel={COPY.close}
+      />
+      <RepeatStep
+        repeat={repeat}
+        onAgain={() => {
+          again.current = repeat.id;
+          carryOn(then, draft);
+        }}
+        onSame={() => sameWork(c, repeat, then)}
+        onRedo={() => {
+          const { subjectId, paperId } = repeat.logs[0];
+          onClose();
+          openRedoList({ subjectId, paperId });
+        }}
+      />
+    </>
+  );
 
   const target = (at: LogTourStep) => (tour ? logTourTarget[at] : undefined);
 
@@ -594,7 +703,7 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
     <Surface
       still={!!tour}
       size={
-        blocked || step === 'picker'
+        blocked || step === 'picker' || (typeof step === 'object' && 'repeat' in step)
           ? 'content'
           : whole
             ? 'full'
@@ -613,7 +722,9 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
         renderPicker(ctx)
       ) : ctx && step === 'topics' ? (
         renderTopics(ctx)
-      ) : ctx && typeof step === 'object' ? (
+      ) : ctx && typeof step === 'object' && 'repeat' in step ? (
+        renderRepeat(ctx, step)
+      ) : ctx && typeof step === 'object' && 'question' in step ? (
         renderQuestion(ctx, step.question)
       ) : (
         renderMarks()

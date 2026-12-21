@@ -22,8 +22,10 @@ type Props = {
   onPressHeader: () => void;
   /** "board?" caption tapped (subject added with "Not sure yet"): opens Edit subjects. */
   onPressBoard?: () => void;
-  /** The bar whose % gets the one-time "62% = …" line (Ready shows it once, in one pane). */
+  /** The bar whose % gets the one-time line (Ready shows it once, in one pane). */
   percentNoteFor?: PaperMarks | null;
+  /** The student had a % before it was worked out this way. */
+  percentChanged?: boolean;
   onPercentNoteDone?: () => void;
   /** Ready's tour points at this pane's first bar. */
   firstBarRef?: React.Ref<View>;
@@ -45,6 +47,7 @@ export default function ReadinessPane({
   onPressHeader,
   onPressBoard,
   percentNoteFor,
+  percentChanged,
   onPercentNoteDone,
   firstBarRef,
 }: Props) {
@@ -75,7 +78,9 @@ export default function ReadinessPane({
         );
   const note =
     percentNoteFor && percentNoteFor.state === 'shown' && percentNoteFor.percent != null
-      ? COPY.percentNote(percentNoteFor.percent, labelOf(percentNoteFor))
+      ? percentChanged
+        ? COPY.percentNoteChanged(labelOf(percentNoteFor))
+        : COPY.percentNote(percentNoteFor.percent, labelOf(percentNoteFor))
       : null;
   const a11y = (r: PaperMarks) =>
     COPY.barA11y(name, r.paper.name, COPY.barStateA11y(r), r.daysUntil);

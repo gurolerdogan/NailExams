@@ -10,14 +10,28 @@ import {
   type PaperResolver,
 } from './examDates';
 import { readinessBucket, readinessColor, toPercent, topicsForPaper } from './readiness';
-import { clearedAt, isRedoDue, wonBackFor } from './redo';
+import { typicalTopicMarks } from '../data/questionTopics';
+import { getTopicWeight } from './catalog';
+import {
+  buildLedger,
+  labelledSlices,
+  questionsOf,
+  seenBefore,
+  takenOver,
+  type PaperTopics,
+} from './markLedger';
+import { isRedoDue } from './redo';
 
 /**
  * Readiness from marks (ux.md §2). Pure; computed every time, nothing stored.
  *
- *   ready(paper) = Σ r·earned / Σ r·available     r = 0.5 ^ (age in days / 28)
+ *   ready(paper) = Σ over topics: share × score × filled
+ *     share   the topic's usual part of the paper
+ *     score   Σ r·(got + half of what was won back) / Σ r·available     r = 0.5 ^ (age in days / 28)
+ *     filled  min(1, marks logged on it / two papers' worth of it)
  *
- * Redo results never count. Hidden papers: their entries count for nothing outside their own row.
+ * Every question counts once, whatever number of times it is logged (markLedger.ts). A second go or
+ * a cleared redo counts half: the student has seen that question. Hidden papers: their entries count for nothing outside their own row.
  */
 
 export const HALF_LIFE_DAYS = 28;
@@ -29,6 +43,12 @@ export const PAPER_EVIDENCE = 20;
 export const TOPIC_EVIDENCE = 6;
 /** Whole paper, topic with no dropped marks: weak evidence that it's fine. */
 export const CLEAN_CREDIT = 2;
+/** A topic is full once this many papers' worth of its marks are logged. */
+export const PAPERS_TO_FILL = 2;
+/** Marks won back on a question the student has already seen. */
+export const WON_BACK_WEIGHT = 0.5;
+/** Marks on a paper when the map doesn't say; "Whole subject" stands for two papers. */
+const DEFAULT_PAPER_MARKS = 80;
 /** Window for coverage, reasons and "marks logged" on Exam detail. */
 export const RECENT_DAYS = 60;
 const BLURT_GAP_DAYS = 14;
@@ -58,13 +78,15 @@ export type PaperMarks = {
   /** The paper's exam topics as the student has them (coursework left out). */
   topics: Topic[];
   state: EvidenceState;
-  /** Whole-number %; null unless state = 'shown'. */
+  /** Ready %, whole number; null unless state = 'shown'. */
   percent: number | null;
+  /** % of the marks the student has tried, whole number; null unless state = 'shown'. */
+  tried: number | null;
   /** Band colour; null unless state = 'shown'. */
   color: string | null;
   /** Recency-weighted marks available. */
   mass: number;
-  /** Raw totals, all time: "so far {earned}/{available}". */
+  /** Raw totals, all time, each question once and as it went the first time. */
   earned: number;
   available: number;
   /** "Log {n} more marks to see a %". 0 once shown. */
@@ -99,7 +121,10 @@ export type MarksModel = {
   topicScores: Map<string, TopicScore>;
   /** Entries on visible papers of current subjects. */
   entries: MarkEntry[];
-  /** Redo items on visible papers of current subjects (any status). */
+  /**
+   * Redo items on visible papers of current subjects (any status). An open one that a later log of
+   * the same questions has taken over reads 'removed' here; on disk it doesn't change.
+   */
   redoItems: RedoItem[];
 };
 
@@ -121,8 +146,35 @@ export type TopicSlice = {
   lossOnly?: true;
 };
 
-/** One entry → what it says about each topic (§2.3). `paperTopicIds` = the entry's paper. */
-export function topicSlices(entry: MarkEntry, paperTopicIds: readonly string[]): TopicSlice[] {
+/**
+ * One entry → what it says about each topic (§2.3). `paperTopicIds` = the entry's paper. Questions in
+ * `skip` were logged before: they don't count again. With `labels`, a sitting whose questions are
+ * labelled uses those.
+ */
+export function topicSlices(
+  entry: MarkEntry,
+  paperTopicIds: readonly string[],
+  labels: PaperTopics | null = null,
+  skip: ReadonlySet<number> = new Set(),
+): TopicSlice[] {
+  if (skip.size > 0 && questionsOf(entry)?.every((q) => skip.has(q))) return [];
+  const sure = labels && labelledSlices(entry, labels, skip);
+  if (sure) {
+    // A tapped topic that isn't in those questions: only the marks dropped are known.
+    const extra = entry.topicTags.filter(
+      (t) => t.lost > 0 && !sure.some((s) => s.topicId === t.topicId),
+    );
+    return [
+      ...sure,
+      ...extra.map((t) => ({
+        topicId: t.topicId,
+        earned: 0,
+        available: t.lost,
+        tagged: true,
+        lossOnly: true as const,
+      })),
+    ];
+  }
   if (entry.kind === 'quick') {
     const n = entry.topicTags.length;
     if (n === 0) return [];
@@ -138,7 +190,7 @@ export function topicSlices(entry: MarkEntry, paperTopicIds: readonly string[]):
   const out: TopicSlice[] = [];
   const tagged = new Set<string>();
   for (const q of entry.lostQuestions) {
-    if (!q.topicId) continue;
+    if (!q.topicId || skip.has(Number(/\d+/.exec(q.q)?.[0]))) continue;
     tagged.add(q.topicId);
     if (!q.outOf) {
       out.push({
@@ -194,15 +246,21 @@ export function buildMarksModel(input: MarksInput): MarksModel {
     const mine = current.filter((e) => e.subjectId === subject.id);
     return papersFor(subject).map((paper) => {
       const whole = paper.id === WHOLE_SUBJECT_PAPER_ID;
+      const rowTopics = topicsForPaper(paper, examTopics);
       const date = getPaperDate(input.examDates, subject.id, paper.id);
       return {
         subjectId: subject.id,
         subjectName: subject.name,
         paper,
         key: paperKey(subject.id, paper.id),
-        topics: topicsForPaper(paper, examTopics),
+        topics: rowTopics,
         // "Whole subject" counts every entry of the subject, whatever paper it was logged on.
-        ...paperEvidence(whole ? mine : mine.filter((e) => e.paperId === paper.id), todayISO),
+        ...paperEvidence(
+          whole ? mine : mine.filter((e) => e.paperId === paper.id),
+          input.redoItems,
+          paperTopics(paper, rowTopics),
+          todayISO,
+        ),
         date,
         daysUntil: date ? daysBetween(todayISO, date) : null,
         hidden: hiddenKeys.has(paperKey(subject.id, paper.id)),
@@ -215,34 +273,84 @@ export function buildMarksModel(input: MarksInput): MarksModel {
     !hiddenKeys.has(paperKey(x.subjectId, x.paperId)) &&
     !paperRowFor({ papers }, x)?.hidden;
   const visibleEntries = current.filter(visible);
+  const over = takenOver(current, input.redoItems);
 
   return {
     todayISO,
     papers,
     topicScores: scoreTopics(input, papers, visibleEntries),
     entries: visibleEntries,
-    redoItems: input.redoItems.filter(visible),
+    redoItems: input.redoItems
+      .filter(visible)
+      .map((i) => (over.has(i.id) ? { ...i, status: 'removed' as const } : i)),
   };
 }
 
-function paperEvidence(entries: MarkEntry[], todayISO: string) {
-  let earnedW = 0;
+/** Each topic's usual marks on this paper: from the labelled sittings, else by catalogue weight. */
+function paperTopics(paper: Paper, topics: Topic[]): PaperTopics {
+  const labelled = typicalTopicMarks(paper.id);
+  const whole = paper.id === WHOLE_SUBJECT_PAPER_ID;
+  const marks = paper.totalMarks ?? DEFAULT_PAPER_MARKS * (whole ? 2 : 1);
+  const weights = topics.reduce((n, t) => n + getTopicWeight(t.name), 0);
+  return {
+    typical: new Map(
+      topics.map((t) => [
+        t.id,
+        labelled?.get(t.name) ?? (marks * getTopicWeight(t.name)) / (weights || 1),
+      ]),
+    ),
+    idByName: new Map(topics.map((t) => [t.name.toLowerCase(), t.id])),
+  };
+}
+
+function paperEvidence(
+  entries: MarkEntry[],
+  redoItems: RedoItem[],
+  topics: PaperTopics,
+  todayISO: string,
+) {
+  const ids = new Set(entries.map((e) => e.id));
+  const { cells } = buildLedger(
+    entries,
+    redoItems.filter((i) => ids.has(i.entryId)),
+    topics,
+  );
+  let creditW = 0;
   let mass = 0;
   let earned = 0;
   let available = 0;
-  for (const e of entries) {
-    const r = recencyWeight(ageDays(e.ts, todayISO));
-    earnedW += r * e.earned;
-    mass += r * e.available;
-    earned += e.earned;
-    available += e.available;
+  const byTopic = new Map<string | null, { credit: number; mass: number; available: number }>();
+  for (const c of cells) {
+    const r = recencyWeight(ageDays(c.ts, todayISO));
+    const credit = r * (c.earned + WON_BACK_WEIGHT * c.won);
+    creditW += credit;
+    mass += r * c.available;
+    earned += c.earned;
+    available += c.available;
+    const t = byTopic.get(c.topicId) ?? { credit: 0, mass: 0, available: 0 };
+    t.credit += credit;
+    t.mass += r * c.available;
+    t.available += c.available;
+    byTopic.set(c.topicId, t);
   }
+  earned = Math.round(earned);
+  available = Math.round(available);
+  const all = [...topics.typical.values()].reduce((n, x) => n + x, 0);
+  let ready = 0;
+  for (const [id, usual] of topics.typical) {
+    const t = byTopic.get(id);
+    if (!t || t.mass <= 0) continue;
+    ready +=
+      (usual / all) * (t.credit / t.mass) * Math.min(1, t.available / (PAPERS_TO_FILL * usual));
+  }
+  const score = mass > 0 ? creditW / mass : 0;
   const state: EvidenceState =
     entries.length === 0 ? 'none' : available >= PAPER_EVIDENCE ? 'shown' : 'early';
-  const percent = state === 'shown' ? toPercent(earnedW / mass) : null;
+  const percent = state === 'shown' ? toPercent(all > 0 ? ready : score) : null;
   return {
     state,
     percent,
+    tried: state === 'shown' ? toPercent(score) : null,
     color: percent == null ? null : readinessColor(percent),
     mass,
     earned,
@@ -257,12 +365,20 @@ function scoreTopics(
   entries: MarkEntry[],
 ): Map<string, TopicScore> {
   const paperTopicIds = new Map(papers.map((p) => [p.key, p.topics.map((t) => t.id)]));
+  const labels = new Map(papers.map((p) => [p.key, paperTopics(p.paper, p.topics)]));
+  const seen = seenBefore(entries);
   // `rawLoss` = the part of raw on questions of unknown size.
   const zero = { earned: 0, mass: 0, raw: 0, rawLoss: 0 };
   const sums = new Map<string, typeof zero>();
   for (const e of entries) {
     const r = recencyWeight(ageDays(e.ts, input.todayISO));
-    for (const s of topicSlices(e, paperTopicIds.get(paperKey(e.subjectId, e.paperId)) ?? [])) {
+    const key = paperKey(e.subjectId, e.paperId);
+    for (const s of topicSlices(
+      e,
+      paperTopicIds.get(key) ?? [],
+      labels.get(key) ?? null,
+      seen.get(e.id),
+    )) {
       const cur = sums.get(s.topicId) ?? { ...zero };
       cur.earned += r * s.earned;
       cur.mass += r * s.available;
@@ -345,7 +461,7 @@ export function reasonTotals(entries: MarkEntry[]): ReasonTotals {
 
 export type PaperDetail = {
   row: PaperMarks;
-  /** Σ available, last 60 days. */
+  /** Marks logged in the last 60 days, each question once. */
   marksLogged: number;
   /** "Marks on {covered}/{total} topics": tagged at least once in the last 60 days. */
   coverage: { covered: number; total: number };
@@ -374,12 +490,19 @@ export function paperDetail(model: MarksModel, key: string): PaperDetail | null 
   const tagged = new Set(
     model.entries
       .filter((e) => e.subjectId === row.subjectId && ageDays(e.ts, model.todayISO) <= RECENT_DAYS)
-      .flatMap((e) => topicSlices(e, []).map((s) => s.topicId))
+      .flatMap((e) => {
+        const p = model.papers.find((x) => x.key === paperKey(e.subjectId, e.paperId));
+        return topicSlices(e, [], p ? paperTopics(p.paper, p.topics) : null).map((s) => s.topicId);
+      })
       .filter((id) => topicIds.has(id)),
   );
   return {
     row,
-    marksLogged: recent.reduce((n, e) => n + e.available, 0),
+    marksLogged: Math.round(
+      buildLedger(logs, [])
+        .cells.filter((c) => ageDays(c.ts, model.todayISO) <= RECENT_DAYS)
+        .reduce((n, c) => n + c.available, 0),
+    ),
     coverage: { covered: row.hidden ? 0 : tagged.size, total: row.topics.length },
     reasons: reasonTotals(recent),
     leaks: row.hidden ? [] : leaksFor(model, row),
@@ -406,7 +529,7 @@ export type RedoList = {
   due: RedoItem[];
   /** Soonest first. */
   comingUp: RedoItem[];
-  /** Cleared items, newest first (kept for 120 days). */
+  /** Cleared items, newest first (kept for two years). */
   wonBack: RedoItem[];
 };
 
@@ -444,9 +567,9 @@ export function redoList(
 // ─── Motivation numbers (§7) ───────────────────────────────────────────────────
 
 export type MarksStats = {
-  /** Σ earned on logs in the window. */
+  /** Marks banked in the window: a question's marks count the first time only. */
   banked: number;
-  /** Marks won back: items cleared in the window. */
+  /** Marks won back in the window: cleared redos, and extra marks on a second go. */
   wonBack: number;
   /** Redo attempts in the window. */
   redone: number;
@@ -461,16 +584,23 @@ export function marksStats(
   window: { start: number; end: number },
 ): MarksStats {
   const inside = (ts: number) => ts >= window.start && ts < window.end;
+  const gains = buildLedger(model.entries, model.redoItems).gains.filter((g) => inside(g.ts));
   return {
-    banked: model.entries.filter((e) => inside(e.ts)).reduce((n, e) => n + e.earned, 0),
-    wonBack: model.redoItems
-      .filter((i) => inside(clearedAt(i) ?? -1))
-      .reduce((n, i) => n + wonBackFor(i), 0),
+    banked: gains.reduce((n, g) => n + g.banked, 0),
+    wonBack: gains.reduce((n, g) => n + g.wonBack, 0),
     redone: model.redoItems.reduce((n, i) => n + i.tries.filter((t) => inside(t.ts)).length, 0),
   };
 }
 
-/** All-time "won back" (cleared items are kept for 120 days). */
-export function totalWonBack(model: Pick<MarksModel, 'redoItems'>): number {
-  return model.redoItems.reduce((n, i) => n + wonBackFor(i), 0);
+/** All-time "banked" and "won back". */
+export function lifetimeMarks(
+  model: Pick<MarksModel, 'entries' | 'redoItems'>,
+): Pick<MarksStats, 'banked' | 'wonBack'> {
+  const { banked, wonBack } = marksStats(model, { start: -Infinity, end: Infinity });
+  return { banked, wonBack };
+}
+
+/** All-time "won back". */
+export function totalWonBack(model: Pick<MarksModel, 'entries' | 'redoItems'>): number {
+  return lifetimeMarks(model).wonBack;
 }

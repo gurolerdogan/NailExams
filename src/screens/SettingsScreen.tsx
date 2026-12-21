@@ -40,7 +40,7 @@ import { learnUsualMinutes, remindersAreOver } from '../services/notifications/r
 import { replayReadyTour } from '../navigation/readyTour';
 import { reminderRowState, type NotifPermission } from '../utils/reminderRow';
 import { usePlus } from '../context/PlusContext';
-import { totalWonBack } from '../utils/marksReadiness';
+import { lifetimeMarks } from '../utils/marksReadiness';
 import { BETA_ALL_FREE } from '../constants/beta';
 import { loadEarnedBadgeIds } from '../services/badges/badgeService';
 import { BADGE_CATALOG, BADGE_BY_ID } from '../types/badges';
@@ -284,8 +284,9 @@ export default function SettingsScreen({ navigation }: Props) {
     const subjectIds = new Set(storedSubjects.map((s) => s.id));
     const topics = allTopics.filter((t) => subjectIds.has(t.subjectId));
     setTopicCount(topics.length);
-    setBanked(entries.reduce((n, e) => n + e.earned, 0));
-    setWonBack(totalWonBack({ redoItems }));
+    const marks = lifetimeMarks({ entries, redoItems });
+    setBanked(marks.banked);
+    setWonBack(marks.wonBack);
     setEarnedCount(badgeIds.filter((id) => BADGE_BY_ID.get(id)?.tier !== 'Hidden').length);
     setNotifSettings(ns);
     setUsualMinutes(learnUsualMinutes(activity, new Date()));

@@ -34,6 +34,7 @@ function row(id: string, over: Partial<PaperMarks> = {}): PaperMarks {
     topics: [],
     state: 'shown',
     percent: 42,
+    tried: 71,
     color: '#FAC775',
     mass: 60,
     earned: 25,
@@ -77,7 +78,7 @@ function render(
 }
 
 const a11y = (paper: string, pct: number, when: string) =>
-  `Maths Paper ${paper}, ${pct} percent ready, ${when}. Double tap for details.`;
+  `Maths Paper ${paper}, ${pct} percent ready, getting 71 percent on what you've tried, ${when}. Double tap for details.`;
 
 describe('ReadinessPane', () => {
   it('header: subject without board + board caption; bars: % above, two lines below', () => {
@@ -202,7 +203,7 @@ describe('ReadinessPane', () => {
       onPercentNoteDone: done,
     });
     expect(texts(r)).toContain(
-      "62% = marks you got on the P1 questions you've logged. Recent work counts more.",
+      "62% ready counts how much of P1 you've covered, and how well it went. It goes up as you log more.",
     );
     act(() => {
       r.root.findByProps({ accessibilityLabel: 'Got it. Hide this explanation' }).props.onPress();
@@ -214,7 +215,7 @@ describe('ReadinessPane', () => {
       }).r,
     );
     expect(whole).toContain(
-      "55% = marks you got on the Maths questions you've logged. Recent work counts more.",
+      "55% ready counts how much of Maths you've covered, and how well it went. It goes up as you log more.",
     );
     expect(texts(render([row('p1')]).r).some((x) => x.includes('% ='))).toBe(false);
   });

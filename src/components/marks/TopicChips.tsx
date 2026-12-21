@@ -28,6 +28,8 @@ export function labelsFor(
 type Props = {
   ctx: LogContext;
   row: PaperMarks | null;
+  /** Topics of the questions they did; the rest wait behind "Other topics". */
+  only?: string[];
   selected: string[];
   onToggle: (topicId: string) => void;
 };
@@ -36,15 +38,24 @@ type Props = {
  * The paper's topics as chips. They keep their place when tapped, so a second tap never lands on
  * the wrong one. A long list ("Whole subject") gets a search field and a few suggestions.
  */
-export default function TopicChips({ ctx, row, selected, onToggle }: Props) {
+export default function TopicChips({ ctx, row, only, selected, onToggle }: Props) {
   const { theme } = useTheme();
   const [query, setQuery] = useState('');
+  const [showAll, setShowAll] = useState(false);
   const [fullName, setFullName] = useState<string | null>(null);
   const label = useMemo(() => labelsFor(ctx, row), [ctx, row]);
-  const long = (row?.topics.length ?? 0) > MAX_TOPIC_CHIPS;
+  const short = !!only && !showAll;
+  const long = !short && (row?.topics.length ?? 0) > MAX_TOPIC_CHIPS;
   const base = useMemo(
-    () => (!row ? [] : long ? suggestedTopics(ctx, row) : topicsByRecency(ctx, row)),
-    [ctx, row, long],
+    () =>
+      !row
+        ? []
+        : short
+          ? row.topics.filter((t) => only.includes(t.id))
+          : long
+            ? suggestedTopics(ctx, row)
+            : topicsByRecency(ctx, row),
+    [ctx, row, long, short, only],
   );
 
   const q = query.trim().toLowerCase();
@@ -95,6 +106,7 @@ export default function TopicChips({ ctx, row, selected, onToggle }: Props) {
             onLongPress={() => setFullName(t.name)}
           />
         ))}
+        {short && <Chip label={COPY.otherTopics} onPress={() => setShowAll(true)} />}
       </View>
       {long && !!q && matches.length === 0 && <MText tone="secondary">{COPY.noTopicMatch}</MText>}
       {fullName && (

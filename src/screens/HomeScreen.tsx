@@ -10,7 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../components/ui/Text';
 import { useTheme } from '../context/ThemeContext';
 import { logEvent } from '../services/logging/logEvent';
-import { markPercentNoteSeen, percentNoteSeen } from '../services/storage/readyNotesStorage';
+import { readyNote, readyNoteDone, type ReadyNote } from '../services/storage/readyNotesStorage';
 import { useMarks } from '../components/readiness/useMarks';
 import { glowFor } from '../components/ui/Glow';
 import { HelpButton, RowCard, Screen, ScreenTitle } from '../components/ui/Screen';
@@ -50,8 +50,8 @@ export default function HomeScreen() {
   const { subjects, model, today, bySubject, loaded, loadCount } = useMarks({ withToday: true });
 
   const [weeklyOpen, setWeeklyOpen] = useState(false);
-  /** null until read; true once the "62% = …" line was dismissed on this account. */
-  const [noteSeen, setNoteSeen] = useState<boolean | null>(null);
+  /** The one-time line about the %; null until read. */
+  const [note, setNote] = useState<ReadyNote | null>(null);
 
   const [focused, setFocused] = useState(false);
 
@@ -59,8 +59,8 @@ export default function HomeScreen() {
     useCallback(() => {
       let live = true;
       setFocused(true);
-      void percentNoteSeen().then((seen) => {
-        if (live) setNoteSeen(seen);
+      void readyNote().then((n) => {
+        if (live) setNote(n);
       });
       return () => {
         live = false;
@@ -143,16 +143,16 @@ export default function HomeScreen() {
   const redos = useMemo(() => (model ? redoList(model) : null), [model]);
   const showRedoRow = !!model && model.entries.length > 0 && !!redos;
 
-  // ── "62% = …", once: the first bar (Ready's order) that shows a % ─────────
+  // ── What the % means (or that it changed), once: the first bar (Ready's order) that shows a % ─────────
   const noteRow =
-    noteSeen === false
+    note === 'new' || note === 'changed'
       ? (bySubject
           .flatMap((s) => s.rows)
           .find((r) => !r.hidden && r.state === 'shown' && r.percent != null) ?? null)
       : null;
   const dismissNote = () => {
-    setNoteSeen(true);
-    void markPercentNoteSeen();
+    setNote('done');
+    void readyNoteDone();
   };
 
   // ── Weekly "show someone" card ────────────────────────────────────────────
@@ -314,6 +314,7 @@ export default function HomeScreen() {
                   onPressBar={openPaper}
                   onPressBoard={() => tabNav.navigate('Settings', { screen: 'EditSubjects' })}
                   percentNoteFor={noteRow && noteRow.subjectId === s.subject.id ? noteRow : null}
+                  percentChanged={note === 'changed'}
                   onPercentNoteDone={dismissNote}
                   firstBarRef={s.subject.id === tourSubject ? barRef : undefined}
                   onPressHeader={() =>
