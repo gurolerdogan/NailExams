@@ -379,7 +379,9 @@ export function exampleDraft(ctx: LogContext, start: LogDraft): LogDraft {
   const example: LogDraft = known
     ? withOutOf(ctx, { ...d, questions: formatQuestions([1, 2, 3]) })
     : { ...d, questions: 'Q1–3', outOf: '15', outOfTyped: true };
-  return { ...example, got: String(Math.max(0, Number(example.outOf) - 4)) };
+  const outOf = Number(example.outOf);
+  // Some papers open with 1-mark questions: 2 out of 3 there, never 0.
+  return { ...example, got: String(outOf - Math.min(4, Math.ceil(outOf / 3))) };
 }
 
 /** An existing log, ready to edit. */

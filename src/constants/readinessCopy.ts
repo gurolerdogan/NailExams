@@ -164,6 +164,7 @@ export const TOUR_COPY = {
   count: (at: number, of: number) => `${at} of ${of}`,
   nextStep: 'Next',
   skip: 'Skip',
+  close: 'Close the tour',
   done: 'Got it',
 };
 
