@@ -11,6 +11,7 @@ import { loadRunningPaper, saveRunningPaper } from '../../services/storage/runni
 import { setActiveUserId } from '../../services/storage/userScope';
 import { MATHS } from '../../utils/__tests__/marksFixture';
 
+jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('@react-native-async-storage/async-storage', () =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),

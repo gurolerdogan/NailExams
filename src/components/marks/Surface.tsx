@@ -25,6 +25,9 @@ type Props = {
   /** content = as tall as needed · tall = fixed 92% · full = the whole screen. */
   size: 'content' | 'tall' | 'full';
   onClose: () => void;
+  /** Is there at once, no slide. The tour measures its controls, and on iOS a view that slid in natively
+   * still measures where it started: below the screen. */
+  still?: boolean;
   children: React.ReactNode;
 };
 
@@ -33,29 +36,31 @@ type Props = {
  * a Modal while another one is closing, and these open straight from sheets that are. It also keeps
  * the student on the tab they came from.
  */
-export default function Surface({ size, onClose, children }: Props) {
+export default function Surface({ size, onClose, still = false, children }: Props) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  const slide = useRef(new Animated.Value(height)).current;
+  const slide = useRef(new Animated.Value(still ? 0 : height)).current;
   const close = useRef(onClose);
 
   useEffect(() => {
     close.current = onClose;
   });
   useEffect(() => {
-    Animated.timing(slide, {
-      toValue: 0,
-      duration: SLIDE_MS,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start();
+    if (!still) {
+      Animated.timing(slide, {
+        toValue: 0,
+        duration: SLIDE_MS,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }).start();
+    }
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
       close.current();
       return true;
     });
     return () => back.remove();
-  }, [slide]);
+  }, [slide, still]);
 
   const full = size === 'full';
   const room = height - insets.top;

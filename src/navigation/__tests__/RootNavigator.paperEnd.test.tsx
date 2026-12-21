@@ -6,6 +6,7 @@ import RootNavigator from '../RootNavigator';
 
 const mockNavigate = jest.fn();
 let mockRoute = 'HomeMain';
+jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('../navigationRef', () => ({
   navigationRef: {
     isReady: () => true,

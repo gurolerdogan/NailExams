@@ -94,7 +94,9 @@ topic sessions. Sections below marked "(pre-beta)" describe code and data that a
   it. No analytics event. **Build 14**: after the + it walks through Log marks (`LOG_TOUR_STEPS`) on an example
   sheet: `MarksHost` draws `LogSheet` with `tour={step}` and `exampleDraft()`, which can't be touched, saves nothing
   and logs no event; controls register through `logTourTarget`. `ReadyTour` is mounted above `MarksHost`, and a real
-  sheet (`setSheetOpen`) puts the tour away.
+  sheet (`setSheetOpen`) puts the tour away. **Build 15**: a ✕ at the top right on every step; the card is clamped
+  to the screen; the example sheet is `still` (no slide), because iOS measures a natively animated view where it
+  started (below the screen). The web preview animates in JS and can't show that bug.
 - **Log marks (build 14)**: `KindSwitch` under the paper shows both choices with what they mean (Some questions /
   Whole paper). "Which paper?" closes only on Done, so its Question paper and Mark scheme buttons are seen.
   Dropped marks: "What was it on?" (topics), then "What went wrong?" (`ReasonChips`, 2×2, a second tap clears).

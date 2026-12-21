@@ -592,6 +592,7 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
 
   return (
     <Surface
+      still={!!tour}
       size={
         blocked || step === 'picker'
           ? 'content'
