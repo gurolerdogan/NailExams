@@ -56,6 +56,10 @@ topic sessions. Sections below marked "(pre-beta)" describe code and data that a
   timer is opt-in; `timed` = exam-length paper timer with a hundreds-of-minutes digit, then "Log it".
 - **`constants/beta.ts` `BETA_ALL_FREE`**: the one switch. True → `isPlus` for everyone and Plus promos, paywall
   entry, analytics, badges, level-up and share cards are hidden.
+- **Choosing a timed paper (build 16)**: `components/marks/TimedPaperSheet.tsx` (a Modal) picks the year, or Specimen /
+  School mock (`source`, no series). Opened by Exam detail's "Start a timed paper" and by "Choose another year" on the
+  timer before Start (also for Today's papers; not for "last 3 questions"). `source` travels like `series`: Session
+  params, `NE_RUNNING_PAPER_V1`, the "Time's up" payload, `openLogMarks`.
 - **Reminders**: main reminders name Today's items for the next 3 reminder days
   (`notifications/todayReminder.ts`), then generic copy. Rest days come from `studyDays`. Activity
   (`notifications/activity.ts`) = logs, redo tries, blurts and ratings. Payload is `{ type }` only and a tap

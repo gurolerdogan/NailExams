@@ -12,7 +12,13 @@ import { PAPER_END } from '../../notifications/messages';
 export const PAPER_END_ID = 'ne-paper-end';
 
 /** Enough to open the log if the timer screen is gone by then. Stays on the device. */
-export type TimedPaper = { subjectId: string; paperId: string; series?: string; minutes?: number };
+export type TimedPaper = {
+  subjectId: string;
+  paperId: string;
+  series?: string;
+  source?: 'specimen' | 'mock';
+  minutes?: number;
+};
 
 /** Every arm or cancel makes the ones before it stale (a permission prompt can hold one up). */
 let latest = 0;

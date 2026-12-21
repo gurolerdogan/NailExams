@@ -75,6 +75,11 @@ it('a tap leads back to that paper; a broken payload opens Ready', async () => {
   await armPaperAlarm({ ...paper, minutes: 25 }, inMins(25));
   const { data } = mockPending.get(PAPER_END_ID)!.content;
   expect(resolveTapTarget(data)).toEqual({ kind: 'paperEnd', paper: { ...paper, minutes: 25 } });
+  const mock = { subjectId: 's1', paperId: 'wma11', source: 'mock' };
+  expect(resolveTapTarget({ type: 'paper_end', ...mock })).toEqual({
+    kind: 'paperEnd',
+    paper: mock,
+  });
   expect(resolveTapTarget({ type: 'paper_end' })).toEqual({ kind: 'home' });
   // No new analytics value: notification_opened keeps its approved types.
   expect(tapType(data)).toBe('unknown');

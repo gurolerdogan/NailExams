@@ -25,6 +25,7 @@ import { addMarkEntry } from '../../services/marks/marksService';
 import { registerMarksUi } from '../../navigation/marksLauncher';
 import { endReplay, LOG_TOUR_STEPS, readyTourState } from '../../navigation/readyTour';
 import { logEvent } from '../../services/logging/logEvent';
+import { ALEVEL_TOPIC_CATALOG } from '../../data/gcseTopicCatalog';
 import { getJson } from '../../services/storage/storage';
 import { STORAGE_KEYS } from '../../services/storage/keys';
 import type { Subject, Topic, UserProfile } from '../../types/models';
@@ -457,6 +458,68 @@ describe('Exam detail', () => {
     await press(r, 'Undo');
     expect(await loadMarks()).toHaveLength(1);
     expect(allText(r)).toContain('50%');
+    act(() => r.unmount());
+  });
+});
+
+describe('Start a timed paper', () => {
+  const ial: Subject = {
+    ...maths,
+    name: 'Edexcel International Maths',
+    examLevel: 'A_LEVEL',
+  };
+  beforeEach(async () => {
+    mockParams = { subjectId: 's1', paperId: 'wma11' };
+    await saveSubjects([ial]);
+    await saveTopics(
+      ALEVEL_TOPIC_CATALOG[ial.name].map(([name], i) => ({
+        id: `ial${i}`,
+        subjectId: 's1',
+        name,
+        ...base,
+      })),
+    );
+    await saveProfile({ examLevel: 'A_LEVEL', ...base });
+    await mockAuth.refreshUserData();
+    mockNavigate.mockClear();
+  });
+  const sent = () => mockNavigate.mock.calls.at(-1)![1].params;
+
+  it('asks which year first, on the one we would suggest', async () => {
+    const r = await render(ExamDetailScreen);
+    await press(r, 'Start a timed paper');
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(allText(r)).toEqual(expect.arrayContaining(['Which paper?', 'Oct 2025', 'Jan 2024']));
+    await press(r, 'Go to the timer');
+    expect(sent()).toMatchObject({ mode: 'timed', paperId: 'wma11', series: '2025-10' });
+    act(() => r.unmount());
+  });
+
+  it('takes the chosen year, says which are done, and takes a mock without a year', async () => {
+    await addMarkEntry({
+      subjectId: 's1',
+      paperId: 'wma11',
+      kind: 'paper',
+      source: 'past_paper',
+      series: '2025-10',
+      earned: 50,
+      available: 75,
+      topicTags: [],
+      lostQuestions: [],
+    });
+    const r = await render(ExamDetailScreen);
+    await press(r, 'Start a timed paper');
+    expect(allText(r)).toContain('Oct 2025 · done');
+    await press(r, 'Jan 2024');
+    await press(r, 'Go to the timer');
+    expect(sent()).toMatchObject({ paperId: 'wma11', series: '2024-01', returnTo: 'Home' });
+    expect(allText(r)).not.toContain('Which paper?');
+
+    await press(r, 'Start a timed paper');
+    await press(r, 'School mock');
+    await press(r, 'Go to the timer');
+    expect(sent()).toMatchObject({ source: 'mock' });
+    expect(sent().series).toBeUndefined();
     act(() => r.unmount());
   });
 });

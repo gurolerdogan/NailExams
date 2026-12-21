@@ -5,3 +5,8 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 export function useTopInset(): number {
   return useContext(SafeAreaInsetsContext)?.top ?? 0;
 }
+
+/** Home indicator height, same rule. */
+export function useBottomInset(): number {
+  return useContext(SafeAreaInsetsContext)?.bottom ?? 0;
+}

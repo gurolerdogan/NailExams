@@ -79,7 +79,8 @@ export const LOG_COPY = {
   topicsSub: 'Tap the topic, then say what went wrong. Not sure? Just save.',
   whatWentWrong: 'What went wrong?',
   topicsSubFull: 'One tap and it counts for that topic too. Skip if unsure.',
-  lost: 'marks',
+  /** Next to the − 3 + of a topic: says these are marks they didn't get. */
+  lost: 'missed',
   lostLess: (topic: string) => `One mark less on ${topic}`,
   lostMore: (topic: string) => `One mark more on ${topic}`,
   lostA11y: (topic: string, n: number) => `${topic}: ${marks(n)} dropped`,
@@ -139,6 +140,16 @@ export const LOG_COPY = {
   discardTitle: 'Discard this log?',
   discard: 'Discard',
   keepEditing: 'Keep editing',
+};
+
+/** Picking the year of a timed paper (TimedPaperSheet). */
+export const TIMED_PICK_COPY = {
+  sub: (paper: string) => `${paper}. Pick the year you want to sit.`,
+  done: (year: string) => `${year} · done`,
+  other: 'Not one of these?',
+  toTimer: 'Go to the timer',
+  use: 'Use this one',
+  change: 'Choose another year',
 };
 
 export const TOAST_COPY = {

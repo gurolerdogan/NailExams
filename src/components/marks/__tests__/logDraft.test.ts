@@ -52,6 +52,12 @@ const ctx = (entries: MarkEntry[]): LogContext => ({
 const NOW = at(0);
 const open = (c: LogContext, params: Partial<LogMarksParams> = {}, today?: TodayItem) =>
   newDraft(c, { entryPoint: 'ready', ...params }, { now: NOW, today });
+
+it('a timed mock opens the log as a mock, never as the year we would suggest', () => {
+  const d = open(ctx([]), { subjectId: 'maths', paperId: 'wma13', kind: 'paper', source: 'mock' });
+  expect(d).toMatchObject({ source: 'mock', kind: 'paper' });
+  expect(d.series).toBeUndefined();
+});
 const paper = (c: LogContext, id: string) => c.model.papers.find((x) => x.paper.id === id)!;
 const marks = (over: Partial<LogDraft>): LogDraft => ({
   ...EMPTY_DRAFT,
