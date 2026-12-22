@@ -17,7 +17,7 @@ export const EVIDENCE_SOURCES: readonly EvidenceSource[] = [
 /** Quick log: one topic the questions covered, and the marks dropped on it. */
 export type TopicTag = { topicId: string; lost: number; reason?: LostReason };
 
-/** Whole paper: one question with dropped marks. Keep `id` stable across edits (redo items use it). */
+/** One question with dropped marks. Keep `id` stable across edits (redo items use it). */
 export type LostQuestion = {
   id: string;
   /** "6", "6b" (≤ 6 chars). */
@@ -45,9 +45,9 @@ export type MarkEntry = {
   available: number;
   /** Whole paper only. */
   timed?: boolean;
-  /** Quick log: covered topics (+ lost marks). [] for a whole paper. */
+  /** Quick log: covered topics (+ lost marks). [] for a whole paper, and when `lostQuestions` says it. */
   topicTags: TopicTag[];
-  /** Whole-paper rows. [] for a quick log. */
+  /** Whole-paper rows, and quick logs on papers whose questions are labelled (build 18). Else []. */
   lostQuestions: LostQuestion[];
   /** When the work was done (default = save time). */
   ts: number;
@@ -65,7 +65,7 @@ export type RedoReason = Exclude<LostReason, 'time'> | 'unknown';
 export type RedoItem = {
   id: string;
   entryId: string;
-  /** Whole-paper row; absent = the quick-log chunk. */
+  /** The question it is for; absent = marks of a quick log that aren't on a question. */
   lostQuestionId?: string;
   subjectId: string;
   paperId: string;

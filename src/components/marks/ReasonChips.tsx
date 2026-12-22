@@ -16,19 +16,19 @@ const ICON: Record<LostReason, React.ComponentProps<typeof Ionicons>['name']> = 
 
 type Props = {
   value?: LostReason;
-  /** For VoiceOver, when several topics are on screen. */
-  topic?: string;
+  /** "Q4", "Trigonometry": which one this is about, when several are picked. */
+  of?: string;
   onPick: (reason: LostReason) => void;
 };
 
 /** "What went wrong?" and its four answers, two by two. A second tap takes the answer back. */
-export default function ReasonChips({ value, topic, onPick }: Props) {
+export default function ReasonChips({ value, of, onPick }: Props) {
   const { theme } = useTheme();
   const c = theme.colors;
   return (
     <View>
       <MText bold style={styles.question}>
-        {COPY.whatWentWrong}
+        {of ? COPY.whatWentWrongOn(of) : COPY.whatWentWrong}
       </MText>
       <View style={styles.reasons}>
         {LOST_REASONS.map((r) => {
@@ -40,7 +40,7 @@ export default function ReasonChips({ value, topic, onPick }: Props) {
               onPress={() => onPick(r)}
               accessibilityRole="button"
               accessibilityState={{ selected: on }}
-              accessibilityLabel={topic ? `${topic}: ${REASON_LABEL[r]}` : REASON_LABEL[r]}
+              accessibilityLabel={of ? `${of}: ${REASON_LABEL[r]}` : REASON_LABEL[r]}
               style={({ pressed }) => [
                 styles.reason,
                 {

@@ -93,7 +93,12 @@ it('time ran out meanwhile → log it', async () => {
   await offerRunningPaper();
   expect(alert.mock.calls[0][0]).toBe("Maths P1: time's up");
   await choose('Log it');
-  expect(mockOpenLog).toHaveBeenCalledWith({ ...paper, entryPoint: 'today', kind: 'paper' });
+  expect(mockOpenLog).toHaveBeenCalledWith({
+    ...paper,
+    entryPoint: 'today',
+    kind: 'paper',
+    timed: true,
+  });
   expect(await loadRunningPaper()).toBeNull();
 });
 

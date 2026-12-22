@@ -108,7 +108,7 @@ function timedDue(params: {
 /** "Ran out of time" rows and tags: one note each, derived from the logs (§3.1). */
 function timingNotes(model: MarksModel, paper: PaperMarks): number[] {
   return entriesOn(model, paper).flatMap((e) =>
-    (e.kind === 'quick' ? e.topicTags : e.lostQuestions)
+    [...e.topicTags, ...e.lostQuestions]
       .filter((x) => x.reason === 'time' && x.lost > 0)
       .map(() => e.ts),
   );

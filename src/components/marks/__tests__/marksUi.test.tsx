@@ -158,45 +158,77 @@ describe('questions logged before', () => {
   it('a second go banks nothing twice: only the extra marks, as won back', async () => {
     await seed([old]);
     await start('Q1–5');
-    tap('3', '0', 'Save · 30/33');
+    tap('3', '0', 'Next');
     expect(texts()).toEqual(
-      expect.arrayContaining(["You've logged these before", 'Q1–5 on 12 Dec: 26/33']),
+      expect.arrayContaining(['Did you do Q1–5 again?', 'Last time: Q1–5, 12 Dec, 26/33']),
     );
-    expect(await loadMarks()).toHaveLength(1);
-    choose('I did them again');
+    choose('Yes, a second go');
+    tap('Save · 30/33');
     await settle();
     expect(await loadMarks()).toHaveLength(2);
-    expect(texts()[0]).toBe('Won back 4 marks. What you dropped is on your redo list.');
+    expect(texts()[0]).toBe(
+      'Won back 4 marks on Maths P1 Oct 2025. What you dropped is on your redo list.',
+    );
   });
 
-  it('the same work opens the old log, and saving it adds nothing new', async () => {
+  it('fixing the old log keeps the score just typed, and adds nothing new', async () => {
     await seed([old]);
     await start('Q1–5');
-    tap('3', '0', 'Next');
-    choose("It's the same work");
-    expect(texts()).toContain('Edit log');
-    tap('2', '8', 'Save · 28/33');
+    tap('2', '8', 'Next');
+    expect(texts()).toContain('26/33 becomes 28/33.');
+    choose("No, I'm fixing my old log");
+    expect(texts()).toContain('What was it on?'); // it was split by topic, so it still is
+    tap('Save · 28/33');
     await settle();
-    expect(await loadMarks()).toMatchObject([{ id: 'old', earned: 28 }]);
+    expect(await loadMarks()).toMatchObject([
+      { id: 'old', ts: old.ts, earned: 28, topicTags: [{ topicId: P1[8].id, lost: 4 }] },
+    ]);
+  });
+
+  it('only part of the old log typed: says that opening it drops these marks', async () => {
+    await seed([old]);
+    await start('Q5–6');
+    tap('1', '0', 'Next');
+    expect(texts()).toEqual(
+      expect.arrayContaining([
+        'Did you do some of these again?',
+        "Opens your old log. The marks you just typed won't be saved.",
+      ]),
+    );
+    choose("No, I'm fixing my old log");
+    expect(texts()).toContain('Edit log');
+    expect(onScreen('Marks you got: 26')).toBe(true);
   });
 
   it('the same work, now as a whole paper: it takes the place of the first questions', async () => {
     await seed([old]);
     await start('', 'paper');
-    tap('5', '2', 'Save · 52/75');
-    expect(texts()).toContain("You've logged some of these before");
-    choose("It's the same work");
+    tap('5', '2', 'Next');
+    expect(texts()).toEqual(
+      expect.arrayContaining(['Did you do some of these again?', 'This replaces your old log.']),
+    );
+    choose("No, I'm fixing my old log");
+    tap('Save · 52/75');
     await settle();
     expect(await loadMarks()).toMatchObject([{ id: 'old', kind: 'paper', earned: 52 }]);
     expect(texts()).toEqual(['Log updated.']);
   });
 
-  it('or straight to the redo list, when something waits there', async () => {
+  it('or straight to the redo list, but only once something is due there', async () => {
     const item = { ...Q6, entryId: 'old', paperId: 'wma11', lostQuestionId: undefined };
-    await seed([old], [item]);
+    await seed([old], [{ ...item, dueDate: '2026-12-15' }]);
     await start('Q2–3');
     tap('8', 'Next');
-    choose('Redo just the ones I dropped');
+    expect(texts()).not.toContain('I only redid the ones I dropped');
+    act(() => expect(host.current!.makeWay()).toBe(false));
+    act(() => r.unmount());
+    act(() => {
+      r = TestRenderer.create(<MarksHost ref={host} />);
+    });
+    await seed([old], [{ ...item, dueDate: '2026-12-12' }]);
+    await start('Q2–3');
+    tap('8', 'Next');
+    choose('I only redid the ones I dropped');
     await settle();
     expect(texts()).toContain('Redo list · Maths · P1');
     expect(await loadMarks()).toHaveLength(1);
@@ -205,19 +237,69 @@ describe('questions logged before', () => {
   it('new questions, another year and a school mock are never asked about', async () => {
     await seed([old]);
     await start('Q6–7');
-    tap('1', '0', 'Save · 10/18');
+    tap('1', '0', 'Next', 'Save · 10/18');
     await settle();
     expect(await loadMarks()).toHaveLength(2);
   });
+});
 
-  it('only lists the topics of the ticked questions, with the rest one tap away', async () => {
+describe('which questions lost marks (labelled papers, build 18)', () => {
+  const start = (questions: string) =>
+    open({ subjectId: 'maths', paperId: 'wma11', series: '2025-10', questions });
+
+  it('asks for questions, fills in their topics, and makes a redo for each', async () => {
     await seed([]);
-    await start('Q3–4');
-    tap('8', 'Next');
-    const chips = () => P1.filter((t) => onScreen(t.name)).length;
-    expect(chips()).toBe(3); // triangles, indices, equations
-    tap('Other topics');
-    expect(chips()).toBe(P1.length);
+    await start('Q1–5');
+    tap('2', '6', 'Next');
+    expect(texts()).toEqual(
+      expect.arrayContaining(['You dropped 7 marks', 'Which questions did you drop marks on?']),
+    );
+    tap('Question 3, 5 marks', 'Silly mistake');
+    expect(texts()).toContain('2 left to place. Not sure? Just save.');
+    tap('Question 4, 7 marks', 'One mark more on Q3'); // nothing left over: stays 4 and 3
+    expect(texts()).toEqual(expect.arrayContaining(['−4', '−3']));
+    expect(texts()).toContain('Q4: which topic? (optional)');
+    tap("Q4: Didn't know how", 'Save · 26/33');
+    await settle();
+    const [saved] = await loadMarks();
+    expect(saved.topicTags).toEqual([]);
+    expect(saved.lostQuestions).toMatchObject([
+      { q: '3', lost: 4, outOf: 5, reason: 'careless', topicId: expect.any(String) },
+      { q: '4', lost: 3, outOf: 7, reason: 'didnt_know' },
+    ]);
+    expect((await loadRedoItems()).map((i) => [i.label, i.lostAtLog, i.outOf])).toEqual([
+      ['Q3', 4, 5],
+      ['Q4', 3, 7],
+    ]);
+    expect(texts()[0]).toBe(
+      'Banked 26 marks on Maths P1 Oct 2025. The 7 you dropped are on your redo list.',
+    );
+    expect(events('marks_logged')[0]).toMatchObject({ kind: 'quick', reasons_tagged: 2 });
+  });
+
+  it('marks not put on a question still come back, on a card of their own', async () => {
+    await seed([]);
+    await start('Q1–5');
+    tap('2', '6', 'Next', 'Question 3, 5 marks', 'Save · 26/33');
+    await settle();
+    expect((await loadRedoItems()).map((i) => [i.label, i.lostAtLog])).toEqual([
+      ['Q3', 5],
+      ['2 other marks you dropped', 2],
+    ]);
+  });
+
+  it('can be skipped, and full marks never ask', async () => {
+    await seed([]);
+    await start('Q1–5');
+    tap('2', '6', 'Next', 'Save · 26/33');
+    await settle();
+    expect((await loadRedoItems()).map((i) => i.label)).toEqual(['Q1–5']);
+    await start('Q6–7');
+    tap('All 18 marks');
+    expect(onScreen('Add a topic')).toBe(false);
+    tap('Save · full marks');
+    await settle();
+    expect(texts()[0]).toBe('Full marks. Banked 18 on Maths P1 Oct 2025.');
   });
 });
 
@@ -228,7 +310,7 @@ describe('quick log', () => {
     expect(texts()).toContain('Maths · P3 · Jun 2024');
     tap('1', '8', 'Next field', '2', '6', 'Next');
     expect(texts()).toContain('You dropped 8 marks');
-    tap(full(CHAIN), `${CHAIN_CHIP}: Silly mistake`, 'Save · 18/26');
+    tap(full(CHAIN), 'Silly mistake', 'Save · 18/26');
     expect(taps).toBe(9);
     await settle();
 
@@ -242,7 +324,10 @@ describe('quick log', () => {
       topicTags: [{ topicId: CHAIN, lost: 8, reason: 'careless' }],
     });
     expect(await loadRedoItems()).toMatchObject([{ entryId: saved.id, outOf: 8, lostAtLog: 8 }]);
-    expect(texts()).toEqual(['Banked 18 marks. The 8 you dropped are on your redo list.', 'Undo']);
+    expect(texts()).toEqual([
+      'Banked 18 marks on Maths P3 Jun 2024. The 8 you dropped are on your redo list.',
+      'Undo',
+    ]);
     expect(events('marks_logged')).toEqual([
       expect.objectContaining({ kind: 'quick', topics_tagged: 1, entry_point: 'ready' }),
     ]);
@@ -252,17 +337,28 @@ describe('quick log', () => {
     await settle();
     expect(await loadMarks()).toHaveLength(2);
     expect(await loadRedoItems()).toEqual([]);
-    expect(texts()).toEqual(['Log removed.']);
+    // Back in the sheet as it was, to put right and save again.
+    expect(texts()).toContain('Maths · P3 · Jun 2024');
+    expect(onScreen('Marks you got: 18')).toBe(true);
+    expect(host.current!.makeWay()).toBe(false);
+    tap('Marks you got: 18', '1', '9', 'Next', 'Save · 19/26');
+    await settle();
+    expect((await loadMarks())[2]).toMatchObject({
+      earned: 19,
+      topicTags: [{ topicId: CHAIN, lost: 7, reason: 'careless' }],
+    });
   });
 
   it('ticking questions fills "out of": two ticks, the marks, save', async () => {
     await seed([A, { ...B, questions: 'Q1–2', createdAt: at(0) }]);
     await open();
     expect(r.root.findAllByType(TextInput)).toHaveLength(0); // nothing to type
-    expect(texts()).toContain('Tap the questions you did');
+    expect(texts()).toContain('Tap the questions you did (Q1–Q9)');
     tap('Question 4, 9 marks', 'Question 5, 10 marks');
-    expect(texts()).toContain('2 questions · 19 marks');
-    tap('1', '2', 'Next field'); // straight to the topics: "out of" is known
+    expect(texts()).toContain('2 of 9 questions · 19 marks');
+    tap('1', '2');
+    expect(onScreen('Next field')).toBe(false);
+    tap('Next'); // straight to the topics: "out of" is known
     expect(texts()).toContain('You dropped 7 marks');
     tap('Save · 12/19');
     await settle();
@@ -275,10 +371,12 @@ describe('quick log', () => {
     expect((await loadRedoItems())[0].label).toBe('Q4–5');
   });
 
-  it('can be saved straight after the marks, and a double tap saves once', async () => {
+  it('one button after the marks, and a double tap saves once', async () => {
     await seed([A, { ...B, createdAt: at(0) }]);
     await open();
     tap('1', '8', 'Next field', '2', '6');
+    expect(onScreen('Save · 18/26')).toBe(false);
+    tap('Next');
     act(() => {
       const save = button('Save · 18/26').props.onPress;
       save();
@@ -296,7 +394,7 @@ describe('quick log', () => {
     await settle();
     expect((await loadMarks())[1].topicTags).toEqual([{ topicId: MOMENTS, lost: 0 }]);
     expect(await loadRedoItems()).toEqual([]);
-    expect(texts()[0]).toBe('Full marks. Banked 12.');
+    expect(texts()[0]).toBe('Full marks. Banked 12 on Maths M1 Oct 2025.');
   });
 
   it('full marks offer one optional topic', async () => {
@@ -310,16 +408,16 @@ describe('quick log', () => {
   it('says what is wrong instead of saving, and recovers', async () => {
     await seed([A, { ...B, createdAt: at(0) }]);
     await open();
-    tap('Save');
+    tap('Next');
     expect(texts()).toContain('Put in what you got and what it was out of.');
-    tap('1', '8', 'Next field', '2', 'Save');
-    expect(texts()).toContain("That's more than the question was worth.");
-    tap('Delete', '0', 'Save');
+    tap('1', '8', 'Next field', '2', 'Next');
+    expect(texts()).toContain("That's more than 2.");
+    tap('Delete', '0', 'Next');
     expect(texts()).toContain('Out of needs to be at least 1.');
-    tap('3', '0', '0', 'Save');
+    tap('3', '0', '0', 'Next');
     expect(texts()).toContain('Out of can be 200 at most.');
     expect(await loadMarks()).toHaveLength(2);
-    tap('Delete', 'Save · 18/30');
+    tap('Delete', 'Next', 'Save · 18/30');
     await settle();
     expect(await loadMarks()).toHaveLength(3);
   });
@@ -333,7 +431,10 @@ describe('quick log', () => {
     )[0].props.accessibilityLabel;
     tap(less);
     expect(texts()).toContain("1 mark not tagged. That's fine.");
-    tap(`One mark more on ${CHAIN_CHIP}`, 'Save · 18/26');
+    tap(`One mark more on ${CHAIN_CHIP}`);
+    // Only the last topic tapped asks what went wrong; the other one is a tap away.
+    expect(texts().filter((t) => /what went wrong\? \(optional\)$/i.test(t))).toHaveLength(1);
+    tap('Save · 18/26');
     await settle();
     expect((await loadMarks())[2].topicTags).toEqual([
       { topicId: CHAIN, lost: 5 },
@@ -345,12 +446,18 @@ describe('quick log', () => {
     await seed([A, { ...B, createdAt: at(0) }]);
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     await open();
-    tap('Maths · P3 · Jun 2024. Double tap to change the paper.', 'Mechanics 1', 'Oct 2025');
-    // Build 14: still in the picker, with that year's paper and mark scheme. Only Done moves on.
+    const change = 'Maths · P3 · Jun 2024. Double tap to change the paper.';
+    tap(change);
     expect(texts()).toContain('Which paper?');
+    tap('Close'); // a tap outside: back to the log, not out of it
+    expect(texts()).toContain('Maths · P3 · Jun 2024');
+    tap(change, 'Back', change, 'Maths, Mechanics 1', 'Oct 2025');
+    // Build 14: still on the years, with that year's paper and mark scheme. Only Done moves on.
+    expect(texts()).toContain('Maths M1: which year?');
     expect(onScreen('Open the Oct 2025 paper ↗')).toBe(true);
     expect(onScreen('Mark scheme ↗')).toBe(true);
-    tap('Jan 2026', 'Done');
+    expect(onScreen('Jan 2026')).toBe(false); // no paper to open for it
+    tap('Other years', 'Jan 2026', 'Done');
     expect(texts()).toContain('Maths · M1 · Jan 2026');
     tap('5', 'Close');
     expect(host.current!.makeWay()).toBe(false); // never loses a half-typed log
@@ -364,13 +471,30 @@ describe('quick log', () => {
   it('starts in the picker when there is no paper to assume', async () => {
     await seed([]);
     await savePlanConfig({ ...(await loadPlanConfig()), studyDays: [0] }); // a rest day today
+    await saveProfile({ examLevel: 'A_LEVEL', examDates: [], createdAt: 0, updatedAt: 0 });
     await open();
     expect(texts()).toContain('Which paper?');
-    expect(texts()).not.toContain('Which year');
-    tap('Pure Mathematics 3');
-    expect(texts()).toContain('Which year');
+    expect(onScreen('Back')).toBe(false); // nothing to go back to yet
+    tap('Maths, Pure Mathematics 3');
+    expect(texts()).toContain('Maths P3: which year?');
     expect(button('Oct 2025').props.accessibilityState.selected).toBe(true); // a year old
+    tap('Other years');
     expect(onScreen('Jun 2026')).toBe(true); // newer ones can still be picked
+  });
+
+  it('with an exam date and nothing else to go on, starts on that paper', async () => {
+    await seed([]);
+    await savePlanConfig({ ...(await loadPlanConfig()), studyDays: [0] });
+    await open();
+    expect(texts()).toContain('Maths · P3 · Oct 2025');
+  });
+
+  it('no subjects: a button instead of a dead end', async () => {
+    await seed([], [], []);
+    await open();
+    expect(texts()).toEqual(['Log marks', 'Add a subject to log your marks.', 'Add subjects']);
+    tap('Add subjects');
+    expect(texts()).toEqual([]);
   });
 
   it('edits a log in place, without a new log event', async () => {
@@ -378,7 +502,7 @@ describe('quick log', () => {
     await open({ entryId: 'B' });
     expect(texts()).toContain('Edit log');
     expect(onScreen('Log a whole paper. You did all of it.')).toBe(false);
-    tap('2', '0', 'Save · 20/26');
+    tap('2', '0', 'Next', 'Save · 20/26');
     await settle();
     const logs = await loadMarks();
     expect(logs).toHaveLength(2);
@@ -394,24 +518,28 @@ describe('whole paper', () => {
     await open({ subjectId: 'maths', paperId: 'wma13', series: '2024-01', kind: 'paper' });
     expect(onScreen('Out of: 75')).toBe(true);
     tap('5', '2');
+    expect(onScreen('Question 6')).toBe(false); // the total first
+    tap('Next');
+    expect(texts()).toEqual(
+      expect.arrayContaining(['You dropped 23 marks', 'Which questions did you drop marks on?']),
+    );
+    expect(texts().join()).not.toContain('Timed?');
+    expect(onScreen('Add another question, like 6b')).toBe(false); // we have all of them
     // Jan 2024, Q6 is worth 7: already filled in.
-    expect(texts()).toContain('You dropped 23 marks. On which questions?');
     tap('Question 6');
     expect(texts()).toContain('Q6 · 7 marks');
     expect(onScreen('8 marks dropped')).toBe(false); // it was worth 7
     tap('Done'); // nothing picked yet: says so, stays
     expect(texts()).toContain('Put in how many marks you dropped.');
     tap('7 marks dropped', full(CHAIN), "Didn't know how", 'Done');
-    expect(texts()).toContain(`Q6 lost 7 of 7 · ${CHAIN_CHIP} · Didn't know how`);
-    expect(texts()).toContain("That's 7 of the 23 marks you dropped. You can save any time.");
+    expect(texts()).toContain(`Q6 dropped 7 of 7 · ${CHAIN_CHIP} · Didn't know how`);
+    expect(texts()).toContain('16 left to place. Not sure? Just save.');
     expect(onScreen('Question 6, added')).toBe(true);
-    tap('Question 9', '6 marks dropped', 'Ran out of time', 'Done');
-    tap('Add another question, like 6b');
-    type('Q6');
-    tap('Next');
-    expect(texts()).toContain('Q6 is already on the list.');
-    type('3b');
-    tap('Next', '2', 'Done', 'Timed? Yes, full time', 'Save · 52/75');
+    // Straight from one question to the next, without Done.
+    tap('Question 9', '6 marks dropped', 'Ran out of time', 'Question 3', '2 marks dropped');
+    tap('Question 9, added');
+    expect(texts()).toContain('Q9 · 8 marks');
+    tap('Done', 'Save · 52/75');
     await settle();
 
     const saved = (await loadMarks())[1];
@@ -420,24 +548,46 @@ describe('whole paper', () => {
       series: '2024-01',
       earned: 52,
       available: 75,
-      timed: true,
       topicTags: [],
     });
+    expect(saved.timed).toBeUndefined();
     expect(saved.lostQuestions.map((q) => [q.q, q.lost, q.outOf, q.reason])).toEqual([
-      ['3b', 2, undefined, undefined],
+      ['3', 2, 7, undefined],
       ['6', 7, 7, 'didnt_know'],
       ['9', 6, 8, 'time'],
     ]);
+    expect((await loadRedoItems()).map((i) => i.label)).toEqual(['Q3', 'Q6']);
+    expect(texts()[0]).toBe('Banked 52 marks on Maths P3 Jan 2024. 2 questions on your redo list.');
+    expect(events('marks_logged')[0]).toMatchObject({ kind: 'paper', timed: false });
+  });
+
+  it('knows it was timed when it comes from our own timer', async () => {
+    await seed([]);
+    await open({ subjectId: 'maths', paperId: 'wma13', kind: 'paper', timed: true });
+    tap('6', '0', 'Next', 'Save · 60/75');
+    await settle();
+    expect((await loadMarks())[0].timed).toBe(true);
+  });
+
+  it('a paper we do not have can still add "6b"', async () => {
+    await seed([]);
+    await open({ subjectId: 'maths', paperId: 'wma13', kind: 'paper', source: 'mock' });
+    tap('6', '0', 'Next', 'Question 6', '4', 'Done', 'Add another question, like 6b');
+    type('Q6');
+    tap('Next');
+    expect(texts()).toContain('Q6 is already on the list.');
+    type('3b');
+    tap('Next', '2', 'Done', 'Save · 60/75');
+    await settle();
     expect((await loadRedoItems()).map((i) => i.label)).toEqual(['Q3b', 'Q6']);
-    expect(texts()[0]).toBe('Banked 52 marks. 2 questions on your redo list.');
-    expect(events('marks_logged')[0]).toMatchObject({ kind: 'paper', timed: true });
   });
 
   it('the total alone is enough, and switching keeps what was typed', async () => {
     await seed([A, { ...B, createdAt: at(0) }]);
     await open();
-    tap('6', '0', 'Log a whole paper. You did all of it.', 'Save · 60/75');
-    choose('I did them again'); // Q4–7 of this paper are in B already
+    tap('6', '0', 'Log a whole paper. You did all of it.', 'Next');
+    choose('Yes, a second go'); // Q4–7 of this paper are in B already
+    tap('Save · 60/75');
     await settle();
     expect((await loadMarks())[2]).toMatchObject({ kind: 'paper', earned: 60, lostQuestions: [] });
   });
@@ -483,7 +633,7 @@ describe('"Whole subject" paper', () => {
     await seed([], [], [HISTORY]);
     await open({ subjectId: 'history', paperId: 'all', kind: 'paper' });
     expect(onScreen('Out of: empty')).toBe(true);
-    tap('6', '0', 'Next field', '8', '0', 'Question 12', '4', 'Done', 'Save · 60/80');
+    tap('6', '0', 'Next field', '8', '0', 'Next', 'Question 12', '4', 'Done', 'Save · 60/80');
     await settle();
     expect(await loadRedoItems()).toMatchObject([{ label: 'Q12', paperId: 'all', outOf: 4 }]);
   });
@@ -503,7 +653,7 @@ describe('redo list', () => {
       expect.arrayContaining([
         'Ready to redo: 1',
         title,
-        "Lost 7 of 9 · Didn't know how",
+        "Dropped 7 of 9 · Didn't know how",
         expect.stringMatching(new RegExp(`^${CHAIN_CHIP} · logged \\w{3} \\d`)),
         'Redo 1 of 3',
       ]),
@@ -531,7 +681,7 @@ describe('redo list', () => {
   it('partly done goes back to the start', async () => {
     await list({ step: 1 });
     tap(`Dropped some: ${title}`, '1', '0', 'Save');
-    expect(texts()).toContain("That's more than the question was worth.");
+    expect(texts()).toContain("That's more than 9.");
     tap('Delete', 'Delete', '5', 'Save · 5/9');
     await settle();
     expect(await loadRedoItems()).toMatchObject([
@@ -559,7 +709,7 @@ describe('redo list', () => {
     expect(texts()).toEqual(
       expect.arrayContaining([
         'Maths · P3 · Jan 2024 · 3 marks you dropped',
-        "Lost 3 marks · Didn't know how",
+        "Dropped 3 marks · Didn't know how",
         'Redo only the questions you dropped these on.',
       ]),
     );
@@ -609,7 +759,9 @@ it('goes through the main steps: log, topics, whole paper, redo list', async () 
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   await open();
   tap('1', 'Next field', '9', 'Next', full(CHAIN), 'Back', 'Log a whole paper. You did all of it.');
-  expect(texts()).toContain('You dropped 8 marks. On which questions?');
+  tap('Next');
+  choose('Yes, a second go');
+  expect(texts()).toContain('Which questions did you drop marks on?');
   tap('Close');
   act(() => alert.mock.calls[0][2]![1].onPress!());
   act(() => openRedoList());
@@ -625,9 +777,11 @@ describe("the tour's example sheet (build 14)", () => {
     act(() => setLogTour('logPaper'));
     await settle();
     expect(texts()).toEqual(expect.arrayContaining(['Log marks', 'You did all of it']));
-    expect(texts().some((t) => /^3 questions · \d+ marks$/.test(t))).toBe(true);
+    expect(texts().some((t) => /^3 of \d+ questions · \d+ marks$/.test(t))).toBe(true);
     act(() => setLogTour('logTopics'));
-    expect(texts()).toEqual(expect.arrayContaining(['You dropped 4 marks', 'What went wrong?']));
+    expect(texts()).toEqual(
+      expect.arrayContaining(['You dropped 4 marks', 'What went wrong? (optional)']),
+    );
     act(() => expect(host.current!.makeWay()).toBe(true)); // a notification tap is never held up by it
     act(() => setLogTour(null));
     expect(texts()).toEqual([]);

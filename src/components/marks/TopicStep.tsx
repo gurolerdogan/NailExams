@@ -1,5 +1,5 @@
-import React, { useMemo, useRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { useTheme } from '../../context/ThemeContext';
 import { LOG_COPY as COPY } from '../../constants/marksCopy';
@@ -16,9 +16,10 @@ import {
   type LogDraft,
 } from './logDraft';
 import { logTourTarget } from '../../navigation/readyTour';
+import LostLines from './LostLines';
 import ReasonChips from './ReasonChips';
 import TopicChips, { labelsFor } from './TopicChips';
-import { Button, FIXED_SCALE, MText } from './ui';
+import { Button, MText } from './ui';
 
 type Props = {
   ctx: LogContext;
@@ -32,19 +33,21 @@ type Props = {
 };
 
 /**
- * Where the marks went. Topics on top; the picked ones sit right above Save, so topic, reason and
- * Save are all in thumb reach.
+ * Where the marks went, on papers whose questions we haven't labelled. Topics on top; the picked ones
+ * sit right above Save, one line each, with the reasons of the last one tapped.
  */
 export default function TopicStep({ ctx, draft, onChange, saveLabel, onSave, error, tour }: Props) {
   const { theme } = useTheme();
-  const picked = useRef<ScrollView>(null);
+  const [chosen, setChosen] = useState<string | null>(null);
   const row = rowOf(ctx, draft);
   const label = useMemo(() => labelsFor(ctx, row), [ctx, row]);
   const only = useMemo(() => draftTopicIds(ctx, draft), [ctx, draft]);
   const dropped = droppedMarks(draft);
   const split = splitLost(draft);
   const untagged = untaggedMarks(draft);
-  const showSteppers = dropped > 0 && (draft.tags.length > 1 || !!draft.manual);
+  const { tags } = draft;
+  const share = tags.length > 1 || !!draft.manual;
+  const active = tags.find((t) => t.topicId === chosen) ?? tags[tags.length - 1];
 
   return (
     <>
@@ -61,53 +64,43 @@ export default function TopicStep({ ctx, draft, onChange, saveLabel, onSave, err
           ctx={ctx}
           row={row}
           only={only}
-          selected={draft.tags.map((t) => t.topicId)}
-          onToggle={(id) => onChange((d) => toggleTopic(d, id))}
+          selected={tags.map((t) => t.topicId)}
+          onToggle={(id) => {
+            setChosen(id);
+            onChange((d) => toggleTopic(d, id));
+          }}
         />
       </ScrollView>
 
-      {dropped > 0 && draft.tags.length > 0 && (
+      {dropped > 0 && active && (
         <ScrollView
-          ref={picked}
           style={[styles.picked, { borderTopColor: theme.colors.cardBorder }]}
           keyboardShouldPersistTaps="handled"
-          onContentSizeChange={() => picked.current?.scrollToEnd({ animated: false })}
         >
-          {draft.tags.map((t) => {
-            const name = label(t.topicId);
-            return (
-              <View
-                key={t.topicId}
-                ref={tour ? logTourTarget.logTopics : undefined}
-                collapsable={false}
-                style={styles.card}
-              >
-                <View style={styles.cardTop}>
-                  <MText bold numberOfLines={1} style={styles.cardName}>
-                    {name}
-                  </MText>
-                  {showSteppers && (
-                    <Stepper
-                      value={split[t.topicId]}
-                      topic={name}
-                      canAdd={untagged > 0}
-                      onStep={(by) => onChange((d) => stepTopic(d, t.topicId, by))}
-                    />
-                  )}
-                </View>
-                <ReasonChips
-                  value={t.reason}
-                  topic={name}
-                  onPick={(r) => onChange((d) => setTopicReason(d, t.topicId, r))}
-                />
-              </View>
-            );
-          })}
-          {untagged > 0 && (
-            <MText tone="secondary" style={styles.sub}>
-              {COPY.untagged(untagged)}
-            </MText>
-          )}
+          <View ref={tour ? logTourTarget.logTopics : undefined} collapsable={false}>
+            <LostLines
+              lines={tags.map((t) => ({
+                key: t.topicId,
+                name: label(t.topicId),
+                reason: t.reason,
+                lost: split[t.topicId],
+                canAdd: untagged > 0,
+              }))}
+              active={active.topicId}
+              onActive={setChosen}
+              onStep={share ? (id, by) => onChange((d) => stepTopic(d, id, by)) : undefined}
+            />
+            {untagged > 0 && (
+              <MText tone="secondary" style={styles.sub}>
+                {COPY.untagged(untagged)}
+              </MText>
+            )}
+            <ReasonChips
+              value={active.reason}
+              of={tags.length > 1 ? label(active.topicId) : undefined}
+              onPick={(r) => onChange((d) => setTopicReason(d, active.topicId, r))}
+            />
+          </View>
         </ScrollView>
       )}
 
@@ -121,56 +114,6 @@ export default function TopicStep({ ctx, draft, onChange, saveLabel, onSave, err
   );
 }
 
-function Stepper({
-  value,
-  topic,
-  canAdd,
-  onStep,
-}: {
-  value: number;
-  topic: string;
-  canAdd: boolean;
-  onStep: (by: 1 | -1) => void;
-}) {
-  const { theme } = useTheme();
-  const button = (by: 1 | -1, enabled: boolean) => (
-    <Pressable
-      onPress={() => onStep(by)}
-      disabled={!enabled}
-      hitSlop={4}
-      accessibilityRole="button"
-      accessibilityLabel={by > 0 ? COPY.lostMore(topic) : COPY.lostLess(topic)}
-      accessibilityState={{ disabled: !enabled }}
-      style={[
-        styles.step,
-        { borderColor: theme.colors.textSecondary, borderRadius: theme.radii.input },
-        !enabled && styles.off,
-      ]}
-    >
-      <MText bold maxFontSizeMultiplier={FIXED_SCALE} style={styles.stepText}>
-        {by > 0 ? '+' : '−'}
-      </MText>
-    </Pressable>
-  );
-  return (
-    <View style={styles.stepper}>
-      <MText tone="secondary" maxFontSizeMultiplier={FIXED_SCALE} style={styles.lost}>
-        {COPY.lost}
-      </MText>
-      {button(-1, value > 0)}
-      <MText
-        bold
-        maxFontSizeMultiplier={FIXED_SCALE}
-        accessibilityLabel={COPY.lostA11y(topic, value)}
-        style={styles.lostValue}
-      >
-        {value}
-      </MText>
-      {button(1, canAdd)}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   topics: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
   question: { fontSize: 17, marginTop: 2 },
@@ -178,17 +121,8 @@ const styles = StyleSheet.create({
   picked: {
     flexGrow: 0,
     flexShrink: 1,
-    maxHeight: '50%',
+    maxHeight: '58%',
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  card: { paddingTop: 8 },
-  cardTop: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 30 },
-  cardName: { flex: 1, fontSize: 15 },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  step: { width: 40, height: 40, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  stepText: { fontSize: 18 },
-  off: { opacity: 0.35 },
-  lost: { fontSize: 13 },
-  lostValue: { fontSize: 16, minWidth: 22, textAlign: 'center' },
   save: { marginTop: 8 },
 });

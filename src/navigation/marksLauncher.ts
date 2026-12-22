@@ -19,6 +19,8 @@ export type LogMarksParams = {
   questions?: string;
   /** 'paper' opens the whole-paper screen (timed, find_level). Default 'quick'. */
   kind?: 'quick' | 'paper';
+  /** It was sat against our full-paper timer. */
+  timed?: boolean;
   /** A log to edit. */
   entryId?: string;
 };

@@ -43,7 +43,10 @@ type RedoSeed = Omit<
 
 const seedKey = (s: Pick<RedoItem, 'lostQuestionId'>) => s.lostQuestionId ?? '';
 
-/** The redo items an entry should have: one per whole-paper row, or one per quick-log chunk. */
+/**
+ * The redo items an entry should have: one per question with dropped marks. A quick log also gets
+ * one for the marks nobody put on a question (all of them, when no question was named).
+ */
 export function redoSeeds(entry: MarkEntry): RedoSeed[] {
   const base = {
     entryId: entry.id,
@@ -51,34 +54,37 @@ export function redoSeeds(entry: MarkEntry): RedoSeed[] {
     paperId: entry.paperId,
     ...(entry.series ? { series: entry.series } : {}),
   };
-  if (entry.kind === 'paper') {
-    return entry.lostQuestions
-      .filter((q) => q.lost > 0 && q.reason !== 'time')
-      .map((q) => ({
-        ...base,
-        lostQuestionId: q.id,
-        topicIds: q.topicId ? [q.topicId] : [],
-        label: /^q/i.test(q.q) ? q.q : `Q${q.q}`,
-        outOf: Math.max(q.outOf ?? q.lost, q.lost),
-        lostAtLog: q.lost,
-        reason: worstReason([q.reason]),
-      }));
-  }
-  const dropped = entry.available - entry.earned;
-  if (dropped <= 0) return [];
+  const rows = entry.lostQuestions
+    .filter((q) => q.lost > 0 && q.reason !== 'time')
+    .map((q) => ({
+      ...base,
+      lostQuestionId: q.id,
+      topicIds: q.topicId ? [q.topicId] : [],
+      label: /^q/i.test(q.q) ? q.q : `Q${q.q}`,
+      outOf: Math.max(q.outOf ?? q.lost, q.lost),
+      lostAtLog: q.lost,
+      reason: worstReason([q.reason]),
+    }));
+  if (entry.kind === 'paper') return rows;
+  const named = entry.lostQuestions.reduce((n, q) => n + q.lost, 0);
+  const dropped = entry.available - entry.earned - named;
+  if (dropped <= 0) return rows;
   const lossy = entry.topicTags.filter((t) => t.lost > 0);
   const toTime = lossy.filter((t) => t.reason === 'time').reduce((n, t) => n + t.lost, 0);
-  if (toTime >= dropped) return []; // all of it was time: a timing note, not a redo
+  if (toTime >= dropped) return rows; // all of it was time: a timing note, not a redo
   const kept = lossy.filter((t) => t.reason !== 'time');
   // The job is the questions that lost marks, not the whole chunk, so it's scored on those marks.
   const questions = entry.questions?.trim();
   return [
+    ...rows,
     {
       ...base,
       topicIds: kept.map((t) => t.topicId),
-      label: questions
-        ? questions.replace(/^(?=\d)/, 'Q')
-        : `${dropped} mark${dropped === 1 ? '' : 's'} you dropped`,
+      label: named
+        ? `${dropped} other mark${dropped === 1 ? '' : 's'} you dropped`
+        : questions
+          ? questions.replace(/^(?=\d)/, 'Q')
+          : `${dropped} mark${dropped === 1 ? '' : 's'} you dropped`,
       outOf: dropped,
       lostAtLog: dropped,
       reason: worstReason(kept.map((t) => t.reason)),
@@ -241,7 +247,7 @@ export function redoProgress(item: RedoItem): {
   };
 }
 
-/** From a quick log: we know the marks dropped, but not which questions or what they were worth. */
+/** From a quick log without questions: we know the marks dropped, but not which questions or what they were worth. */
 export const isQuickRedo = (item: Pick<RedoItem, 'lostQuestionId'>) => !item.lostQuestionId;
 
 /**

@@ -91,7 +91,12 @@ it('timer screen still open → stays there', async () => {
 
 it('screen gone (the app was closed) → opens the log for that paper', async () => {
   await tap(paper);
-  expect(mockOpenLog).toHaveBeenCalledWith({ ...paper, entryPoint: 'today', kind: 'paper' });
+  expect(mockOpenLog).toHaveBeenCalledWith({
+    ...paper,
+    entryPoint: 'today',
+    kind: 'paper',
+    timed: true,
+  });
 });
 
 it('last questions only → logged as questions', async () => {

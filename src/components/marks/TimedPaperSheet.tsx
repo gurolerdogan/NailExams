@@ -2,13 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { useTheme } from '../../context/ThemeContext';
-import { LOG_COPY, SOURCE_LABEL, TIMED_PICK_COPY as COPY } from '../../constants/marksCopy';
+import { LOG_COPY } from '../../constants/marksCopy';
 import type { Paper } from '../../data/paperMap';
 import { loadMarks } from '../../services/storage/marksStorage';
 import { toISODate } from '../../utils/examDates';
-import { seriesLabel, seriesOptions, suggestSeries } from '../../utils/series';
+import { seriesOptions, suggestSeries } from '../../utils/series';
 import { useBottomInset } from '../ui/insets';
-import { Button, Chip, Header, MText } from './ui';
+import { Button, Header } from './ui';
+import YearGrid from './YearGrid';
 
 /** What the student is about to sit: one past-paper year, or a paper without one. */
 export type TimedPick = { series?: string; source?: 'specimen' | 'mock' };
@@ -79,34 +80,18 @@ export default function TimedPaperSheet({
             { backgroundColor: theme.colors.sheetBg, paddingBottom: Math.max(bottom, 12) },
           ]}
         >
-          <Header title={LOG_COPY.pickerTitle} onClose={onClose} closeLabel={LOG_COPY.close} />
+          <Header title={LOG_COPY.yearTitle(title)} onClose={onClose} closeLabel={LOG_COPY.close} />
           <ScrollView style={styles.body}>
-            <MText tone="secondary">{COPY.sub(title)}</MText>
-            {years.length > 0 && (
-              <View style={styles.wrap}>
-                {years.map((s) => (
-                  <Chip
-                    key={s}
-                    label={done.has(s) ? COPY.done(seriesLabel(s)) : seriesLabel(s)}
-                    selected={pick.series === s}
-                    onPress={() => setPicked({ series: s })}
-                  />
-                ))}
-              </View>
-            )}
-            <MText tone="secondary" style={styles.other}>
-              {COPY.other}
-            </MText>
-            <View style={styles.wrap}>
-              {(['specimen', 'mock'] as const).map((s) => (
-                <Chip
-                  key={s}
-                  label={SOURCE_LABEL[s]}
-                  selected={pick.source === s}
-                  onPress={() => setPicked({ source: s })}
-                />
-              ))}
-            </View>
+            <YearGrid
+              paper={paper}
+              todayISO={today}
+              source={pick.source ?? 'past_paper'}
+              series={pick.series}
+              others={['specimen', 'mock'] as const}
+              done={done}
+              onYear={(y) => setPicked({ series: y })}
+              onOther={(o) => setPicked({ source: o })}
+            />
           </ScrollView>
           <Button label={cta} onPress={() => onPick(pick)} style={styles.cta} />
         </View>
@@ -126,7 +111,5 @@ const styles = StyleSheet.create({
     paddingTop: 12,
   },
   body: { flexGrow: 0, flexShrink: 1 },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
-  other: { marginTop: 18 },
   cta: { marginTop: 14 },
 });

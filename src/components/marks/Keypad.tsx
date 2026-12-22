@@ -18,37 +18,37 @@ export function applyKey(value: string, key: KeypadKey, fresh: boolean): string 
 
 type KeypadProps = {
   onKey: (key: KeypadKey) => void;
-  /** The "→" key; left out when there is nothing to move on to. */
-  onNext?: () => void;
+  /** The key after 0: "→" or "All 33". Left out when it would do nothing. */
+  extra?: { label: string; a11yLabel: string; onPress: () => void };
 };
 
-const ROWS: (number | 'del' | 'next')[][] = [
+const ROWS: (number | 'del' | 'extra')[][] = [
   [1, 2, 3],
   [4, 5, 6],
   [7, 8, 9],
-  ['del', 0, 'next'],
+  ['del', 0, 'extra'],
 ];
 
-export default function Keypad({ onKey, onNext }: KeypadProps) {
+export default function Keypad({ onKey, extra }: KeypadProps) {
   const { theme } = useTheme();
   const { height } = useWindowDimensions();
   const c = theme.colors;
-  const keyHeight = height < 600 ? 36 : height < 700 ? 46 : 52;
+  const keyHeight = height < 600 ? 36 : height < 700 ? 44 : 52;
 
   return (
     <View style={styles.pad}>
       {ROWS.map((row, i) => (
         <View key={i} style={styles.row}>
           {row.map((k) => {
-            if (k === 'next' && !onNext) return <View key={k} style={styles.key} />;
+            if (k === 'extra' && !extra) return <View key={k} style={styles.key} />;
             const special = typeof k === 'string';
             return (
               <Pressable
                 key={k}
-                onPress={() => (k === 'next' ? onNext?.() : onKey(k))}
+                onPress={() => (k === 'extra' ? extra?.onPress() : onKey(k))}
                 accessibilityRole="button"
                 accessibilityLabel={
-                  k === 'del' ? COPY.deleteKey : k === 'next' ? COPY.nextKey : String(k)
+                  k === 'del' ? COPY.deleteKey : k === 'extra' ? extra?.a11yLabel : String(k)
                 }
                 style={({ pressed }) => [
                   styles.key,
@@ -63,9 +63,15 @@ export default function Keypad({ onKey, onNext }: KeypadProps) {
                 <MText
                   bold
                   maxFontSizeMultiplier={FIXED_SCALE}
-                  style={[styles.keyText, { color: c.inputText }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={[
+                    styles.keyText,
+                    k === 'extra' && extra!.label.length > 1 && styles.keyWord,
+                    { color: c.inputText },
+                  ]}
                 >
-                  {k === 'del' ? '⌫' : k === 'next' ? '→' : k}
+                  {k === 'del' ? '⌫' : k === 'extra' ? extra!.label : k}
                 </MText>
               </Pressable>
             );
@@ -133,6 +139,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   keyText: { fontSize: 24 },
+  keyWord: { fontSize: 18 },
   field: {
     flex: 1,
     borderWidth: 1,

@@ -500,7 +500,10 @@ describe('Start a timed paper', () => {
     const r = await render(ExamDetailScreen);
     await press(r, 'Start a timed paper');
     expect(mockNavigate).not.toHaveBeenCalled();
-    expect(allText(r)).toEqual(expect.arrayContaining(['Which paper?', 'Oct 2025', 'Jan 2024']));
+    expect(allText(r)).toEqual(
+      expect.arrayContaining(['Maths P1: which year?', 'Oct 2025', 'Jan 2024', 'Other years']),
+    );
+    expect(allText(r)).not.toContain('Oct 2026'); // a real sitting, but we have no paper for it
     await press(r, 'Go to the timer');
     expect(sent()).toMatchObject({ mode: 'timed', paperId: 'wma11', series: '2025-10' });
     act(() => r.unmount());
@@ -520,11 +523,11 @@ describe('Start a timed paper', () => {
     });
     const r = await render(ExamDetailScreen);
     await press(r, 'Start a timed paper');
-    expect(allText(r)).toContain('Oct 2025 · done');
+    expect(allText(r).filter((t) => t === 'done')).toHaveLength(1);
     await press(r, 'Jan 2024');
     await press(r, 'Go to the timer');
     expect(sent()).toMatchObject({ paperId: 'wma11', series: '2024-01', returnTo: 'Home' });
-    expect(allText(r)).not.toContain('Which paper?');
+    expect(allText(r)).not.toContain('Maths P1: which year?');
 
     await press(r, 'Start a timed paper');
     await press(r, 'School mock');

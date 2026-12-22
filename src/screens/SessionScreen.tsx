@@ -1266,7 +1266,7 @@ export default function SessionScreen() {
       entryPoint: returnTo === 'Home' ? 'exam_detail' : 'today',
       subjectId,
       paperId: timed.paperId,
-      kind: timed.minutes ? 'quick' : 'paper',
+      ...(timed.minutes ? { kind: 'quick' } : { kind: 'paper', timed: true }),
       ...(timed.series ? { series: timed.series } : {}),
       ...(timed.source ? { source: timed.source } : {}),
     });
