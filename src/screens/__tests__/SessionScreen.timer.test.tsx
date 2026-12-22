@@ -683,6 +683,7 @@ describe('timed paper', () => {
       subjectId: 'm1',
       paperId: '7357-1',
       kind: 'paper',
+      timed: true,
       series: '2024-06',
     });
     expect(mockLogEvent).not.toHaveBeenCalled(); // no check-in

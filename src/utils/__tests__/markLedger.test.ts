@@ -1,7 +1,8 @@
 import type { MarkEntry, RedoItem } from '../../types/marks';
 import { questionMarks } from '../../data/paperQuestions';
 import { buildLedger, questionsOf, sittingKey, takenOver } from '../markLedger';
-import { lifetimeMarks, paperDetail } from '../marksReadiness';
+import { redoSeeds } from '../redo';
+import { lifetimeMarks, paperDetail, reasonTotals } from '../marksReadiness';
 import { at, entry, model, paperOf, redoFor, TOPICS } from './marksFixture';
 
 const P1 = TOPICS.filter((t) => t.name.startsWith('P1:')).map((t) => t.id);
@@ -210,4 +211,59 @@ it('random logs: marks are never made up or lost', () => {
       expect(row.percent).toBeLessThanOrEqual(100);
     }
   }
+});
+
+describe('some questions, with the ones that lost marks named (build 18)', () => {
+  const Q = (q: string, lost: number, outOf: number, over = {}) => ({
+    id: `r${q}`,
+    q,
+    lost,
+    outOf,
+    ...over,
+  });
+
+  it('a redo for each question, and one for the marks nobody placed', () => {
+    const e = some('Q1–5', 26, 33, 0, { lostQuestions: [Q('3', 4, 5), Q('5', 2, 10)] });
+    expect(redoSeeds(e).map((s) => [s.label, s.lostAtLog, s.outOf])).toEqual([
+      ['Q3', 4, 5],
+      ['Q5', 2, 10],
+      ['1 other mark you dropped', 1, 1],
+    ]);
+  });
+
+  it('marks lost to time are named, but are nothing to redo', () => {
+    const e = some('Q1–5', 26, 33, 0, {
+      lostQuestions: [Q('3', 7 - 2, 5, { reason: 'time' }), Q('5', 2, 10)],
+    });
+    expect(redoSeeds(e).map((s) => s.label)).toEqual(['Q5']);
+    expect(reasonTotals([e])).toMatchObject({ time: 5, untagged: 2 });
+  });
+
+  it('only the topics of those questions go down', () => {
+    // Q3 is trigonometry, worth 5; it lost all of them.
+    const e = some('Q1–5', 28, 33, 0, { lostQuestions: [Q('3', 5, 5)] });
+    const d = paperDetail(model({ entries: [e] }), 'maths:wma11')!;
+    const lost = d.leaks.filter((l) => l.score.leak > 0).map((l) => [l.topic.name, l.score.leak]);
+    expect(lost).toEqual([[expect.stringContaining('Trigonometry'), 5]]);
+  });
+
+  it('moves the % as much as the same marks without questions, and banks the same', () => {
+    const plain = some('Q1–5', 26, 33);
+    const named = some('Q1–5', 26, 33, 0, { lostQuestions: [Q('3', 5, 5), Q('4', 2, 7)] });
+    expect(totals([named])).toEqual(totals([plain]));
+    expect(ready([named])).toMatchObject({ tried: 79, earned: 26, available: 33 });
+    expect(Math.abs(ready([named]).percent! - ready([plain]).percent!)).toBeLessThanOrEqual(3);
+  });
+
+  it('a cleared question and a second go do not win the same marks twice', () => {
+    const e = some('Q1–5', 26, 33, 10, { lostQuestions: [Q('3', 5, 5), Q('4', 2, 7)] });
+    const redos = redoFor(e);
+    expect(redos).toHaveLength(2);
+    const done = cleared(redos[0], 5);
+    expect(totals([e], [done, redos[1]])).toEqual({ banked: 26, wonBack: 5 });
+    expect(totals([e, some('Q1–5', 33, 33, 1)], [done, redos[1]])).toEqual({
+      banked: 26,
+      wonBack: 7,
+    });
+  });
 });

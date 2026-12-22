@@ -175,7 +175,7 @@ export function topicSlices(
       })),
     ];
   }
-  if (entry.kind === 'quick') {
+  if (entry.kind === 'quick' && entry.lostQuestions.length === 0) {
     const n = entry.topicTags.length;
     if (n === 0) return [];
     const lost = entry.topicTags.reduce((sum, t) => sum + t.lost, 0);
@@ -209,7 +209,7 @@ export function topicSlices(
   // - "Whole subject": we can't tell which topics that paper examined;
   // - a bare "52/75" says nothing about any topic.
   const placed = tagged.size > 0 || entry.earned >= entry.available;
-  if (entry.paperId !== WHOLE_SUBJECT_PAPER_ID && placed) {
+  if (entry.kind === 'paper' && entry.paperId !== WHOLE_SUBJECT_PAPER_ID && placed) {
     for (const id of paperTopicIds) {
       if (!tagged.has(id))
         out.push({ topicId: id, earned: CLEAN_CREDIT, available: CLEAN_CREDIT, tagged: false });
@@ -449,7 +449,7 @@ export function reasonTotals(entries: MarkEntry[]): ReasonTotals {
   const out: ReasonTotals = { didnt_know: 0, careless: 0, time: 0, misread: 0, untagged: 0 };
   for (const e of entries) {
     let withReason = 0;
-    for (const x of e.kind === 'quick' ? e.topicTags : e.lostQuestions) {
+    for (const x of [...e.topicTags, ...e.lostQuestions]) {
       if (!x.reason) continue;
       out[x.reason] += x.lost;
       withReason += x.lost;

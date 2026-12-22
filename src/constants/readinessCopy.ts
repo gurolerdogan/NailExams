@@ -153,11 +153,11 @@ export const TOUR_COPY = {
   },
   logGot: {
     title: 'What did you get?',
-    body: 'Mark your work with the mark scheme, then type your marks here. You can save now, or tap Next.',
+    body: 'Mark your work with the mark scheme, then type your marks here. All of them right? One key fills that in.',
   },
   logTopics: {
     title: 'Where did the marks go?',
-    body: 'Tap the topic, then what went wrong. It shows you what to work on. Not sure? Just save.',
+    body: 'Tap where you dropped them, then what went wrong. It shows you what to work on. Not sure? Just save.',
   },
   next: {
     title: 'Not sure what to do?',

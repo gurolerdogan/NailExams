@@ -355,7 +355,8 @@ function TryForm({
   const save = () => {
     if (problem === 'got_over' && item.outOf === item.lostAtLog) {
       setError(COPY.tooManyBack(item.lostAtLog));
-    } else if (problem) setError(LOG_COPY.errors[problem]);
+    } else if (problem === 'got_over') setError(LOG_COPY.errors.got_over(item.outOf));
+    else if (problem) setError(LOG_COPY.errors[problem]);
     else onSave(Number(got));
   };
   return (

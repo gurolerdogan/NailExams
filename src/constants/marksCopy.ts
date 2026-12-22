@@ -28,7 +28,8 @@ export const LOG_COPY = {
   back: 'Back',
   loading: 'Loading…',
   loadError: "Couldn't load your papers. Close this and try again.",
-  noSubjects: 'Add a subject in Settings first, then log your marks here.',
+  noSubjects: 'Add a subject to log your marks.',
+  addSubjects: 'Add subjects',
 
   someQuestions: 'Some questions',
   someQuestionsSub: 'You did part of it',
@@ -45,8 +46,9 @@ export const LOG_COPY = {
   questionsLabel: 'Which questions? (optional)',
   questionsPlaceholder: 'Which questions? e.g. Q4–7',
   /** Above the paper's own questions, as buttons. */
-  questionsPick: 'Tap the questions you did',
-  questionsPicked: (n: number, worth: number) => `${n} question${s(n)} · ${marks(worth)}`,
+  questionsPick: (count: number) => `Tap the questions you did (Q1–Q${count})`,
+  questionsPicked: (n: number, count: number, worth: number) =>
+    `${n} of ${count} questions · ${marks(worth)}`,
   questionWorth: (n: number) => marks(n),
   questionPickA11y: (q: number, worth: number) => `Question ${q}, ${marks(worth)}`,
 
@@ -56,6 +58,9 @@ export const LOG_COPY = {
   outOfA11y: (v: string) => `Out of: ${v || 'empty'}`,
   deleteKey: 'Delete',
   nextKey: 'Next field',
+  /** Fills in full marks. */
+  allKey: (n: number) => `All ${n}`,
+  allKeyA11y: (n: number) => `All ${marks(n)}`,
 
   next: 'Next',
   addTopic: 'Add a topic',
@@ -64,8 +69,7 @@ export const LOG_COPY = {
   saveFull: 'Save · full marks',
 
   errors: {
-    got_over: "That's more than the question was worth.",
-    got_over_paper: "That's more than the paper was worth.",
+    got_over: (outOf: number) => `That's more than ${outOf}.`,
     out_of_zero: 'Out of needs to be at least 1.',
     out_of_max: 'Out of can be 200 at most.',
     missing: 'Put in what you got and what it was out of.',
@@ -76,8 +80,17 @@ export const LOG_COPY = {
   topicsTitle: (n: number) => `You dropped ${marks(n)}`,
   topicsTitleFull: 'Full marks. Which topic?',
   whatTopic: 'What was it on?',
-  topicsSub: 'Tap the topic, then say what went wrong. Not sure? Just save.',
-  whatWentWrong: 'What went wrong?',
+  topicsSub: 'Tap the topics. Not sure? Just save.',
+  whatWentWrong: 'What went wrong? (optional)',
+  /** When several topics or questions are picked. */
+  whatWentWrongOn: (what: string) => `${what}: what went wrong? (optional)`,
+  /** Papers whose questions are labelled: the topics follow from the questions. */
+  whichDropped: 'Which questions did you drop marks on?',
+  whichDroppedSub: 'Tap them. Not sure? Just save.',
+  toPlace: (n: number) => `${n} left to place. Not sure? Just save.`,
+  /** A question on two topics. */
+  whichTopic: (q: string) => `Q${q}: which topic? (optional)`,
+  showReasonA11y: (what: string) => `${what}: say what went wrong`,
   topicsSubFull: 'One tap and it counts for that topic too. Skip if unsure.',
   /** Next to the − 3 + of a topic: says these are marks they didn't get. */
   lost: 'missed',
@@ -92,9 +105,11 @@ export const LOG_COPY = {
   noTopicMatch: 'No topic like that. You can skip this.',
 
   pickerTitle: 'Which paper?',
-  subjectRow: 'Subject',
-  paperRow: 'Paper',
-  seriesRow: 'Which year',
+  /** Subjects with one paper only, under the others. */
+  moreSubjects: 'More subjects',
+  yearTitle: (paper: string) => `${paper}: which year?`,
+  /** Years we have no paper to open for. */
+  otherYears: 'Other years',
   openPapers: 'Open past papers ↗',
   /** "Oct 2025" → the exact question paper on the board's site. */
   openPaper: (series: string) => `Open the ${series} paper ↗`,
@@ -102,15 +117,8 @@ export const LOG_COPY = {
   markScheme: 'Mark scheme ↗',
   done: 'Done',
 
-  total: 'Total',
-  timed: 'Timed?',
-  timedYes: 'Yes, full time',
-  timedNo: 'No',
-  droppedOn: (n: number) =>
-    n > 0
-      ? `You dropped ${marks(n)}. On which questions?`
-      : 'Which questions did you drop marks on?',
-  droppedOnSub: 'Tap a question you lost marks on. Not sure? Just save.',
+  edit: 'Edit',
+  editTotalA11y: (score: string) => `${score}. Double tap to change your marks.`,
   /** Under a question number, once its dropped marks are in. */
   lostOn: (n: number) => `−${n}`,
   howMany: 'How many marks did you drop?',
@@ -122,7 +130,7 @@ export const LOG_COPY = {
   newQuestion: 'Which question?',
   questionPlaceholder: 'e.g. 6b',
   questionTaken: (q: string) => `Q${q} is already on the list.`,
-  lostField: 'lost',
+  lostField: 'dropped',
   ofField: 'of (optional)',
   lostFieldA11y: (v: string) => `Marks dropped: ${v || 'empty'}`,
   ofFieldA11y: (v: string) => `Question worth: ${v || 'empty'}`,
@@ -131,11 +139,10 @@ export const LOG_COPY = {
   questionTitle: (q: string, worth: number) => `Q${q} · ${marks(worth)}`,
   removeQuestion: 'Remove',
   row: (q: string, lost: number, outOf: number | undefined, topic?: string, reason?: string) =>
-    [`Q${q} lost ${lost}${outOf ? ` of ${outOf}` : ''}`, topic, reason].filter(Boolean).join(' · '),
-  placed: (a: number, b: number) =>
-    a === b
-      ? `That's all ${b} of the marks you dropped.`
-      : `That's ${a} of the ${b} marks you dropped. You can save any time.`,
+    [`Q${q} dropped ${lost}${outOf ? ` of ${outOf}` : ''}`, topic, reason]
+      .filter(Boolean)
+      .join(' · '),
+  allPlaced: (n: number) => `That's all ${n} of the marks you dropped.`,
   placedOver: (a: number, b: number) =>
     `Your questions add up to ${a}, but the total says ${b} dropped. Worth a quick look.`,
 
@@ -146,26 +153,26 @@ export const LOG_COPY = {
 
 /** These questions of this paper are in the mark bank already (RepeatStep). */
 export const REPEAT_COPY = {
-  title: "You've logged these before",
-  titleSome: "You've logged some of these before",
+  title: (questions: string) => `Did you do ${questions} again?`,
+  titleSome: 'Did you do some of these again?',
+  thisPaper: 'this paper',
   whole: 'Whole paper',
   line: (what: string, day: string, got: number, outOf: number) =>
-    `${what} on ${day}: ${got}/${outOf}`,
-  ask: 'What happened this time?',
-  again: 'I did them again',
-  againBody: 'A second go. Any extra marks count as won back.',
-  same: "It's the same work",
-  sameOpen: 'Opens your old log, so you can fix it or add to it.',
-  sameReplace: 'This log takes the place of the old one, so nothing counts twice.',
-  redo: 'Redo just the ones I dropped',
-  redoBody: 'Opens your redo list.',
+    `Last time: ${what}, ${day}, ${got}/${outOf}`,
+  again: 'Yes, a second go',
+  againBody: 'Extra marks count as won back.',
+  same: "No, I'm fixing my old log",
+  sameScore: (before: string, now: string) => `${before} becomes ${now}.`,
+  sameReplace: 'This replaces your old log.',
+  sameOpen: "Opens your old log. The marks you just typed won't be saved.",
+  redo: 'I only redid the ones I dropped',
+  redoBody: 'Score them on your redo list.',
 };
 
 /** Picking the year of a timed paper (TimedPaperSheet). */
 export const TIMED_PICK_COPY = {
-  sub: (paper: string) => `${paper}. Pick the year you want to sit.`,
-  done: (year: string) => `${year} · done`,
-  other: 'Not one of these?',
+  /** Under a year, and for VoiceOver after it. */
+  done: 'done',
   toTimer: 'Go to the timer',
   use: 'Use this one',
   change: 'Choose another year',
@@ -173,28 +180,45 @@ export const TIMED_PICK_COPY = {
 
 export const TOAST_COPY = {
   undo: 'Undo',
-  /** After a log. `redo` = redo items made; a quick log makes one for the whole chunk. */
-  logged: (got: number, outOf: number, kind: 'quick' | 'paper', redo: number) => {
-    if (got === outOf && redo === 0) return `Full marks. Banked ${got}.`;
-    const head = got > 0 ? `Banked ${marks(got)}.` : 'Logged.';
-    if (redo === 0) return head;
-    const dropped = outOf - got;
-    return kind === 'quick'
-      ? `${head} The ${dropped === 1 ? 'one' : dropped} you dropped ${dropped === 1 ? 'is' : 'are'} on your redo list.`
-      : `${head} ${redo} question${s(redo)} on your redo list.`;
+  /**
+   * After a log. `paper` = "Maths P1 Oct 2025", so a wrong year is easy to spot. `redo` = redo items
+   * made, `redoMarks` = the dropped marks in them.
+   */
+  logged: (x: {
+    got: number;
+    outOf: number;
+    kind: 'quick' | 'paper';
+    paper: string;
+    redo: number;
+    redoMarks: number;
+  }) => {
+    const on = x.paper ? ` on ${x.paper}` : '';
+    if (x.got === x.outOf && x.redo === 0) return `Full marks. Banked ${x.got}${on}.`;
+    const head = x.got > 0 ? `Banked ${marks(x.got)}${on}.` : `Logged${on}.`;
+    if (x.redo === 0) return head;
+    if (x.kind === 'paper') return `${head} ${x.redo} question${s(x.redo)} on your redo list.`;
+    const dropped = x.outOf - x.got;
+    if (x.redoMarks < dropped)
+      return `${head} ${x.redoMarks} of the ${dropped} you dropped ${x.redoMarks === 1 ? 'is' : 'are'} on your redo list.`;
+    return `${head} The ${dropped === 1 ? 'one' : dropped} you dropped ${dropped === 1 ? 'is' : 'are'} on your redo list.`;
   },
   /** After a second go on the same questions: only new questions and extra marks count. */
-  secondGo: (banked: number, wonBack: number, redo: number) =>
+  secondGo: (banked: number, wonBack: number, redo: number, paper: string) =>
     [
-      banked > 0 ? `Banked ${marks(banked)}.` : null,
-      wonBack > 0 ? `Won back ${marks(wonBack)}.` : null,
-      banked + wonBack === 0 ? 'Logged. No extra marks this time.' : null,
+      `${
+        [
+          banked > 0 ? `Banked ${marks(banked)}` : null,
+          wonBack > 0 ? `${banked > 0 ? 'won' : 'Won'} back ${marks(wonBack)}` : null,
+        ]
+          .filter(Boolean)
+          .join(' and ') || 'Logged'
+      }${paper ? ` on ${paper}` : ''}.`,
+      banked + wonBack === 0 ? 'No extra marks this time.' : null,
       redo > 0 ? 'What you dropped is on your redo list.' : null,
     ]
       .filter(Boolean)
       .join(' '),
   updated: 'Log updated.',
-  undone: 'Log removed.',
   failed: "That didn't work. Try again.",
 
   wonBack: (n: number) => `Won back ${marks(n)}.`,
@@ -219,9 +243,9 @@ export const REDO_COPY = {
   due: (n: number) => `Ready to redo: ${n}`,
   comingUp: (n: number) => `Coming up: ${n}`,
   wonBack: (n: number) => `Won back: ${marks(n)}`,
-  /** "Lost 7 of 9", or "Lost 7 marks" when we don't know what it was worth. */
+  /** "Dropped 7 of 9", or "Dropped 7 marks" when we don't know what it was worth. */
   lost: (lost: number, outOf: number, reason: RedoReason) =>
-    [outOf > lost ? `Lost ${lost} of ${outOf}` : `Lost ${marks(lost)}`, REDO_REASON[reason]]
+    [outOf > lost ? `Dropped ${lost} of ${outOf}` : `Dropped ${marks(lost)}`, REDO_REASON[reason]]
       .filter(Boolean)
       .join(' · '),
   step: (i: number, n: number) => `Redo ${i} of ${n}`,

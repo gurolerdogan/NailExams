@@ -18,19 +18,27 @@ import {
 } from '../../../utils/__tests__/marksFixture';
 import {
   draftFromEntry,
+  draftTopicIds,
   EMPTY_DRAFT,
   formatQuestions,
+  lostRows,
+  namesQuestions,
   newDraft,
   pickedQuestions,
   questionPills,
+  setKind,
   setPaper,
+  setRow,
   setSource,
   setTopicReason,
   splitLost,
+  stepRow,
   stepTopic,
   toEntryDraft,
   toggleQuestion,
+  toggleRow,
   toggleTopic,
+  unplacedMarks,
   untaggedMarks,
   withOutOf,
   type LogContext,
@@ -109,9 +117,32 @@ describe('defaults for a new log', () => {
     expect(open(ctx([log(2)]), {}, today).paperId).toBe('wma13');
   });
 
-  it('skips a hidden last paper, and asks for a paper when there is nothing to go on', () => {
-    expect(open(ctx([entry({ paperId: 'wma14' })])).paperId).toBeNull();
-    expect(open(ctx([])).paperId).toBeNull();
+  it('skips a hidden last paper, then takes the next exam; asks when there is no date either', () => {
+    expect(open(ctx([entry({ paperId: 'wma14' })])).paperId).toBe('wma13');
+    expect(open(ctx([])).paperId).toBe('wma13');
+    const undated = { ...ctx([]), model: model({ entries: [], examDates: [] }) };
+    expect(open(undated).paperId).toBeNull();
+  });
+
+  it("the + takes Today's year and questions too, unless a paper was logged just now", () => {
+    const today: TodayItem = {
+      id: 't',
+      type: 'find_level',
+      half: true,
+      upToQuestion: 5,
+      series: '2025-10',
+      subjectId: 'maths',
+      paperId: 'wma11',
+      minutes: 45,
+    };
+    expect(open(ctx([]), {}, today)).toMatchObject({
+      paperId: 'wma11',
+      series: '2025-10',
+      questions: 'Q1–5',
+      outOf: '33',
+    });
+    const justNow = entry({ createdAt: hoursAgo(1), ts: hoursAgo(1) });
+    expect(open(ctx([justNow]), {}, today)).toMatchObject({ paperId: 'wma13', questions: '' });
   });
 
   it('moves on from a series already done as a whole paper, to one at least a year old', () => {
@@ -147,6 +178,7 @@ describe('defaults for a new log', () => {
   it('keeps only topics the new paper has', () => {
     const c = ctx([]);
     const d = marks({
+      kind: 'paper',
       tags: [{ topicId: CHAIN }],
       rows: [{ id: 'x', q: '1', lost: 2, topicId: CHAIN }],
     });
@@ -255,4 +287,98 @@ it('question pills: the number of questions plus sub-parts', () => {
   const rows = [{ id: 'x', q: '6b', lost: 1, topicId: INTEGRATION }];
   expect(questionPills(paper(c, 'wma13'), rows)).toEqual([...'123456789', '6b']);
   expect(questionPills(null, [])).toHaveLength(12);
+});
+
+describe('which questions lost marks (labelled papers)', () => {
+  // P1 Oct 2025: Q1 6 differentiation, Q2 5 integration, Q3 5 triangles, Q4 7 on two topics, Q5 10.
+  const c = ctx([]);
+  const start = (over: Partial<LogDraft> = {}): LogDraft => ({
+    ...open(c, { subjectId: 'maths', paperId: 'wma11', series: '2025-10', questions: 'Q1–5' }),
+    got: '26',
+    ...over,
+  });
+  const tap = (d: LogDraft, ...qs: number[]) => qs.reduce((x, q) => toggleRow(c, x, q, `r${q}`), d);
+  const lost = (d: LogDraft) => lostRows(d).map((r) => [r.q, r.lost]);
+
+  it('is asked on a labelled sitting with ticked questions only', () => {
+    expect(namesQuestions(start())).toBe(true);
+    expect(namesQuestions(start({ questions: '' }))).toBe(false);
+    expect(namesQuestions(start({ kind: 'paper' }))).toBe(false);
+    expect(namesQuestions(marks({ series: '2024-06', questions: 'Q1' }))).toBe(false);
+  });
+
+  it('shares the marks evenly, never more than a question is worth, and fills in the topic', () => {
+    let d = tap(start(), 3);
+    expect(lost(d)).toEqual([['3', 5]]); // 7 dropped, Q3 is worth 5
+    expect(unplacedMarks(d)).toBe(2);
+    expect(lostRows(d)[0].topicId).toBe(draftTopicIds(c, d, 3)![0]);
+    d = tap(d, 4);
+    expect(lost(d)).toEqual([
+      ['3', 4],
+      ['4', 3],
+    ]);
+    expect(lostRows(d)[1].topicId).toBeUndefined(); // on two topics: the student may say which
+    expect(lost(tap(d, 3))).toEqual([['4', 7]]);
+  });
+
+  it('steppers win, stop at what is left, and are cut back when the score goes up', () => {
+    let d = stepRow(tap(start(), 3, 4), 'r3', -1);
+    expect(unplacedMarks(d)).toBe(1);
+    d = stepRow(d, 'r4', 1);
+    expect(lost(d)).toEqual([
+      ['3', 3],
+      ['4', 4],
+    ]);
+    expect(stepRow(d, 'r4', 1)).toBe(d);
+    expect(lost({ ...d, got: '29' })).toEqual([
+      ['3', 3],
+      ['4', 1],
+    ]);
+  });
+
+  it('saves questions instead of topics, and opens again as it was', () => {
+    const d = setRow(stepRow(tap(start(), 3, 4), 'r3', -1), 'r3', { reason: 'careless' });
+    const saved = toEntryDraft(d)!;
+    expect(saved.topicTags).toEqual([]);
+    expect(saved.lostQuestions).toMatchObject([
+      { q: '3', lost: 3, outOf: 5, reason: 'careless' },
+      { q: '4', lost: 3, outOf: 7 },
+    ]);
+    const e = entry({ ...saved });
+    expect(toEntryDraft(draftFromEntry(e))).toEqual(saved);
+    expect(toEntryDraft({ ...d, got: '33' })!.lostQuestions).toEqual([]);
+  });
+
+  it('an older log that was split by topic stays that way', () => {
+    const old = entry({
+      paperId: 'wma11',
+      series: '2025-10',
+      questions: 'Q1–5',
+      earned: 26,
+      available: 33,
+      topicTags: [{ topicId: draftTopicIds(c, start(), 1)![0], lost: 4 }],
+    });
+    expect(namesQuestions(draftFromEntry(old))).toBe(false);
+    expect(toEntryDraft(draftFromEntry(old))!.topicTags).toEqual(old.topicTags);
+  });
+
+  it('another year keeps the questions but not their topics; unticking one drops it', () => {
+    const d = tap(start(), 1, 3);
+    const moved = setSource(c, d, 'past_paper', '2025-06'); // Q1 is algebra there
+    expect(lostRows(moved).map((r) => r.q)).toEqual(['1', '3']);
+    expect(lostRows(moved)[0].topicId).toBe(draftTopicIds(c, moved, 1)![0]);
+    expect(lostRows(moved)[0].topicId).not.toBe(lostRows(d)[0].topicId);
+    expect(lostRows(toggleQuestion(c, d, 1)).map((r) => r.q)).toEqual(['3']);
+    // A year whose questions we don't know: nothing left to save by question.
+    expect(toEntryDraft({ ...setSource(c, d, 'mock'), outOf: '33' })!.lostQuestions).toEqual([]);
+  });
+
+  it('switching to the whole paper brings the questions along', () => {
+    const d = setKind(c, tap(start(), 1, 3), 'paper');
+    expect(d).toMatchObject({ kind: 'paper', outOf: '75' });
+    expect(d.rows.map((r) => [r.q, r.lost])).toEqual([
+      ['1', 4],
+      ['3', 3],
+    ]);
+  });
 });

@@ -6,6 +6,7 @@ import { openLogMarks, openRedoList } from '../../navigation/marksLauncher';
 import type { AppTabParamList } from '../../navigation/TabNavigator';
 import { paperRowFor, type MarksModel } from '../../utils/marksReadiness';
 import type { TodayItem } from '../../types/today';
+import { todayAsk } from './todayAsk';
 
 /**
  * What a Today item's main button does, shared by its card on Today and by Next up on Ready:
@@ -43,10 +44,7 @@ export function logTodayItem(item: TodayItem, from: StartedFrom = 'today'): void
     paperId: item.paperId,
     kind: whole ? 'paper' : 'quick',
     ...(item.type === 'drill' ? { topicId: item.topicId } : {}),
-    ...('series' in item && item.series ? { series: item.series } : {}),
-    ...(item.type === 'find_level' && item.half && item.upToQuestion
-      ? { questions: `Q1–${item.upToQuestion}` }
-      : {}),
+    ...todayAsk(item),
   });
 }
 

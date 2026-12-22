@@ -12,7 +12,7 @@ import {
   setSheetOpen,
   type LogTourStep,
 } from '../../navigation/readyTour';
-import LogSheet from './LogSheet';
+import LogSheet, { type Reopened } from './LogSheet';
 import RedoList from './RedoList';
 import Toast, { type ToastMessage } from './Toast';
 
@@ -31,11 +31,11 @@ type Open<T> = { params: T; key: number };
 
 /**
  * The logging UI, mounted once next to the navigator. Screens open it through
- * navigation/marksLauncher.ts. Nothing here navigates, so closing always returns the student to the
+ * navigation/marksLauncher.ts. Only "Add subjects" navigates, so closing always returns the student to the
  * screen they came from. Screens refresh through onMarksChanged(), because no focus event fires.
  */
 export default function MarksHost({ ref }: { ref?: React.Ref<MarksHostHandle> }) {
-  const [log, setLog] = useState<Open<LogMarksParams> | null>(null);
+  const [log, setLog] = useState<(Open<LogMarksParams> & { reopened?: Reopened }) | null>(null);
   const [list, setList] = useState<Open<RedoListParams> | null>(null);
   const [toast, setToast] = useState<{ message: ToastMessage; key: number } | null>(null);
   const [tour, setTour] = useState<LogTourStep | null>(null);
@@ -106,6 +106,12 @@ export default function MarksHost({ ref }: { ref?: React.Ref<MarksHostHandle> })
           onDirty={() => {
             dirty.current = true;
           }}
+          reopened={log.reopened}
+          onReopen={(params, reopened) => {
+            // Undone, so it lives in the sheet only: closing asks before it is lost.
+            dirty.current = true;
+            setLog({ params, reopened, key: ++counter.current });
+          }}
         />
       )}
       {tour && !open && (
@@ -121,6 +127,7 @@ export default function MarksHost({ ref }: { ref?: React.Ref<MarksHostHandle> })
             onClose={nothing}
             onToast={nothing}
             onDirty={nothing}
+            onReopen={nothing}
           />
         </View>
       )}

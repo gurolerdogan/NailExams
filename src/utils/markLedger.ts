@@ -172,7 +172,7 @@ function shapeOf(
   topics: PaperTopics | null,
   seen?: ReadonlyMap<number, number>,
 ): Shape {
-  const rows = e.kind === 'paper' ? e.lostQuestions.filter((r) => r.lost > 0) : [];
+  const rows = e.lostQuestions.filter((r) => r.lost > 0);
   const rowsOn = (q: number) => rows.filter((r) => numberOf(r.q) === q);
   const marksOf = known(e);
 
@@ -248,7 +248,7 @@ function shapeOf(
   const everything = [...cells.values()].flat();
   const dropped = Math.max(0, e.available - e.earned);
   const said =
-    e.kind === 'paper'
+    e.kind === 'paper' || rows.length > 0
       ? rows.map((r) => {
           const on = cells.get(numberOf(r.q)) ?? [];
           return { lost: r.lost, on: [on.filter((c) => c.topicId === r.topicId), on] };
@@ -281,7 +281,7 @@ export function labelledSlices(
   const qs = questionsOf(e);
   if (!qs || !labelCells(e, topics)) return null;
   const { questions, unplaced } = shapeOf(e, qs, topics);
-  const rowQs = new Set(e.kind === 'paper' ? e.lostQuestions.map((r) => numberOf(r.q)) : []);
+  const rowQs = new Set(e.lostQuestions.map((r) => numberOf(r.q)));
   const tapped = new Set(e.topicTags.map((t) => t.topicId));
   const sure = unplaced < 0.5;
   // With marks unplaced, what a tapped topic dropped is only what the student put on it.
@@ -300,7 +300,7 @@ export function labelledSlices(
       out.set(id, cur);
     }
   }
-  if (!sure && e.kind === 'quick' && skip.size === 0) {
+  if (!sure && tapped.size > 0 && rowQs.size === 0 && skip.size === 0) {
     for (const [id, s] of out) s.earned = Math.max(0, s.available - (own.get(id) ?? 0));
   }
   return [...out].map(([topicId, s]) => ({ topicId, ...s }));

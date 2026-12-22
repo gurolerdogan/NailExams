@@ -11,6 +11,7 @@ import type { LogMarksParams } from '../../navigation/marksLauncher';
 import { paperShortLabel } from '../../data/paperMap';
 import { questionMarks } from '../../data/paperQuestions';
 import { questionTopics } from '../../data/questionTopics';
+import { todayAsk } from '../today/todayAsk';
 import { SOURCE_LABEL } from '../../constants/marksCopy';
 import { validateMarks, type MarksError } from '../../services/marks/marksService';
 import { parseQuestions } from '../../utils/markLedger';
@@ -45,8 +46,12 @@ export type LogDraft = {
   tags: { topicId: string; reason?: LostReason }[];
   /** Marks per topic once a stepper was used; null = split evenly. */
   manual: Record<string, number> | null;
-  /** Whole paper. */
+  /** Questions with dropped marks: whole papers, and quick logs on a labelled paper (`namesQuestions`). */
   rows: LostQuestion[];
+  /** Quick log: the marks per row were set by hand; otherwise they are shared out evenly. */
+  rowsSet?: boolean;
+  /** An older log that was split by topic: it stays that way. */
+  byTopic?: boolean;
 };
 
 export const EMPTY_DRAFT: LogDraft = {
@@ -123,6 +128,121 @@ export function setTopicReason(d: LogDraft, topicId: string, reason: LostReason)
   };
 }
 
+// ─── Questions with dropped marks (quick log) ──────────────────────────────────
+
+/**
+ * This quick log says which questions lost marks, not which topics: we know what every question of
+ * the sitting is on, so the topics follow by themselves.
+ */
+export function namesQuestions(d: LogDraft): boolean {
+  return (
+    d.kind === 'quick' &&
+    !d.byTopic &&
+    d.source === 'past_paper' &&
+    !!questionTopics(d.paperId, d.series) &&
+    !!pickedQuestions(d)?.length
+  );
+}
+
+/**
+ * The rows with their marks. Quick log: shared evenly over the tapped questions, never more than a
+ * question is worth; marks set by hand win, cut back when the total shrank.
+ */
+export function lostRows(d: LogDraft): LostQuestion[] {
+  if (d.kind === 'paper') return d.rows;
+  if (!namesQuestions(d)) return [];
+  const worth = draftQuestionMarks(d)!;
+  const picked = pickedQuestions(d)!;
+  const rows = d.rows
+    .filter((r) => picked.includes(Number(r.q)))
+    .map((r) => ({ ...r, outOf: worth[Number(r.q) - 1], lost: d.rowsSet ? r.lost : 0 }));
+  let left = droppedMarks(d);
+  if (d.rowsSet) {
+    for (const r of rows) {
+      r.lost = Math.min(r.lost, r.outOf, left);
+      left -= r.lost;
+    }
+    return rows;
+  }
+  while (left > 0 && rows.some((r) => r.lost < r.outOf)) {
+    for (const r of rows) {
+      if (left > 0 && r.lost < r.outOf) {
+        r.lost++;
+        left--;
+      }
+    }
+  }
+  return rows;
+}
+
+/** Dropped marks not on any question yet. */
+export const unplacedMarks = (d: LogDraft): number =>
+  Math.max(0, droppedMarks(d) - lostRows(d).reduce((n, r) => n + r.lost, 0));
+
+/** The question's topic, when it is on just one. */
+function soleTopic(ctx: Pick<LogContext, 'model'>, d: LogDraft, q: number) {
+  const ids = draftTopicIds(ctx, d, q);
+  return ids?.length === 1 ? { topicId: ids[0] } : {};
+}
+
+/** `id` for the new row. */
+export function toggleRow(ctx: LogContext, d: LogDraft, q: number, id: string): LogDraft {
+  const rows = lostRows(d);
+  if (rows.some((r) => Number(r.q) === q)) {
+    const rest = rows.filter((r) => Number(r.q) !== q);
+    return { ...d, rows: rest, rowsSet: d.rowsSet && rest.length > 1 };
+  }
+  const worth = draftQuestionMarks(d)?.[q - 1] ?? 0;
+  const lost = Math.min(worth, unplacedMarks(d));
+  return { ...d, rows: [...rows, { id, q: String(q), lost, ...soleTopic(ctx, d, q) }] };
+}
+
+export function stepRow(d: LogDraft, id: string, by: 1 | -1): LogDraft {
+  const rows = lostRows(d);
+  const row = rows.find((r) => r.id === id);
+  if (!row) return d;
+  if (by > 0 ? unplacedMarks(d) === 0 || row.lost >= (row.outOf ?? 0) : row.lost === 0) return d;
+  return {
+    ...d,
+    rowsSet: true,
+    rows: rows.map((r) => (r.id === id ? { ...r, lost: r.lost + by } : r)),
+  };
+}
+
+/** Tapping the same reason or topic again clears it. */
+export function setRow(
+  d: LogDraft,
+  id: string,
+  change: { reason: LostReason } | { topicId: string },
+): LogDraft {
+  const [key, value] = Object.entries(change)[0] as ['reason' | 'topicId', string];
+  return {
+    ...d,
+    rows: d.rows.map((r) => {
+      if (r.id !== id) return r;
+      const { [key]: before, ...rest } = r;
+      return before === value ? rest : { ...rest, ...change };
+    }),
+  };
+}
+
+/** Another year: the same question numbers, but not the same topics. */
+function relabel(ctx: LogContext, d: LogDraft): LogDraft {
+  if (d.kind === 'paper' || d.rows.length === 0) return d;
+  const rows = d.rows.map(({ topicId: _old, ...r }) => ({
+    ...r,
+    ...soleTopic(ctx, d, Number(r.q)),
+  }));
+  return { ...d, rows };
+}
+
+/** Some questions ↔ whole paper. The questions with dropped marks come along. */
+export function setKind(ctx: LogContext, d: LogDraft, kind: LogDraft['kind']): LogDraft {
+  if (d.kind === kind) return d;
+  const rows = lostRows(d).filter((r) => r.lost > 0);
+  return withOutOf(ctx, { ...d, kind, rows, rowsSet: kind === 'quick' && rows.length > 0 });
+}
+
 // ─── Papers and defaults ───────────────────────────────────────────────────────
 
 const newestFirst = (a: MarkEntry, b: MarkEntry) => b.createdAt - a.createdAt || b.ts - a.ts;
@@ -143,6 +263,20 @@ export function rowOf(
 ): PaperMarks | null {
   if (!d.subjectId || !d.paperId) return null;
   return paperRowFor(ctx.model, { subjectId: d.subjectId, paperId: d.paperId });
+}
+
+/** "Maths P1 Oct 2025", for a sentence. */
+export function paperInWords(
+  row: PaperMarks | null,
+  d: Pick<LogDraft, 'source' | 'series'>,
+): string {
+  const year = d.source === 'other' ? null : sourceLabel(d);
+  return [
+    paperTitle(row).replace(' · ', ' '),
+    d.source === 'past_paper' ? year : year?.toLowerCase(),
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 /** "Maths · P3"; the short label is left out for "Whole subject". */
@@ -229,7 +363,12 @@ export function draftTopicIds(
 export function toggleQuestion(ctx: LogContext, d: LogDraft, q: number): LogDraft {
   const picked = pickedQuestions(d) ?? [];
   const next = picked.includes(q) ? picked.filter((x) => x !== q) : [...picked, q];
-  return withOutOf(ctx, { ...d, questions: formatQuestions(next), outOfTyped: false });
+  return withOutOf(ctx, {
+    ...d,
+    questions: formatQuestions(next),
+    outOfTyped: false,
+    rows: d.rows.filter((r) => next.includes(Number(r.q))),
+  });
 }
 
 /**
@@ -252,7 +391,7 @@ export function setSource(
   source: EvidenceSource,
   series?: string,
 ): LogDraft {
-  return withOutOf(ctx, moveTicks(d, { ...d, source, series }));
+  return withOutOf(ctx, relabel(ctx, moveTicks(d, { ...d, source, series })));
 }
 
 const normQuestions = (q: string) => q.toLowerCase().replace(/[\s.]/g, '').replace(/[–—]/g, '-');
@@ -292,7 +431,7 @@ export function setPaper(ctx: LogContext, d: LogDraft, row: PaperMarks): LogDraf
     ...defaultSource(ctx, row),
     tags,
     manual: tags.length === d.tags.length ? d.manual : null,
-    rows: d.rows.map((r) => {
+    rows: (d.kind === 'quick' ? [] : d.rows).map((r) => {
       if (!r.topicId || ids.has(r.topicId)) return r;
       const { topicId: _gone, ...rest } = r;
       return rest;
@@ -331,22 +470,24 @@ export function lastPaper(ctx: LogContext, sinceTs = 0): PaperMarks | null {
 
 /**
  * A new log. Params win; otherwise the last paper if it was logged in the past 3 hours, then the
- * first open Today item, then the last paper at all. No paper → the sheet starts in the picker.
+ * first open Today item (with its year and questions), then the last paper at all, then the next
+ * exam's paper. No paper → the sheet starts in the picker.
  */
 export function newDraft(
   ctx: LogContext,
   params: LogMarksParams,
   opts: { now: number; today?: TodayItem | null },
 ): LogDraft {
-  const { subjectId, paperId, topicId, series, source, questions } = params;
+  const { subjectId, paperId, topicId, source } = params;
+  let { series, questions } = params;
+  const recent = subjectId ? null : lastPaper(ctx, opts.now - LAST_PAPER_HOURS * 3600_000);
+  const fromToday = !subjectId && !recent && opts.today ? rowOf(ctx, opts.today) : null;
+  if (fromToday && opts.today) ({ series, questions } = todayAsk(opts.today));
   const row = subjectId
     ? (paperId &&
         ctx.model.papers.find((p) => p.subjectId === subjectId && p.paper.id === paperId)) ||
       guessPaper(ctx, subjectId, topicId)
-    : (lastPaper(ctx, opts.now - LAST_PAPER_HOURS * 3600_000) ??
-      (opts.today ? rowOf(ctx, opts.today) : null) ??
-      lastPaper(ctx) ??
-      onlyPaper(ctx));
+    : (recent ?? fromToday ?? lastPaper(ctx) ?? onlyPaper(ctx) ?? nextExamPaper(ctx));
   const start: LogDraft = {
     ...EMPTY_DRAFT,
     kind: params.kind ?? 'quick',
@@ -357,6 +498,7 @@ export function newDraft(
   if (series) d = { ...d, source: 'past_paper', series };
   else if (source) d = { ...d, source, series: undefined };
   if (questions) d = { ...d, questions };
+  if (params.timed && d.kind === 'paper') d = { ...d, timed: true };
   if (topicId && ctx.topics.some((t) => t.id === topicId && t.subjectId === row.subjectId)) {
     d = { ...d, tags: [{ topicId }] };
   }
@@ -367,6 +509,12 @@ const onlyPaper = (ctx: LogContext) => {
   const all = visiblePapers(ctx);
   return all.length === 1 ? all[0] : null;
 };
+
+/** The paper with the nearest exam still to come. */
+const nextExamPaper = (ctx: LogContext) =>
+  visiblePapers(ctx)
+    .filter((p) => p.daysUntil != null && p.daysUntil >= 0)
+    .sort((a, b) => a.daysUntil! - b.daysUntil!)[0] ?? null;
 
 /** One subject: no need to ask which. */
 const onlySubject = (ctx: LogContext) => {
@@ -408,6 +556,8 @@ export function draftFromEntry(e: MarkEntry): LogDraft {
     tags,
     manual: null,
     rows: e.lostQuestions,
+    ...(e.kind === 'quick' && e.lostQuestions.length > 0 ? { rowsSet: true } : {}),
+    ...(e.topicTags.some((t) => t.lost > 0) ? { byTopic: true } : {}),
   };
   const split = splitLost(d);
   return e.topicTags.every((t) => split[t.topicId] === t.lost)
@@ -420,6 +570,8 @@ export function toEntryDraft(d: LogDraft): MarkEntryDraft | null {
   if (!d.subjectId || !d.paperId || draftError(d)) return null;
   const split = splitLost(d);
   const paper = d.kind === 'paper';
+  // Full marks: nothing was dropped on any question.
+  const rows = droppedMarks(d) > 0 ? lostRows(d).filter((r) => r.lost > 0) : [];
   return {
     subjectId: d.subjectId,
     paperId: d.paperId,
@@ -430,15 +582,17 @@ export function toEntryDraft(d: LogDraft): MarkEntryDraft | null {
     earned: Number(d.got),
     available: Number(d.outOf),
     ...(paper && d.timed != null ? { timed: d.timed } : {}),
-    topicTags: paper
-      ? []
-      : d.tags.map((t) => ({
-          topicId: t.topicId,
-          lost: split[t.topicId],
-          // A reason says why marks were dropped: none dropped, none kept.
-          ...(t.reason && split[t.topicId] > 0 ? { reason: t.reason } : {}),
-        })),
-    lostQuestions: paper ? d.rows : [],
+    // The questions say it better than the topics they are on.
+    topicTags:
+      paper || rows.length > 0
+        ? []
+        : d.tags.map((t) => ({
+            topicId: t.topicId,
+            lost: split[t.topicId],
+            // A reason says why marks were dropped: none dropped, none kept.
+            ...(t.reason && split[t.topicId] > 0 ? { reason: t.reason } : {}),
+          })),
+    lostQuestions: rows,
   };
 }
 

@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { TextInput } from '../ui/Text';
 import { useTheme } from '../../context/ThemeContext';
@@ -26,6 +26,8 @@ type Props = {
   /** What this question is on, when we know. */
   only?: string[];
   onSave: (question: LostQuestion) => void;
+  /** The paper's questions, to go straight to the next one. `done` = this one, when it says anything. */
+  jump?: { questions: string[]; onJump: (q: string, done: LostQuestion | null) => void };
   onRemove?: () => void;
   onCancel: () => void;
 };
@@ -43,10 +45,13 @@ export default function QuestionEditor({
   worth,
   only,
   onSave,
+  jump,
   onRemove,
   onCancel,
 }: Props) {
   const { theme } = useTheme();
+  const { height } = useWindowDimensions();
+  const strip = useRef<ScrollView>(null);
   const start = 'id' in initial ? initial : null;
   const [id] = useState(() => start?.id ?? uuid());
   const [q, setQ] = useState(initial.q);
@@ -81,24 +86,27 @@ export default function QuestionEditor({
     const of = toNumber(outOf);
     if (!n) return COPY.lostMissing;
     if (n > MAX_AVAILABLE || (of ?? 0) > MAX_AVAILABLE) return COPY.errors.out_of_max;
-    return of != null && of < n ? COPY.errors.got_over : null;
+    return of != null && of < n ? COPY.errors.got_over(of) : null;
   };
   const checked = (then: () => void) => {
     const problem = marksError();
     setError(problem);
     if (!problem) then();
   };
-  const save = () =>
-    checked(() =>
-      onSave({
-        id,
-        q,
-        lost: Number(lost),
-        ...(toNumber(outOf) ? { outOf: Number(outOf) } : {}),
-        ...(topicId ? { topicId } : {}),
-        ...(reason ? { reason } : {}),
-      }),
-    );
+  const result = (): LostQuestion => ({
+    id,
+    q,
+    lost: Number(lost),
+    ...(toNumber(outOf) ? { outOf: Number(outOf) } : {}),
+    ...(topicId ? { topicId } : {}),
+    ...(reason ? { reason } : {}),
+  });
+  const save = () => checked(() => onSave(result()));
+  /** Opened by mistake: nothing tapped, nothing to keep. */
+  const jumpTo = (next: string) => {
+    if (!lost && !reason) jump!.onJump(next, null);
+    else checked(() => jump!.onJump(next, result()));
+  };
 
   const confirmLabel = () => {
     const clean = cleanQuestion(q);
@@ -185,7 +193,11 @@ export default function QuestionEditor({
         {errorLine}
         <Keypad
           onKey={onKey}
-          onNext={field === 'lost' && !outOf ? () => focus('outOf') : toWhere}
+          extra={
+            field === 'lost' && !outOf
+              ? { label: '→', a11yLabel: COPY.nextKey, onPress: () => focus('outOf') }
+              : undefined
+          }
         />
         <View style={styles.buttons}>
           <Button
@@ -210,6 +222,36 @@ export default function QuestionEditor({
       >
         {sized && remove}
       </Header>
+      {/* Small phones need the room for the marks and the topics. */}
+      {sized && jump && height >= 600 && (
+        <ScrollView
+          ref={strip}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.strip}
+          contentContainerStyle={styles.stripRow}
+          onContentSizeChange={() =>
+            strip.current?.scrollTo({
+              x: Math.max(0, (jump.questions.indexOf(q) - 2) * STRIP_STEP),
+              animated: false,
+            })
+          }
+        >
+          {jump.questions.map((n) => (
+            <Chip
+              key={n}
+              label={COPY.question(n)}
+              a11yLabel={COPY.questionA11y(
+                n,
+                taken.some((t) => sameQuestion(t, n)),
+              )}
+              selected={n === q}
+              onPress={() => n !== q && jumpTo(n)}
+              style={styles.stripChip}
+            />
+          ))}
+        </ScrollView>
+      )}
       <ScrollView style={styles.topics} keyboardShouldPersistTaps="handled">
         {sized && (
           <>
@@ -250,7 +292,12 @@ export default function QuestionEditor({
   );
 }
 
+const STRIP_STEP = 60;
+
 const styles = StyleSheet.create({
+  strip: { flexGrow: 0, flexShrink: 0 },
+  stripRow: { gap: 6, paddingRight: 20 },
+  stripChip: { width: STRIP_STEP - 6, paddingHorizontal: 2 },
   input: { minHeight: 50, borderWidth: 1, paddingHorizontal: 14, fontSize: 18, marginTop: 6 },
   spacer: { flexGrow: 1 },
   fields: { flexDirection: 'row', gap: 8, marginVertical: 8 },
