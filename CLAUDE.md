@@ -61,6 +61,17 @@ topic sessions. Sections below marked "(pre-beta)" describe code and data that a
 - **Logged before (build 17)**: Next / Save on questions already in the bank asks (`components/marks/repeat.ts`,
   `RepeatStep`): did them again · same work (opens the old log, or `replaceMarkEntries` when the new one covers
   more, e.g. the whole paper) · redo the dropped ones. Asked once per set of questions; never when editing.
+- **Log marks (build 18, spec `org/specs/2.0-beta/log-ux-eval.md`; wins over the older notes on this sheet)**: steps are
+  marks → (paper → year) → which questions / which topics → save, one main button per page (Next, or "Save · full marks").
+  The extra key is "→" or "All 33". On a labelled paper with ticked questions (`namesQuestions(d)`) a quick log asks
+  **which questions** lost marks (`QuestionStep`), not which topics; the topic is filled in when the question has just one.
+  Saved as `MarkEntry.lostQuestions` with `topicTags: []` on `kind: 'quick'` (no migration: older logs keep and edit
+  `topicTags`, `LogDraft.byTopic`). Never read `lostQuestions` as "whole paper only". A redo per named question, plus
+  one for marks nobody placed. Unlabelled papers still ask topics. Whole paper = total, then a page of questions.
+- **+ defaults (build 18)**: a paper logged just now, else Today's paper with its year and questions (`components/today/todayAsk.ts`),
+  else the last paper, else the next exam's. No "Timed?" question: `timed: true` comes only from our own timer.
+  "Logged before" comes after Next; "I'm fixing my old log" keeps the score just typed when the questions are the same.
+  Undo on the toast removes the log and reopens the sheet as it was (`onReopen`). Years without a PDF sit behind "Other years".
 - **Question topics (build 17)**: `data/questionTopics.ts` says which topics each question is on and for how many
   marks. IAL P1 (WMA11, 17 sittings) so far; other papers wait for the testers. Labelled: the ticked questions' topics
   are the chips ("Other topics" shows the rest). Not labelled: dropped marks go to the tapped topics, the rest is

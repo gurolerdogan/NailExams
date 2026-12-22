@@ -70,13 +70,9 @@ export function buildMarksLogged(input: {
   entryPoint: EntryPoint;
 }): MarksLoggedPayload {
   const { entry } = input;
-  const paper = entry.kind === 'paper';
-  const topicIds = paper
-    ? entry.lostQuestions.flatMap((q) => (q.topicId ? [q.topicId] : []))
-    : entry.topicTags.map((t) => t.topicId);
-  const reasons = (paper ? entry.lostQuestions : entry.topicTags).filter(
-    (x) => !!x.reason && LOST_REASONS.includes(x.reason),
-  );
+  const where = [...entry.topicTags, ...entry.lostQuestions];
+  const topicIds = where.flatMap((x) => (x.topicId ? [x.topicId] : []));
+  const reasons = where.filter((x) => !!x.reason && LOST_REASONS.includes(x.reason));
   return {
     kind: oneOf(entry.kind, KINDS, 'quick'),
     source: oneOf(entry.source, EVIDENCE_SOURCES, 'other'),

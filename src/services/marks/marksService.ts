@@ -69,16 +69,14 @@ function normalise(d: MarkEntryDraft): Omit<MarkEntry, 'id' | 'ts' | 'createdAt'
       : d.topicTags
           .filter((t) => !seen.has(t.topicId) && !!seen.add(t.topicId))
           .map((t) => ({ topicId: t.topicId, lost: marks(t.lost), ...reasonOf(t.reason) })),
-    lostQuestions: paper
-      ? d.lostQuestions.map((q) => ({
-          id: q.id || uuid(),
-          q: q.q.trim().slice(0, MAX_Q_LEN),
-          lost: marks(q.lost),
-          ...(q.outOf ? { outOf: Math.max(marks(q.outOf), marks(q.lost)) } : {}),
-          ...(q.topicId ? { topicId: q.topicId } : {}),
-          ...reasonOf(q.reason),
-        }))
-      : [],
+    lostQuestions: d.lostQuestions.map((q) => ({
+      id: q.id || uuid(),
+      q: q.q.trim().slice(0, MAX_Q_LEN),
+      lost: marks(q.lost),
+      ...(q.outOf ? { outOf: Math.max(marks(q.outOf), marks(q.lost)) } : {}),
+      ...(q.topicId ? { topicId: q.topicId } : {}),
+      ...reasonOf(q.reason),
+    })),
   };
 }
 
@@ -179,7 +177,10 @@ export async function replaceMarkEntries(
         createdAt: first.createdAt,
         updatedAt: now,
       };
-      const mine = s.redoItems.filter((i) => i.entryId === first.id);
+      // A question's own redo keeps its progress, whichever of the logs it came from.
+      const mine = s.redoItems.filter(
+        (i) => i.entryId === first.id || (gone.has(i.entryId) && !!i.lostQuestionId),
+      );
       const redo = reconcileRedoItems(first, entry, mine, { examDate, now, newId: uuid });
       return {
         state: {

@@ -31,7 +31,11 @@ export async function offerRunningPaper(): Promise<void> {
     onPress: () => {
       forget();
       const { minutes, ...rest } = paper;
-      openLogMarks({ ...rest, entryPoint: 'today', kind: minutes ? 'quick' : 'paper' });
+      openLogMarks({
+        ...rest,
+        entryPoint: 'today',
+        ...(minutes ? { kind: 'quick' } : { kind: 'paper', timed: true }),
+      });
     },
   };
   const paused = pausedLeft != null;

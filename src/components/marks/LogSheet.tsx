@@ -15,6 +15,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { LOG_COPY as COPY, REPEAT_COPY, TOAST_COPY } from '../../constants/marksCopy';
 import { getPaperPdfs, getPastPaperLink } from '../../data/pastPaperLinks';
 import { openRedoList, type LogMarksParams } from '../../navigation/marksLauncher';
+import { navigationRef } from '../../navigation/navigationRef';
 import { logTourTarget, type LogTourStep } from '../../navigation/readyTour';
 import { logEvent } from '../../services/logging/logEvent';
 import {
@@ -26,6 +27,7 @@ import {
 import {
   addMarkEntry,
   deleteMarkEntry,
+  MAX_AVAILABLE,
   MAX_TYPED_QUESTIONS_LEN,
   replaceMarkEntries,
   updateMarkEntry,
@@ -33,6 +35,7 @@ import {
 import type { EvidenceSource, LostQuestion } from '../../types/marks';
 import { buildLedger } from '../../utils/markLedger';
 import { seriesLabel } from '../../utils/series';
+import type { PaperMarks } from '../../utils/marksReadiness';
 import Keypad, { applyKey, NumberField, type KeypadKey } from './Keypad';
 import {
   draftError,
@@ -42,10 +45,12 @@ import {
   droppedMarks,
   EMPTY_DRAFT,
   exampleDraft,
-  guessPaper,
+  namesQuestions,
+  paperInWords,
   paperTitle,
   pickedQuestions,
   rowOf,
+  setKind,
   sameQuestion,
   setPaper,
   setSource,
@@ -53,19 +58,20 @@ import {
   sourceLabel,
   toEntryDraft,
   toggleQuestion,
+  toggleRow,
   toggleTopic,
-  visiblePapers,
   withOutOf,
   type LogContext,
   type LogDraft,
 } from './logDraft';
 import { loadLogContext, startDraft } from './loadLogContext';
 import KindSwitch from './KindSwitch';
-import PaperPicker, { type PdfLinks } from './PaperPicker';
+import { PaperPicker, YearPicker, type PdfLinks } from './PaperPicker';
 import QuestionEditor from './QuestionEditor';
 import QuestionGrid from './QuestionGrid';
+import QuestionStep from './QuestionStep';
 import RepeatStep from './RepeatStep';
-import { findRepeat, keepOldTopics, type Repeat } from './repeat';
+import { findRepeat, keepOldDetails, type Repeat } from './repeat';
 import Surface from './Surface';
 import type { ToastMessage } from './Toast';
 import { labelsFor } from './TopicChips';
@@ -76,11 +82,18 @@ import { Button, Chip, FIXED_SCALE, Header, MText } from './ui';
 type Step =
   | 'marks'
   | 'picker'
+  | 'year'
+  /** Quick log: where the dropped marks went (questions or topics). */
   | 'topics'
+  /** Whole paper: the questions with dropped marks. */
+  | 'questions'
   | { question: LostQuestion | { q: string } }
   /** Logged before: ask, then carry on with what they were doing. */
   | { repeat: Repeat; then: 'save' | 'next' };
-type Field = 'got' | 'outOf' | null;
+type Field = 'got' | 'outOf';
+
+/** A log taken back with Undo, exactly as it was. */
+export type Reopened = { draft: LogDraft; again: string | null };
 
 type Props = {
   params: LogMarksParams;
@@ -88,12 +101,23 @@ type Props = {
   onToast: (toast: ToastMessage) => void;
   /** Something was typed that closing would lose. */
   onDirty: () => void;
+  /** Undo: starts on this log instead of an empty one. */
+  reopened?: Reopened;
+  onReopen: (params: LogMarksParams, log: Reopened) => void;
   /** Shows a filled-in example at this step of the tour instead of a real log. */
   tour?: LogTourStep;
 };
 
 /** Log marks: the quick log (keypad, then topics) and the whole paper share one draft and one Save. */
-export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Props) {
+export default function LogSheet({
+  params,
+  onClose,
+  onToast,
+  onDirty,
+  reopened,
+  onReopen,
+  tour,
+}: Props) {
   const { theme } = useTheme();
   const { height } = useWindowDimensions();
   /** 320×568 (display zoom): every row gives a little, so Save stays on screen. */
@@ -104,16 +128,18 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
   const [openedAt] = useState(() => Date.now());
   const [ctx, setCtx] = useState<LogContext | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [stored, setDraft] = useState<LogDraft>({ ...EMPTY_DRAFT, kind: params.kind ?? 'quick' });
+  const [stored, setDraft] = useState<LogDraft>(
+    reopened?.draft ?? { ...EMPTY_DRAFT, kind: params.kind ?? 'quick' },
+  );
   const [ownStep, setStep] = useState<Step>('marks');
   const [field, setField] = useState<Field>('got');
   const [fresh, setFresh] = useState(true);
   const [typing, setTyping] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const dirty = useRef(false);
+  const dirty = useRef(!!reopened);
   const saving = useRef(false);
-  /** Repeat.id the student already answered "I did them again" for. */
-  const again = useRef<string | null>(null);
+  /** Repeat.id the student already answered "Yes, a second go" for. */
+  const again = useRef<string | null>(reopened?.again ?? null);
   /** Older logs this one takes the place of, once saved. */
   const replaces = useRef<{ id: string; logs: string[] } | null>(null);
 
@@ -123,6 +149,10 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
     void (async () => {
       try {
         const c = await loadLogContext();
+        if (reopened) {
+          if (alive) setCtx(c);
+          return;
+        }
         const start = await startDraft(c, params, openedAt);
         if (!alive) return;
         if (!start) {
@@ -144,7 +174,7 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
               },
         );
         if (!start.paperId) setStep('picker');
-        if (editing && start.kind === 'paper') setField(null);
+        if (editing && start.kind === 'paper' && droppedMarks(start) > 0) setStep('questions');
       } catch {
         if (alive) setLoadFailed(true);
       }
@@ -161,9 +191,13 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
       ? (draftTopicIds(ctx, stored) ?? rowOf(ctx, stored)?.topics.map((t) => t.id))?.[0]
       : undefined;
   const draft: LogDraft =
-    tour === 'logTopics' && exampleTopic
-      ? { ...stored, tags: [{ topicId: exampleTopic }] }
-      : stored;
+    tour !== 'logTopics' || !ctx
+      ? stored
+      : namesQuestions(stored)
+        ? toggleRow(ctx, stored, 1, 'example')
+        : exampleTopic
+          ? { ...stored, tags: [{ topicId: exampleTopic }] }
+          : stored;
   const step: Step = tour ? (tour === 'logTopics' ? 'topics' : 'marks') : ownStep;
 
   const row = ctx ? rowOf(ctx, draft) : null;
@@ -193,7 +227,9 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
 
   const problemText = (): string | null => {
     if (problem) {
-      return whole && problem === 'got_over' ? COPY.errors.got_over_paper : COPY.errors[problem];
+      return problem === 'got_over'
+        ? COPY.errors.got_over(Number(draft.outOf))
+        : COPY.errors[problem];
     }
     return draft.paperId ? null : COPY.errors.paper;
   };
@@ -202,7 +238,13 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
   const abandon = () => {
     if (!editing) {
       const at: LogStep =
-        step === 'picker' ? 'paper' : whole ? 'autopsy' : step === 'topics' ? 'topics' : 'marks';
+        step === 'picker' || step === 'year'
+          ? 'paper'
+          : whole
+            ? 'autopsy'
+            : step === 'topics'
+              ? 'topics'
+              : 'marks';
       void logEvent('marks_log_abandoned', buildMarksLogAbandoned({ step: at, kind: draft.kind }));
     }
     onClose();
@@ -217,6 +259,15 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
       { text: COPY.keepEditing, style: 'cancel' },
       { text: COPY.discard, style: 'destructive', onPress: abandon },
     ]);
+  };
+  /** A tap outside, or the phone's own back: out of a picker is back to the log, never out of it. */
+  const leave = () => {
+    if ((step === 'picker' || step === 'year') && draft.paperId) setStep('marks');
+    else close();
+  };
+  const addSubjects = () => {
+    onClose();
+    if (navigationRef.isReady()) navigationRef.navigate('Settings', { screen: 'EditSubjects' });
   };
 
   // ── Saving ────────────────────────────────────────────────────────────────
@@ -259,13 +310,23 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
                 (g) => g.entryId === entry.id,
               )
             : undefined;
+        const paper = paperInWords(ctx ? rowOf(ctx, d) : null, d);
+        const back: Reopened = { draft: d, again: again.current };
         onToast({
           text: gain
-            ? TOAST_COPY.secondGo(gain.banked, gain.wonBack, redo.length)
-            : TOAST_COPY.logged(entry.earned, entry.available, entry.kind, redo.length),
+            ? TOAST_COPY.secondGo(gain.banked, gain.wonBack, redo.length, paper)
+            : TOAST_COPY.logged({
+                got: entry.earned,
+                outOf: entry.available,
+                kind: entry.kind,
+                paper,
+                redo: redo.length,
+                redoMarks: redo.reduce((n, i) => n + i.lostAtLog, 0),
+              }),
           onUndo: async () => {
             await deleteMarkEntry(entry.id);
-            return TOAST_COPY.undone;
+            onReopen(params, back);
+            return null;
           },
         });
       }
@@ -281,16 +342,13 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
     if (then === 'save') {
       setStep('marks');
       void save(d);
-    } else if (d.kind === 'paper') {
-      setStep('marks');
-      setField(null);
-    } else setStep('topics');
+    } else setStep(d.kind === 'paper' ? 'questions' : 'topics');
   };
   const sameWork = (c: LogContext, repeat: Repeat, then: 'save' | 'next') => {
     if ('replace' in repeat.same) {
       const logs = repeat.same.replace;
       replaces.current = { id: repeat.id, logs };
-      const next = keepOldTopics(c, draft, logs);
+      const next = keepOldDetails(c, draft, logs);
       setDraft(next);
       carryOn(then, next);
       return;
@@ -299,11 +357,11 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
     const old = c.entries.find((e) => e.id === open);
     if (!old) return;
     setEntryId(old.id);
-    setDraft(draftFromEntry(old));
+    const before = draftFromEntry(old);
+    setDraft(before);
     dirty.current = false;
-    setField(old.kind === 'paper' ? null : 'got');
-    setFresh(true);
-    setStep('marks');
+    focus('got');
+    setStep(before.kind === 'paper' && droppedMarks(before) > 0 ? 'questions' : 'marks');
   };
 
   // ── Keypad ────────────────────────────────────────────────────────────────
@@ -325,20 +383,26 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
     setError(text);
     if (!text) then();
   };
-  const toTopics = () =>
+  /** On to where the marks went. */
+  const next = () =>
     ifValid(() => {
-      if (!askRepeat('next', draft)) setStep('topics');
+      if (!askRepeat('next', draft)) carryOn('next', draft);
     });
-  const onNextKey = () => {
-    // Ticked questions, or the paper's own total, already say what it was out of.
-    const known = !!draft.outOf && (whole ? !draft.outOfTyped : !!picked?.length);
-    if (field === 'got' && !known) focus('outOf');
-    else if (whole) {
-      ifValid(() => {
-        if (!askRepeat('next', draft)) setField(null);
-      });
-    } else toTopics();
-  };
+  const outOf = Number(draft.outOf);
+  /** The key after 0: over to "out of", or full marks once that is known. */
+  const extraKey =
+    field !== 'got'
+      ? undefined
+      : outOf >= 1 && outOf <= MAX_AVAILABLE
+        ? {
+            label: COPY.allKey(outOf),
+            a11yLabel: COPY.allKeyA11y(outOf),
+            onPress: () => {
+              setFresh(true);
+              edit((d) => ({ ...d, got: d.outOf }));
+            },
+          }
+        : { label: '→', a11yLabel: COPY.nextKey, onPress: () => focus('outOf') };
 
   // ── Paper ─────────────────────────────────────────────────────────────────
   // Another paper isn't "data" in a new log, but it is a change to an old one.
@@ -349,21 +413,13 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
       setDraft(change);
     }
   };
-  const pickSubject = (subjectId: string) => {
-    if (!ctx || subjectId === draft.subjectId) return;
-    const next = guessPaper(ctx, subjectId);
-    changePaper((d) =>
-      next
-        ? setPaper(ctx, d, next)
-        : { ...d, subjectId, paperId: null, series: undefined, tags: [], manual: null },
-    );
+  const pickPaper = (c: LogContext, to: PaperMarks) => {
+    if (to.subjectId !== draft.subjectId || to.paper.id !== draft.paperId) {
+      changePaper((d) => setPaper(c, d, to));
+    }
+    setStep('year');
   };
-  const pickPaper = (paperId: string) => {
-    if (!ctx || !draft.subjectId) return;
-    const next = visiblePapers(ctx, draft.subjectId).find((p) => p.paper.id === paperId);
-    if (next) changePaper((d) => setPaper(ctx, d, next));
-  };
-  /** Stays in the picker: its links follow the year. Done goes on to the marks. */
+  /** Stays on the years: the links follow the one picked. Done goes on to the marks. */
   const pickSource = (source: EvidenceSource, series?: string) => {
     if (!ctx) return;
     changePaper((d) => setSource(ctx, d, source, series));
@@ -372,7 +428,7 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
     if (!ctx) return;
     setError(null);
     focus('got');
-    setDraft((d) => withOutOf(ctx, { ...d, kind: isWhole ? 'paper' : 'quick' }));
+    setDraft((d) => setKind(ctx, d, isWhole ? 'paper' : 'quick'));
   };
   const openPapers = () => {
     void logEvent('past_paper_link_opened', buildPastPaperLinkOpened({ source: 'picker' }));
@@ -400,20 +456,36 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
   // ── Steps ─────────────────────────────────────────────────────────────────
   const renderPicker = (c: LogContext) => (
     <>
-      <Header title={COPY.pickerTitle} onClose={close} closeLabel={COPY.close} />
-      <PaperPicker
+      {draft.paperId ? (
+        <Header title={COPY.pickerTitle} onBack={() => setStep('marks')} backLabel={COPY.back} />
+      ) : (
+        <Header title={COPY.pickerTitle} onClose={close} closeLabel={COPY.close} />
+      )}
+      <PaperPicker ctx={c} draft={draft} onPaper={(to) => pickPaper(c, to)} />
+    </>
+  );
+
+  const renderYear = (c: LogContext, of: PaperMarks) => (
+    <>
+      <Header
+        title={COPY.yearTitle(paperTitle(of).replace(' · ', ' '))}
+        onBack={() => setStep('picker')}
+        backLabel={COPY.back}
+      />
+      <YearPicker
+        key={of.key}
         ctx={c}
         draft={draft}
-        onSubject={pickSubject}
-        onPaper={pickPaper}
+        row={of}
         onSource={pickSource}
         onOpenPapers={link ? openPapers : undefined}
         pdfLinks={pdfLinks}
-        onDone={() => draft.paperId && setStep('marks')}
+        onDone={() => setStep('marks')}
       />
     </>
   );
 
+  const Where = namesQuestions(draft) && !full ? QuestionStep : TopicStep;
   const renderTopics = (c: LogContext) => (
     <>
       <Header
@@ -423,7 +495,7 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
         onClose={close}
         closeLabel={COPY.close}
       />
-      <TopicStep
+      <Where
         ctx={c}
         draft={draft}
         onChange={edit}
@@ -438,26 +510,37 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
   const renderQuestion = (c: LogContext, question: LostQuestion | { q: string }) => {
     const backWith = (rows: (d: LogDraft) => LostQuestion[]) => {
       edit((d) => ({ ...d, rows: sortRows(rows(d)) }));
-      setField(null);
-      setStep('marks');
+      setStep('questions');
     };
+    const put = (d: LogDraft, q: LostQuestion) => [
+      ...d.rows.filter((r) => r.id !== q.id && !sameQuestion(r.q, q.q)),
+      q,
+    ];
     return (
       <QuestionEditor
+        key={question.q || 'new'}
         ctx={c}
         row={row}
         initial={question}
         taken={draft.rows.map((r) => r.q)}
         worth={worth?.[Number(question.q) - 1]}
         only={draftTopicIds(c, draft, Number(question.q) || undefined)}
-        onSave={(q) =>
-          backWith((d) => [...d.rows.filter((r) => r.id !== q.id && !sameQuestion(r.q, q.q)), q])
+        onSave={(q) => backWith((d) => put(d, q))}
+        jump={
+          worth && {
+            questions: worth.map((_, i) => String(i + 1)),
+            onJump: (to, done) => {
+              if (done) edit((d) => ({ ...d, rows: sortRows(put(d, done)) }));
+              setStep({ question: draft.rows.find((r) => sameQuestion(r.q, to)) ?? { q: to } });
+            },
+          }
         }
         onRemove={
           'id' in question
             ? () => backWith((d) => d.rows.filter((r) => r.id !== question.id))
             : undefined
         }
-        onCancel={() => setStep('marks')}
+        onCancel={() => setStep('questions')}
       />
     );
   };
@@ -468,7 +551,11 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
   ) => (
     <>
       <Header
-        title={repeat.all ? REPEAT_COPY.title : REPEAT_COPY.titleSome}
+        title={
+          repeat.all
+            ? REPEAT_COPY.title(whole ? REPEAT_COPY.thisPaper : draft.questions)
+            : REPEAT_COPY.titleSome
+        }
         onBack={() => setStep('marks')}
         backLabel={COPY.back}
         onClose={close}
@@ -476,6 +563,7 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
       />
       <RepeatStep
         repeat={repeat}
+        draft={draft}
         onAgain={() => {
           again.current = repeat.id;
           carryOn(then, draft);
@@ -492,13 +580,39 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
 
   const target = (at: LogTourStep) => (tour ? logTourTarget[at] : undefined);
 
+  const title = paperTitle(row);
+  const paperText = title && `${title} · ${sourceLabel(draft) ?? COPY.noSeries}`;
+
+  const renderWhole = (c: LogContext) => {
+    const toTotal = () => {
+      focus('got');
+      setStep('marks');
+    };
+    return (
+      <>
+        <Header
+          title={editing ? COPY.editTitle : COPY.topicsTitle(dropped)}
+          onBack={editing ? undefined : toTotal}
+          backLabel={COPY.back}
+          onClose={close}
+          closeLabel={COPY.close}
+        />
+        <WholePaper
+          ctx={c}
+          draft={draft}
+          title={paperText}
+          onEdit={toTotal}
+          onQuestion={(question) => setStep({ question })}
+          error={error}
+          saveLabel={saveLabel}
+          onSave={() => void save()}
+        />
+      </>
+    );
+  };
+
   const renderMarks = () => {
-    const title = paperTitle(row);
-    const text = !ctx
-      ? COPY.loading
-      : title
-        ? `${title} · ${sourceLabel(draft) ?? COPY.noSeries}`
-        : COPY.pickPaper;
+    const text = !ctx ? COPY.loading : paperText || COPY.pickPaper;
     const top = (
       <>
         <Header
@@ -568,88 +682,66 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
       </>
     );
 
-    if (ctx && whole) {
-      return (
-        <>
-          {top}
-          <WholePaper
-            ctx={ctx}
-            draft={draft}
-            field={field}
-            onField={focus}
-            onKey={onKey}
-            onNextKey={onNextKey}
-            onTimed={(timed) => edit((d) => ({ ...d, timed }))}
-            onQuestion={(question) => setStep({ question })}
-            error={error}
-            saveLabel={saveLabel}
-            onSave={() => void save()}
-            onNext={onNextKey}
-          />
-        </>
-      );
-    }
-
-    // Save and Next keep their places; the filled one is the likely next tap.
-    const nextFirst = valid && dropped > 0 && draft.tags.length === 0;
     return (
       <>
         {top}
-        <View
-          ref={target('logQuestions')}
-          collapsable={false}
-          style={[styles.shrink, !!worth && styles.gridRoom]}
-        >
-          <ScrollView
+        {!whole && (
+          <View
+            ref={target('logQuestions')}
+            collapsable={false}
             style={[styles.shrink, !!worth && styles.gridRoom]}
-            keyboardShouldPersistTaps="handled"
           >
-            {ctx && worth && picked ? (
-              <QuestionGrid
-                worth={worth}
-                picked={picked}
-                onToggle={(q) => edit((d) => toggleQuestion(ctx, d, q))}
-              />
-            ) : (
-              <TextInput
-                value={draft.questions}
-                onChangeText={(questions) =>
-                  edit((d) => (ctx ? withOutOf(ctx, { ...d, questions }) : d))
-                }
-                onFocus={() => setTyping(true)}
-                onBlur={() => setTyping(false)}
-                editable={!!ctx}
-                maxLength={MAX_TYPED_QUESTIONS_LEN}
-                placeholder={COPY.questionsPlaceholder}
-                accessibilityLabel={COPY.questionsLabel}
-                placeholderTextColor={theme.colors.textSecondary}
-                autoCorrect={false}
-                returnKeyType="done"
-                style={[
-                  styles.questions,
-                  {
-                    color: theme.colors.inputText,
-                    borderColor: theme.colors.inputBorder,
-                    borderRadius: theme.radii.input,
-                    fontFamily: theme.fonts.body,
-                  },
-                ]}
-              />
-            )}
-            {draft.tags.length > 0 && (
-              <View style={styles.tags}>
-                {draft.tags.map((t) => (
-                  <Chip
-                    key={t.topicId}
-                    label={`${label(t.topicId)}  ✕`}
-                    a11yLabel={COPY.removeTopicA11y(label(t.topicId))}
-                    onPress={() => edit((d) => toggleTopic(d, t.topicId))}
-                  />
-                ))}
-              </View>
-            )}
-          </ScrollView>
-        </View>
+            <ScrollView
+              style={[styles.shrink, !!worth && styles.gridRoom]}
+              keyboardShouldPersistTaps="handled"
+            >
+              {ctx && worth && picked ? (
+                <QuestionGrid
+                  worth={worth}
+                  picked={picked}
+                  onToggle={(q) => edit((d) => toggleQuestion(ctx, d, q))}
+                />
+              ) : (
+                <TextInput
+                  value={draft.questions}
+                  onChangeText={(questions) =>
+                    edit((d) => (ctx ? withOutOf(ctx, { ...d, questions }) : d))
+                  }
+                  onFocus={() => setTyping(true)}
+                  onBlur={() => setTyping(false)}
+                  editable={!!ctx}
+                  maxLength={MAX_TYPED_QUESTIONS_LEN}
+                  placeholder={COPY.questionsPlaceholder}
+                  accessibilityLabel={COPY.questionsLabel}
+                  placeholderTextColor={theme.colors.textSecondary}
+                  autoCorrect={false}
+                  returnKeyType="done"
+                  style={[
+                    styles.questions,
+                    {
+                      color: theme.colors.inputText,
+                      borderColor: theme.colors.inputBorder,
+                      borderRadius: theme.radii.input,
+                      fontFamily: theme.fonts.body,
+                    },
+                  ]}
+                />
+              )}
+              {draft.tags.length > 0 && (
+                <View style={styles.tags}>
+                  {draft.tags.map((t) => (
+                    <Chip
+                      key={t.topicId}
+                      label={`${label(t.topicId)}  ✕`}
+                      a11yLabel={COPY.removeTopicA11y(label(t.topicId))}
+                      onPress={() => edit((d) => toggleTopic(d, t.topicId))}
+                    />
+                  ))}
+                </View>
+              )}
+            </ScrollView>
+          </View>
+        )}
         <View ref={target('logGot')} collapsable={false} style={styles.fields}>
           <NumberField
             value={draft.got}
@@ -672,22 +764,18 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
           </MText>
         )}
         {/* The system keyboard is up for "Which questions?": make room for it. */}
-        {!typing && <Keypad onKey={onKey} onNext={onNextKey} />}
+        {!typing && <Keypad onKey={onKey} extra={extraKey} />}
         <View style={styles.buttons}>
           <Button
-            kind={nextFirst ? 'outline' : 'primary'}
-            label={saveLabel}
-            onPress={() => void save()}
+            label={full ? COPY.saveFull : COPY.next}
+            onPress={full ? () => void save() : next}
             dimmed={!valid}
-            style={[styles.half, short && styles.slim]}
+            style={[styles.main, short && styles.slim]}
           />
-          <Button
-            kind={nextFirst ? 'primary' : 'outline'}
-            label={full ? COPY.addTopic : COPY.next}
-            onPress={toTopics}
-            dimmed={!valid}
-            style={[styles.half, short && styles.slim]}
-          />
+          {/* Labelled questions know their topics; elsewhere one tap says what went well. */}
+          {full && !whole && !namesQuestions(draft) && (
+            <Button kind="text" label={COPY.addTopic} onPress={next} style={short && styles.slim} />
+          )}
         </View>
       </>
     );
@@ -703,23 +791,28 @@ export default function LogSheet({ params, onClose, onToast, onDirty, tour }: Pr
     <Surface
       still={!!tour}
       size={
-        blocked || step === 'picker' || (typeof step === 'object' && 'repeat' in step)
+        blocked || step === 'marks'
           ? 'content'
-          : whole
-            ? 'full'
-            : step === 'topics'
-              ? 'tall'
+          : step === 'topics'
+            ? 'tall'
+            : step === 'questions' || (typeof step === 'object' && 'question' in step)
+              ? 'full'
               : 'content'
       }
-      onClose={close}
+      onClose={leave}
     >
       {blocked ? (
         <>
           <Header title={COPY.title} onClose={abandon} closeLabel={COPY.close} />
           <MText style={styles.message}>{blocked}</MText>
+          {!loadFailed && <Button label={COPY.addSubjects} onPress={addSubjects} />}
         </>
       ) : ctx && step === 'picker' ? (
         renderPicker(ctx)
+      ) : ctx && row && step === 'year' ? (
+        renderYear(ctx, row)
+      ) : ctx && step === 'questions' ? (
+        renderWhole(ctx)
       ) : ctx && step === 'topics' ? (
         renderTopics(ctx)
       ) : ctx && typeof step === 'object' && 'repeat' in step ? (
@@ -740,7 +833,7 @@ const styles = StyleSheet.create({
   kind: { marginTop: 8 },
   message: { paddingVertical: 24, lineHeight: 21 },
   shrink: { flexGrow: 0, flexShrink: 1 },
-  /** At least one row of questions shows, however small the phone. */
+  /** One row of questions always shows, and the top of the next one wherever there is room. */
   gridRoom: { minHeight: 84 },
   paper: {
     flexDirection: 'row',
@@ -763,5 +856,5 @@ const styles = StyleSheet.create({
   fields: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 6 },
   error: { fontSize: 13, marginBottom: 6 },
   buttons: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  half: { flex: 1 },
+  main: { flex: 1 },
 });

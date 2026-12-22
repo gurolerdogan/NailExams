@@ -16,8 +16,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { LOG_COPY } from '../../constants/marksCopy';
 
 const SLIDE_MS = 180;
-/** Small phones: the questions need the room more than the screen behind does. */
-const MAX_SHEET_SHORT = 0.97;
+/** Phones under 700 pt use all of it: the questions need the room more than the screen behind does. */
 const MAX_SHEET = 0.92;
 const TALL_SHEET = 0.92;
 
@@ -95,8 +94,7 @@ export default function Surface({ size, onClose, still = false, children }: Prop
               : [
                   styles.rounded,
                   {
-                    maxHeight:
-                      room * (height < 600 ? 1 : height < 700 ? MAX_SHEET_SHORT : MAX_SHEET),
+                    maxHeight: room * (height < 700 ? 1 : MAX_SHEET),
                   },
                 ],
             size === 'tall' && { height: room * TALL_SHEET },

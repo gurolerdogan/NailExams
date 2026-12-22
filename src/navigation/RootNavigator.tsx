@@ -107,7 +107,11 @@ export default function RootNavigator() {
         const { minutes, ...paper } = target.paper;
         void clearRunningPaper();
         if (subjects.some((s) => s.id === paper.subjectId)) {
-          openLogMarks({ ...paper, entryPoint: 'today', kind: minutes ? 'quick' : 'paper' });
+          openLogMarks({
+            ...paper,
+            entryPoint: 'today',
+            ...(minutes ? { kind: 'quick' } : { kind: 'paper', timed: true }),
+          });
         } else navigationRef.navigate('Home', { screen: 'HomeMain' });
       } else if (target.kind === 'session') {
         navigationRef.navigate('Practice', {

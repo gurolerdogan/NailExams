@@ -1,7 +1,14 @@
 import { REPEAT_COPY } from '../../constants/marksCopy';
 import type { MarkEntry } from '../../types/marks';
+import { redoList } from '../../utils/marksReadiness';
 import { questionsOf, sittingKey } from '../../utils/markLedger';
-import { draftFromEntry, droppedMarks, type LogContext, type LogDraft } from './logDraft';
+import {
+  draftFromEntry,
+  droppedMarks,
+  namesQuestions,
+  type LogContext,
+  type LogDraft,
+} from './logDraft';
 
 /** Questions the student is about to log that are already in the mark bank. Pure. */
 export type Repeat = {
@@ -12,11 +19,11 @@ export type Repeat = {
   /** Every question of the new log was logged before. */
   all: boolean;
   /**
-   * "It's the same work": the old log to open and fix, or, when the new log has everything the old
-   * ones had and more, the logs it takes the place of.
+   * "I'm fixing my old log": the logs this one takes the place of, when it has everything they had.
+   * When it has only part of it, the old log to open instead.
    */
   same: { open: string } | { replace: string[] };
-  /** Something from those logs still waits on the redo list. */
+  /** Something from those logs can be redone now. */
   redo: boolean;
 };
 
@@ -52,26 +59,45 @@ export function findRepeat(ctx: LogContext, d: LogDraft): Repeat | null {
     id: `${key}:${mine.join(',')}`,
     logs: old.map((x) => x.e),
     all: mine.every((q) => seen.has(q)),
-    same: !twin && covers ? { replace: [...ids] } : { open: (twin ?? closest).e.id },
-    redo: ctx.model.redoItems.some((i) => i.status === 'open' && ids.has(i.entryId)),
+    same: twin ? { replace: [twin.e.id] } : covers ? { replace: [...ids] } : { open: closest.e.id },
+    redo: redoList(ctx.model, (i) => ids.has(i.entryId)).due.length > 0,
   };
 }
 
 const shortDay = (ts: number) =>
   new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
-/** "Q1–5 on 14 Dec: 26/33". */
+/** "Q1–5, 14 Dec: 26/33". */
 export function repeatLine(e: MarkEntry): string {
   const what = e.kind === 'paper' ? REPEAT_COPY.whole : (e.questions ?? '');
   return REPEAT_COPY.line(what, shortDay(e.ts), e.earned, e.available);
 }
 
-/** The new log takes the old one's place: keep the topics already tapped there, if none are yet. */
-export function keepOldTopics(ctx: LogContext, d: LogDraft, ids: string[]): LogDraft {
-  if (d.kind !== 'quick' || d.tags.length > 0) return d;
-  const old = ids
-    .map((id) => ctx.entries.find((e) => e.id === id))
-    .filter((e): e is MarkEntry => !!e && e.kind === 'quick');
+/**
+ * The new log takes the old one's place, with the score just typed: keep the questions and topics
+ * already tapped there, if none are yet.
+ */
+export function keepOldDetails(ctx: LogContext, d: LogDraft, ids: string[]): LogDraft {
+  const logs = ids.flatMap((id) => ctx.entries.find((e) => e.id === id) ?? []);
+  if (d.kind === 'paper') {
+    const seen = new Set<string>();
+    const rows = logs
+      .flatMap((e) => e.lostQuestions)
+      .filter((r) => !seen.has(r.q) && !!seen.add(r.q));
+    const timed = d.timed ?? logs.find((e) => e.timed != null)?.timed;
+    return {
+      ...d,
+      ...(d.rows.length === 0 ? { rows } : {}),
+      ...(timed != null ? { timed } : {}),
+    };
+  }
+  if (d.tags.length > 0 || d.rows.length > 0) return d;
+  const rows = logs.flatMap((e) => e.lostQuestions).filter((r) => /^\d+$/.test(r.q));
+  if (namesQuestions(d) && rows.length > 0) {
+    const lost = rows.reduce((n, r) => n + r.lost, 0);
+    return { ...d, rows, rowsSet: lost <= droppedMarks(d) };
+  }
+  const old = logs.filter((e) => e.kind === 'quick');
   const manual: Record<string, number> = {};
   const tags: LogDraft['tags'] = [];
   for (const e of old) {
@@ -83,5 +109,5 @@ export function keepOldTopics(ctx: LogContext, d: LogDraft, ids: string[]): LogD
   if (tags.length === 0) return d;
   // Fewer marks dropped now than back then: they fixed it, so let the marks be split again.
   const fits = Object.values(manual).reduce((n, x) => n + x, 0) <= droppedMarks(d);
-  return { ...d, tags, manual: fits ? manual : null };
+  return { ...d, tags, manual: fits ? manual : null, byTopic: true };
 }
